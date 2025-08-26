@@ -747,6 +747,124 @@ To be continued...`;
     return storyTemplate;
   }
 
+  // Achievement system API routes
+  app.get('/api/achievements/badges', async (req, res) => {
+    try {
+      const category = req.query.category as string;
+      const badges = category 
+        ? await storage.getBadgesByCategory(category)
+        : await storage.getAllBadges();
+      res.json(badges);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get('/api/achievements/user/:userId', async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const achievements = await storage.getUserAchievements(userId);
+      res.json(achievements);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get('/api/achievements/stats/:userId', async (req, res) => {
+    try {
+      const { userId } = req.params;
+      let stats = await storage.getUserStats(userId);
+      
+      // Create stats if they don't exist
+      if (!stats) {
+        stats = await storage.createUserStats({ 
+          userId,
+          storiesRead: 0,
+          totalReadingTime: 0,
+          readingStreak: 0,
+          charactersCreated: 0,
+          voiceClonesCreated: 0
+        });
+      }
+      
+      res.json(stats);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/achievements/check/:userId', async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const newAchievements = await storage.checkAndUnlockAchievements(userId);
+      res.json({ newAchievements });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.put('/api/achievements/stats/:userId', async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const updates = req.body;
+      const stats = await storage.updateUserStats(userId, updates);
+      
+      // Check for new achievements after stats update
+      const newAchievements = await storage.checkAndUnlockAchievements(userId);
+      
+      res.json({ stats, newAchievements });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get('/api/achievements/dashboard/:userId', async (req, res) => {
+    try {
+      const { userId } = req.params;
+      
+      // Get user stats (create if not exists)
+      let stats = await storage.getUserStats(userId);
+      if (!stats) {
+        stats = await storage.createUserStats({ 
+          userId,
+          storiesRead: 0,
+          totalReadingTime: 0,
+          readingStreak: 0,
+          charactersCreated: 0,
+          voiceClonesCreated: 0
+        });
+      }
+      
+      const achievements = await storage.getUserAchievements(userId);
+      const allBadges = await storage.getAllBadges();
+      
+      // Calculate progress for each badge
+      const badgesWithProgress = await Promise.all(
+        allBadges.map(async (badge) => {
+          const progress = await storage.calculateProgress(userId, badge.id);
+          const userAchievement = achievements.find(a => a.badgeId === badge.id);
+          
+          return {
+            ...badge,
+            progress,
+            isCompleted: userAchievement?.isCompleted || false,
+            unlockedAt: userAchievement?.unlockedAt || null,
+            progressPercentage: Math.min((progress / badge.requirement) * 100, 100)
+          };
+        })
+      );
+      
+      res.json({
+        stats,
+        achievements: badgesWithProgress,
+        completedCount: achievements.filter(a => a.isCompleted).length,
+        totalBadges: allBadges.length
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // PDF generation function
   async function generatePDF(order: any): Promise<Buffer> {
     return new Promise((resolve, reject) => {

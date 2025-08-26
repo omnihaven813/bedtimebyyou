@@ -72,6 +72,16 @@ export default function Navigation() {
                     Collections
                   </Button>
                 </Link>
+                <Link href="/achievements">
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    className="text-white hover:bg-white/10 transition-all duration-200"
+                    data-testid="nav-achievements"
+                  >
+                    Achievements
+                  </Button>
+                </Link>
               </div>
             )}
           </div>

@@ -1,4 +1,17 @@
-import { type User, type InsertUser, type StoryOrder, type InsertStoryOrder, type VoiceClone, type InsertVoiceClone } from "@shared/schema";
+import { 
+  type User, 
+  type InsertUser, 
+  type StoryOrder, 
+  type InsertStoryOrder, 
+  type VoiceClone, 
+  type InsertVoiceClone,
+  type Badge,
+  type InsertBadge,
+  type UserAchievement,
+  type InsertUserAchievement,
+  type UserStats,
+  type InsertUserStats
+} from "@shared/schema";
 import { randomUUID } from "crypto";
 
 export interface IStorage {
@@ -16,17 +29,43 @@ export interface IStorage {
   getVoiceClone(id: string): Promise<VoiceClone | undefined>;
   getVoiceClonesByEmail(email: string): Promise<VoiceClone[]>;
   updateVoiceClone(id: string, updates: Partial<VoiceClone>): Promise<VoiceClone>;
+  
+  // Achievement system methods
+  createBadge(badge: InsertBadge): Promise<Badge>;
+  getAllBadges(): Promise<Badge[]>;
+  getBadgesByCategory(category: string): Promise<Badge[]>;
+  
+  getUserStats(userId: string): Promise<UserStats | undefined>;
+  createUserStats(stats: InsertUserStats): Promise<UserStats>;
+  updateUserStats(userId: string, updates: Partial<UserStats>): Promise<UserStats>;
+  
+  getUserAchievements(userId: string): Promise<UserAchievement[]>;
+  createUserAchievement(achievement: InsertUserAchievement): Promise<UserAchievement>;
+  updateUserAchievement(id: string, updates: Partial<UserAchievement>): Promise<UserAchievement>;
+  
+  // Helper methods for achievement logic
+  checkAndUnlockAchievements(userId: string): Promise<UserAchievement[]>;
+  calculateProgress(userId: string, badgeId: string): Promise<number>;
 }
 
 export class MemStorage implements IStorage {
   private users: Map<string, User>;
   private storyOrders: Map<string, StoryOrder>;
   private voiceClones: Map<string, VoiceClone>;
+  private badges: Map<string, Badge>;
+  private userStats: Map<string, UserStats>;
+  private userAchievements: Map<string, UserAchievement>;
 
   constructor() {
     this.users = new Map();
     this.storyOrders = new Map();
     this.voiceClones = new Map();
+    this.badges = new Map();
+    this.userStats = new Map();
+    this.userAchievements = new Map();
+    
+    // Initialize default badges
+    this.initializeDefaultBadges();
   }
 
   async getUser(id: string): Promise<User | undefined> {
@@ -137,6 +176,181 @@ export class MemStorage implements IStorage {
     const updated = { ...existing, ...updates };
     this.voiceClones.set(id, updated);
     return updated;
+  }
+
+  // Initialize default achievement badges
+  private initializeDefaultBadges() {
+    const defaultBadges: InsertBadge[] = [
+      // Reading milestones
+      { name: "First Story", description: "Read your very first personalized story!", icon: "📖", category: "reading", requirement: 1, requirementType: "stories_read", rarity: "common" },
+      { name: "Story Explorer", description: "Read 5 different stories", icon: "🎭", category: "reading", requirement: 5, requirementType: "stories_read", rarity: "common" },
+      { name: "Adventure Seeker", description: "Read 10 exciting adventures", icon: "🗺️", category: "reading", requirement: 10, requirementType: "stories_read", rarity: "rare" },
+      { name: "Story Master", description: "Read 25 magical tales", icon: "🧙‍♀️", category: "reading", requirement: 25, requirementType: "stories_read", rarity: "epic" },
+      { name: "Legend of Stories", description: "Read 50 incredible stories", icon: "👑", category: "reading", requirement: 50, requirementType: "stories_read", rarity: "legendary" },
+      
+      // Streak achievements
+      { name: "Night Owl", description: "Read stories for 3 days in a row", icon: "🦉", category: "reading", requirement: 3, requirementType: "days_streak", rarity: "common" },
+      { name: "Dream Weaver", description: "Keep a 7-day reading streak", icon: "🌙", category: "reading", requirement: 7, requirementType: "days_streak", rarity: "rare" },
+      { name: "Bedtime Hero", description: "Amazing 30-day reading streak!", icon: "⭐", category: "reading", requirement: 30, requirementType: "days_streak", rarity: "epic" },
+      
+      // Creativity badges
+      { name: "Character Creator", description: "Create your first custom character", icon: "🎨", category: "creativity", requirement: 1, requirementType: "characters_created", rarity: "common" },
+      { name: "Voice Artist", description: "Create your first voice clone", icon: "🎤", category: "creativity", requirement: 1, requirementType: "voice_clones_created", rarity: "rare" },
+      
+      // Special achievements
+      { name: "Early Bird", description: "Welcome to Starlight Stories!", icon: "🌟", category: "milestone", requirement: 1, requirementType: "joined", rarity: "common" },
+      { name: "Story Collector", description: "Purchase a 3-story pack", icon: "📚", category: "milestone", requirement: 1, requirementType: "story_packs", rarity: "rare" },
+    ];
+
+    defaultBadges.forEach(badge => {
+      const id = randomUUID();
+      const fullBadge: Badge = { ...badge, id, isActive: true, createdAt: new Date() };
+      this.badges.set(id, fullBadge);
+    });
+  }
+
+  // Achievement system implementation
+  async createBadge(badge: InsertBadge): Promise<Badge> {
+    const id = randomUUID();
+    const fullBadge: Badge = { ...badge, id, isActive: true, createdAt: new Date() };
+    this.badges.set(id, fullBadge);
+    return fullBadge;
+  }
+
+  async getAllBadges(): Promise<Badge[]> {
+    return Array.from(this.badges.values()).filter(badge => badge.isActive);
+  }
+
+  async getBadgesByCategory(category: string): Promise<Badge[]> {
+    return Array.from(this.badges.values()).filter(
+      badge => badge.isActive && badge.category === category
+    );
+  }
+
+  async getUserStats(userId: string): Promise<UserStats | undefined> {
+    return this.userStats.get(userId);
+  }
+
+  async createUserStats(stats: InsertUserStats): Promise<UserStats> {
+    const id = randomUUID();
+    const fullStats: UserStats = {
+      ...stats,
+      id,
+      joinedAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.userStats.set(stats.userId!, fullStats);
+    return fullStats;
+  }
+
+  async updateUserStats(userId: string, updates: Partial<UserStats>): Promise<UserStats> {
+    const stats = this.userStats.get(userId);
+    if (!stats) {
+      throw new Error(`User stats not found: ${userId}`);
+    }
+
+    const updatedStats = { ...stats, ...updates, updatedAt: new Date() };
+    this.userStats.set(userId, updatedStats);
+    return updatedStats;
+  }
+
+  async getUserAchievements(userId: string): Promise<UserAchievement[]> {
+    return Array.from(this.userAchievements.values()).filter(
+      achievement => achievement.userId === userId
+    );
+  }
+
+  async createUserAchievement(achievement: InsertUserAchievement): Promise<UserAchievement> {
+    const id = randomUUID();
+    const fullAchievement: UserAchievement = {
+      ...achievement,
+      id,
+      unlockedAt: new Date(),
+      progress: achievement.progress || 0,
+      isCompleted: achievement.isCompleted || false
+    };
+    this.userAchievements.set(id, fullAchievement);
+    return fullAchievement;
+  }
+
+  async updateUserAchievement(id: string, updates: Partial<UserAchievement>): Promise<UserAchievement> {
+    const achievement = this.userAchievements.get(id);
+    if (!achievement) {
+      throw new Error(`User achievement not found: ${id}`);
+    }
+
+    const updatedAchievement = { ...achievement, ...updates };
+    this.userAchievements.set(id, updatedAchievement);
+    return updatedAchievement;
+  }
+
+  async checkAndUnlockAchievements(userId: string): Promise<UserAchievement[]> {
+    const userStats = await this.getUserStats(userId);
+    if (!userStats) return [];
+
+    const allBadges = await this.getAllBadges();
+    const userAchievements = await this.getUserAchievements(userId);
+    const newAchievements: UserAchievement[] = [];
+
+    for (const badge of allBadges) {
+      // Check if user already has this achievement
+      const existingAchievement = userAchievements.find(a => a.badgeId === badge.id);
+      if (existingAchievement?.isCompleted) continue;
+
+      const progress = await this.calculateProgress(userId, badge.id);
+      const isCompleted = progress >= badge.requirement;
+
+      if (existingAchievement) {
+        // Update progress
+        if (existingAchievement.progress !== progress || existingAchievement.isCompleted !== isCompleted) {
+          const updated = await this.updateUserAchievement(existingAchievement.id, {
+            progress,
+            isCompleted,
+            unlockedAt: isCompleted ? new Date() : existingAchievement.unlockedAt
+          });
+          if (isCompleted) newAchievements.push(updated);
+        }
+      } else {
+        // Create new achievement record
+        const newAchievement = await this.createUserAchievement({
+          userId,
+          badgeId: badge.id,
+          progress,
+          isCompleted
+        });
+        if (isCompleted) newAchievements.push(newAchievement);
+      }
+    }
+
+    return newAchievements;
+  }
+
+  async calculateProgress(userId: string, badgeId: string): Promise<number> {
+    const badge = this.badges.get(badgeId);
+    const userStats = await this.getUserStats(userId);
+    
+    if (!badge || !userStats) return 0;
+
+    switch (badge.requirementType) {
+      case "stories_read":
+        return userStats.storiesRead || 0;
+      case "days_streak":
+        return userStats.readingStreak || 0;
+      case "characters_created":
+        return userStats.charactersCreated || 0;
+      case "voice_clones_created":
+        return userStats.voiceClonesCreated || 0;
+      case "joined":
+        return 1; // Always complete for existing users
+      case "story_packs":
+        // Count 3-story purchases from orders
+        const orders = Array.from(this.storyOrders.values()).filter(
+          order => order.status === "completed" && order.storyCount === 3
+        );
+        return orders.length;
+      default:
+        return 0;
+    }
   }
 }
 
