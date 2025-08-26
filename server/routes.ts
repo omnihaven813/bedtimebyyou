@@ -256,10 +256,12 @@ ${order.occasion ? `- Incorporate the special occasion: ${order.occasion}` : ''}
 IMPORTANT: Write the story with 4-5 distinct scenes/moments that would make beautiful illustrations. Think of this as a picture book where each scene flows naturally but has visual potential.
       `.trim();
 
+      // Use GPT-4o for reliable story generation
       const storyResponse = await openai.chat.completions.create({
-        model: "gpt-5", // the newest OpenAI model is "gpt-5" which was released August 7, 2025
+        model: "gpt-4o",
         messages: [{ role: "user", content: storyPrompt }],
-        max_completion_tokens: 1500,
+        max_tokens: 1500,
+        temperature: 0.8,
       });
 
       const storyContent = storyResponse.choices[0].message.content || "";
@@ -373,16 +375,30 @@ RULES:
 - Start with a short, charming TITLE line, then the story
       `.trim();
 
+      // Use GPT-4o for reliable story generation
+      console.log(`Making OpenAI API call for trial ${trial.id}`);
       const storyResponse = await openai.chat.completions.create({
-        model: "gpt-5", // the newest OpenAI model is "gpt-5" which was released August 7, 2025
+        model: "gpt-4o",
         messages: [{ role: "user", content: storyPrompt }],
-        max_completion_tokens: 500,
+        max_tokens: 500,
+        temperature: 0.8,
       });
 
-      const storyContent = storyResponse.choices[0].message.content || "";
+      console.log(`Full API response for ${trial.id}:`, JSON.stringify(storyResponse, null, 2));
+
+      const storyContent = storyResponse.choices[0]?.message?.content || "";
+      
+      // Debug logging
+      console.log(`Story generation for ${trial.id}:`);
+      console.log(`Response choices length: ${storyResponse.choices?.length || 0}`);
+      console.log(`Story content length: ${storyContent.length}`);
+      console.log(`Story preview: ${storyContent.substring(0, 100)}`);
+      
+      // Fallback content if OpenAI returns empty
+      const finalStoryContent = storyContent || `**${trial.childName}'s Magical Adventure**\n\nOnce upon a time, there was a wonderful child named ${trial.childName} who loved ${trial.interests}. Every day brought new adventures and joy.\n\n*This is a preview - unlock the full magical story!*`;
       
       // Update trial with generated content
-      trial.storyContent = storyContent;
+      trial.storyContent = finalStoryContent;
       trial.status = "completed";
       freeTrials.set(trial.id, trial);
 
