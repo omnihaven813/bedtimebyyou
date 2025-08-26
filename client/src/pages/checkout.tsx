@@ -19,25 +19,38 @@ export default function Checkout() {
   const handleCheckout = async () => {
     setIsLoading(true);
     try {
+      console.log("Starting checkout with:", { hasIllustration, storyCount });
+      
       const response = await apiRequest("POST", "/api/create-checkout-session", {
         hasIllustration,
         storyCount
       });
       
+      console.log("Response status:", response.status);
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      
       const data = await response.json();
+      console.log("Checkout data received:", data);
       
       if (data.url) {
-        window.location.href = data.url;
+        console.log("Redirecting to Stripe checkout:", data.url);
+        // Add a small delay to ensure console logging
+        setTimeout(() => {
+          window.location.href = data.url;
+        }, 100);
       } else {
-        throw new Error("Failed to create checkout session");
+        throw new Error("No checkout URL received from server");
       }
     } catch (error: any) {
+      console.error("Checkout error details:", error);
       toast({
-        title: "Checkout Error",
+        title: "Checkout Error", 
         description: error.message || "Failed to start checkout process",
         variant: "destructive",
       });
-    } finally {
       setIsLoading(false);
     }
   };
