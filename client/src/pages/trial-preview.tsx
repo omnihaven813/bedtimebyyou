@@ -4,6 +4,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
 import { CheckIcon, ArrowRightIcon, SparklesIcon, LockIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import SEOHead from "@/components/seo-head";
 
 interface TrialStory {
   storyContent?: string;
@@ -50,7 +51,14 @@ export default function TrialPreview() {
 
   if (!storyId || !trialStory || trialStory.status === "processing") {
     return (
-      <div className="min-h-screen magic-bg" data-testid="trial-loading">
+      <>
+        <SEOHead 
+          title="Creating Your Free Sample Story - Bedtime by You"
+          description="Your free sample personalized bedtime story is being generated. Please wait while we create your preview."
+          keywords="free trial story, sample bedtime story, AI story preview"
+          canonical="https://bedtimebyyou.com/trial-preview"
+        />
+        <div className="min-h-screen magic-bg" data-testid="trial-loading">
         <section className="py-20">
           <div className="container mx-auto px-4 max-w-2xl text-center">
             <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-12 card-glow">
@@ -64,13 +72,21 @@ export default function TrialPreview() {
             </div>
           </div>
         </section>
-      </div>
+        </div>
+      </>
     );
   }
 
   if (trialStory.status === "failed") {
     return (
-      <div className="min-h-screen magic-bg" data-testid="trial-error">
+      <>
+        <SEOHead 
+          title="Story Generation Error - Bedtime by You"
+          description="There was an issue generating your free sample story. Please try again or contact support."
+          keywords="trial story error, free sample problem, story generation failed"
+          canonical="https://bedtimebyyou.com/trial-preview"
+        />
+        <div className="min-h-screen magic-bg" data-testid="trial-error">
         <section className="py-20">
           <div className="container mx-auto px-4 max-w-2xl text-center">
             <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-12 card-glow">
@@ -90,13 +106,21 @@ export default function TrialPreview() {
             </div>
           </div>
         </section>
-      </div>
+        </div>
+      </>
     );
   }
 
   if (trialStory.status === "completed" && trialStory.storyContent) {
     return (
-      <div className="min-h-screen magic-bg" data-testid="trial-success">
+      <>
+        <SEOHead 
+          title="Your Free Sample Story - Bedtime by You"
+          description="Your free sample personalized bedtime story is ready! See your child's custom character and story preview."
+          keywords="free trial story complete, sample bedtime story, personalized story preview"
+          canonical="https://bedtimebyyou.com/trial-preview"
+        />
+        <div className="min-h-screen magic-bg" data-testid="trial-success">
         <section className="py-20">
           <div className="container mx-auto px-4 max-w-2xl">
             <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-8 card-glow">
@@ -196,7 +220,8 @@ export default function TrialPreview() {
             </div>
           </div>
         </section>
-      </div>
+        </div>
+      </>
     );
   }
 

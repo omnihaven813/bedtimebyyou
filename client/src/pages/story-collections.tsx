@@ -294,10 +294,10 @@ export default function StoryCollections() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-purple-900 via-blue-900 to-indigo-900" data-testid="story-collections-page">
       <SEOHead 
-        title="Story Collections & Series - Curated Adventures | Starlight Stories"
+        title="Story Collections & Series - Curated Adventures | Bedtime by You"
         description="Explore premium story collections including educational adventures, family tales, interactive quests, and magical kingdoms. See previews and create personalized stories."
         keywords="story collections, educational stories, interactive adventures, family stories, magical tales"
-        canonical="https://starlightstories.com/story-collections"
+        canonical="https://bedtimebyyou.com/story-collections"
       />
       
       <section className="py-8 md:py-16">

@@ -13,9 +13,9 @@ export default function Home() {
   const homeStructuredData = {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    "name": "Starlight Stories",
+    "name": "Bedtime by You",
     "description": "AI-powered personalized bedtime story generator for children with custom illustrations and voice narration",
-    "url": "https://starlightstories.com",
+    "url": "https://bedtimebyyou.com",
     "applicationCategory": "EducationalApplication",
     "operatingSystem": "Web",
     "offers": [
@@ -54,7 +54,7 @@ export default function Home() {
     ],
     "author": {
       "@type": "Organization",
-      "name": "Starlight Stories"
+      "name": "Bedtime by You"
     },
     "aggregateRating": {
       "@type": "AggregateRating",
@@ -75,10 +75,10 @@ export default function Home() {
   return (
     <div className="min-h-screen" data-testid="home-page">
       <SEOHead 
-        title="Starlight Stories - AI-Powered Personalized Bedtime Stories for Children"
+        title="Bedtime by You - AI-Powered Personalized Bedtime Stories for Children"
         description="Create magical personalized bedtime stories featuring your child as the hero. AI-generated stories with Pixar-style illustrations, voice narration, and custom characters. Instant PDF download for printing at home."
         keywords="personalized bedtime stories, AI children stories, custom bedtime books, personalized children books, AI story generator, bedtime story app, custom story books, children's literature, bedtime reading, personalized gifts for kids"
-        canonical="https://starlightstories.com/"
+        canonical="https://bedtimebyyou.com/"
         structuredData={homeStructuredData}
       />
       <HeroSection />

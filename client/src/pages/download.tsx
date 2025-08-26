@@ -4,6 +4,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
 import { CheckIcon, DownloadIcon, PlusIcon, CircleIcon, LoaderIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import SEOHead from "@/components/seo-head";
 
 interface StoryStatus {
   status: "pending" | "processing" | "completed" | "failed";
@@ -83,14 +84,35 @@ export default function Download() {
   };
 
   if (!orderId) {
-    return null;
+    return (
+      <>
+        <SEOHead 
+          title="Download Your Story - Bedtime by You"
+          description="Download your personalized AI-generated bedtime story as a high-quality PDF. Print at home or read digitally."
+          keywords="download story, personalized bedtime story pdf, children's book download"
+          canonical="https://bedtimebyyou.com/download"
+        />
+        <div className="pt-20 min-h-screen" data-testid="download-page">
+          <div className="container mx-auto px-4">
+            <p className="text-center">Please complete the story form first.</p>
+          </div>
+        </div>
+      </>
+    );
   }
 
   // Show loading state
   if (!storyStatus || storyStatus.status === "processing") {
     return (
-      <div className="pt-20 min-h-screen" data-testid="download-loading">
-        <section className="py-16">
+      <>
+        <SEOHead 
+          title="Creating Your Story - Bedtime by You"
+          description="Your personalized bedtime story is being generated. Please wait while our AI creates your magical adventure."
+          keywords="generating story, personalized bedtime story, AI story creation"
+          canonical="https://bedtimebyyou.com/download"
+        />
+        <div className="pt-20 min-h-screen" data-testid="download-loading">
+          <section className="py-16">
           <div className="container mx-auto px-4 max-w-2xl text-center">
             <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-12 card-glow">
               <div className="animate-spin w-16 h-16 border-4 border-primary border-t-transparent rounded-full mx-auto mb-6"></div>
@@ -118,14 +140,22 @@ export default function Download() {
             </div>
           </div>
         </section>
-      </div>
+        </div>
+      </>
     );
   }
 
   // Show error state
   if (storyStatus.status === "failed") {
     return (
-      <div className="pt-20 min-h-screen" data-testid="download-error">
+      <>
+        <SEOHead 
+          title="Story Generation Error - Bedtime by You"
+          description="There was an issue generating your personalized bedtime story. Please try again."
+          keywords="story error, bedtime story problem, story generation failed"
+          canonical="https://bedtimebyyou.com/download"
+        />
+        <div className="pt-20 min-h-screen" data-testid="download-error">
         <section className="py-16">
           <div className="container mx-auto px-4 max-w-2xl text-center">
             <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-12 card-glow">
@@ -145,7 +175,8 @@ export default function Download() {
             </div>
           </div>
         </section>
-      </div>
+        </div>
+      </>
     );
   }
 
@@ -156,7 +187,14 @@ export default function Download() {
     const preview = storyLines.slice(1).join('\n').substring(0, 200) + "...";
 
     return (
-      <div className="pt-20 min-h-screen" data-testid="download-success">
+      <>
+        <SEOHead 
+          title="Download Your Story - Bedtime by You"
+          description="Your personalized bedtime story is ready for download. Get your beautiful PDF story with custom illustrations."
+          keywords="download bedtime story, personalized story pdf, custom children's book"
+          canonical="https://bedtimebyyou.com/download"
+        />
+        <div className="pt-20 min-h-screen" data-testid="download-success">
         <section className="py-16">
           <div className="container mx-auto px-4 max-w-2xl text-center">
             <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-12 card-glow">
@@ -336,7 +374,8 @@ export default function Download() {
             </div>
           </div>
         </section>
-      </div>
+        </div>
+      </>
     );
   }
 

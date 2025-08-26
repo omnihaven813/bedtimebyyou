@@ -59,10 +59,10 @@ export default function Checkout() {
   return (
     <div className="pt-16 md:pt-20 min-h-screen" data-testid="checkout-page">
       <SEOHead 
-        title="Checkout - Create Your Personalized Bedtime Story | Starlight Stories"
+        title="Checkout - Create Your Personalized Bedtime Story | Bedtime by You"
         description="Secure checkout for personalized AI bedtime stories. Choose story count, illustrations, and premium features. Instant PDF download after purchase."
         keywords="buy personalized bedtime stories, checkout bedtime story, AI story purchase, custom children's book checkout"
-        canonical="https://starlightstories.com/checkout"
+        canonical="https://bedtimebyyou.com/checkout"
       />
       <section className="py-8 md:py-16">
         <div className="container mx-auto px-4 max-w-2xl">

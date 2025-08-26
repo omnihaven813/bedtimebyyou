@@ -46,7 +46,7 @@ export default function Navigation() {
             
             <Link href="/" className="flex items-center gap-2 text-white font-bold text-xl">
               <SparklesIcon className="w-6 h-6 text-purple-400" />
-              Starlight Stories
+              Bedtime by You
             </Link>
 
             {/* Navigation Menu for main pages */}

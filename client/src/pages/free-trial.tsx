@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import CharacterCustomizationComponent from "@/components/character-customization";
 import { SparklesIcon, GiftIcon, Star, Heart, ArrowRight } from "lucide-react";
+import SEOHead from "@/components/seo-head";
 
 export default function FreeTrial() {
   const [, setLocation] = useLocation();
@@ -70,7 +71,14 @@ export default function FreeTrial() {
   };
 
   return (
-    <div className="min-h-screen py-6 md:py-8" data-testid="free-trial-page">
+    <>
+      <SEOHead 
+        title="Free Trial - Try a Personalized Bedtime Story Sample | Bedtime by You"
+        description="Create a free personalized bedtime story sample for your child. Experience our AI-powered storytelling with custom characters and illustrations."
+        keywords="free bedtime story trial, personalized story sample, AI story generator trial, custom bedtime story preview"
+        canonical="https://bedtimebyyou.com/free-trial"
+      />
+      <div className="min-h-screen py-6 md:py-8" data-testid="free-trial-page">
       <section>
         <div className="container mx-auto px-4 max-w-4xl">
           <div className="text-center mb-8 md:mb-12">
@@ -239,6 +247,7 @@ export default function FreeTrial() {
           </Form>
         </div>
       </section>
-    </div>
+      </div>
+    </>
   );
 }

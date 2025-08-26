@@ -10,11 +10,11 @@ interface SEOHeadProps {
 }
 
 export default function SEOHead({
-  title = "Starlight Stories - AI-Powered Personalized Bedtime Stories for Children",
+  title = "Bedtime by You - AI-Powered Personalized Bedtime Stories for Children",
   description = "Create magical personalized bedtime stories featuring your child as the hero. AI-generated stories with Pixar-style illustrations, voice narration, and custom characters. Instant PDF download for printing at home.",
   keywords = "personalized bedtime stories, AI children stories, custom bedtime books, personalized children books, AI story generator, bedtime story app, custom story books, children's literature, bedtime reading, personalized gifts for kids",
   ogImage,
-  canonical = "https://starlightstories.com/",
+  canonical = "https://bedtimebyyou.com/",
   structuredData
 }: SEOHeadProps) {
   

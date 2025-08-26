@@ -1,11 +1,19 @@
 import { useLocation } from "wouter";
 import { ArrowLeftIcon, HeartIcon } from "lucide-react";
+import SEOHead from "@/components/seo-head";
 
 export default function Cancel() {
   const [, setLocation] = useLocation();
 
   return (
-    <div className="pt-20 min-h-screen" data-testid="cancel-page">
+    <>
+      <SEOHead 
+        title="Order Cancelled - Bedtime by You"
+        description="Your order was cancelled, but your child's magical adventure is still waiting. Come back anytime to create personalized bedtime stories."
+        keywords="order cancelled, bedtime story order, payment cancelled"
+        canonical="https://bedtimebyyou.com/cancel"
+      />
+      <div className="pt-20 min-h-screen" data-testid="cancel-page">
       <section className="py-16">
         <div className="container mx-auto px-4 max-w-2xl text-center">
           <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-12 card-glow">
@@ -33,16 +41,17 @@ export default function Cancel() {
               <p className="text-sm text-white/60" data-testid="contact-info">
                 Questions? Email us at{" "}
                 <a
-                  href="mailto:hello@starlightstories.com"
+                  href="mailto:hello@bedtimebyyou.com"
                   className="text-primary hover:text-secondary transition-colors"
                 >
-                  hello@starlightstories.com
+                  hello@bedtimebyyou.com
                 </a>
               </p>
             </div>
           </div>
         </div>
       </section>
-    </div>
+      </div>
+    </>
   );
 }

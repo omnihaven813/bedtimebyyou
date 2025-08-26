@@ -131,7 +131,7 @@ export default function StoryOutput() {
     return (
       <>
         <SEOHead 
-          title="Story Not Found - Starlight Stories"
+          title="Story Not Found - Bedtime by You"
           description="The requested story could not be found"
         />
         <div className="min-h-screen pt-20 pb-12">
@@ -155,7 +155,7 @@ export default function StoryOutput() {
   return (
     <>
       <SEOHead 
-        title={`${storyTitle} - Personalized Story | Starlight Stories`}
+        title={`${storyTitle} - Personalized Story | Bedtime by You`}
         description={`A personalized bedtime story for ${order.childName}, featuring their interests in ${order.interests}.`}
         keywords={`personalized story, ${order.childName}, bedtime story, ${order.interests}`}
       />

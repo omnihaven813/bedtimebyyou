@@ -100,10 +100,10 @@ export default function UnlimitedStories() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-purple-900 via-blue-900 to-indigo-900" data-testid="unlimited-stories-page">
       <SEOHead 
-        title="Unlimited Stories - Create Endless Adventures | Starlight Stories"
+        title="Unlimited Stories - Create Endless Adventures | Bedtime by You"
         description="Create unlimited personalized bedtime stories for your child with our premium subscription. Ongoing adventures, character consistency, and premium features included."
         keywords="unlimited stories, premium subscription, personalized bedtime stories, ongoing adventures"
-        canonical="https://starlightstories.com/unlimited-stories"
+        canonical="https://bedtimebyyou.com/unlimited-stories"
       />
       
       <div className="container mx-auto px-4 py-6 md:py-8">

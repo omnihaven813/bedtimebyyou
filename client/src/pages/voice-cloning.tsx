@@ -258,10 +258,10 @@ export default function VoiceCloning() {
   return (
     <div className="min-h-screen pt-20 pb-12" data-testid="voice-cloning-page">
       <SEOHead 
-        title="AI Voice Cloning - Create Custom Parent Voice for Bedtime Stories | Starlight Stories"
+        title="AI Voice Cloning - Create Custom Parent Voice for Bedtime Stories | Bedtime by You"
         description="Clone your voice with AI for personalized bedtime story narration. Record once, use forever in all your child's custom stories. Professional voice cloning technology for magical storytelling."
         keywords="AI voice cloning, parent voice bedtime stories, custom voice narration, personalized story reading, voice clone technology, bedtime story voice, AI voice generator"
-        canonical="https://starlightstories.com/voice-cloning"
+        canonical="https://bedtimebyyou.com/voice-cloning"
         structuredData={{
           "@context": "https://schema.org",
           "@type": "Service",
@@ -269,7 +269,7 @@ export default function VoiceCloning() {
           "description": "Professional AI voice cloning service for personalized bedtime story narration",
           "provider": {
             "@type": "Organization",
-            "name": "Starlight Stories"
+            "name": "Bedtime by You"
           },
           "offers": {
             "@type": "Offer",

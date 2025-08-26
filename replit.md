@@ -1,8 +1,8 @@
-# Starlight Stories - Personalized Bedtime Story Generator
+# Bedtime by You - Personalized Bedtime Story Generator
 
 ## Overview
 
-Starlight Stories is a premium full-stack web application that generates personalized bedtime stories for children using AI. Parents can purchase custom stories that feature their child's name, interests, preferred tone, and customizable story length (2-20 pages). The application integrates Stripe for payments and OpenAI for story generation, delivering illustrated PDF stories that can be downloaded instantly or printed at home.
+Bedtime by You is a premium full-stack web application that generates personalized bedtime stories for children using AI. Parents can purchase custom stories that feature their child's name, interests, preferred tone, and customizable story length (2-20 pages). The application integrates Stripe for payments and OpenAI for story generation, delivering illustrated PDF stories that can be downloaded instantly or printed at home.
 
 The app offers multiple story formats: single illustrated stories ($7), 3-story adventure packs ($12), and unlimited monthly subscriptions ($19.99). The unlimited subscription provides unlimited story creation, ongoing adventures, voice narration, and premium support with direct Stripe payment integration.
 

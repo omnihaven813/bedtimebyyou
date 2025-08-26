@@ -9,10 +9,10 @@ export default function AchievementsPage() {
   return (
     <>
       <SEOHead 
-        title="Reading Achievement Badges - Track Your Progress | Starlight Stories"
+        title="Reading Achievement Badges - Track Your Progress | Bedtime by You"
         description="Track your child's reading journey with personalized achievement badges. Unlock rewards for reading milestones, creativity, and consistency in bedtime stories."
         keywords="reading badges, achievement system, children reading tracker, bedtime story rewards, reading motivation"
-        canonical="https://starlightstories.com/achievements"
+        canonical="https://bedtimebyyou.com/achievements"
       />
       <AchievementsDashboard userId={userId} />
     </>
