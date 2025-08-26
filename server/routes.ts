@@ -236,7 +236,7 @@ ${order.occasion ? `- Incorporate the special occasion: ${order.occasion}` : ''}
       const storyResponse = await openai.chat.completions.create({
         model: "gpt-5", // the newest OpenAI model is "gpt-5" which was released August 7, 2025
         messages: [{ role: "user", content: storyPrompt }],
-        max_tokens: 1500,
+        max_completion_tokens: 1500,
       });
 
       const storyContent = storyResponse.choices[0].message.content || "";
@@ -309,7 +309,7 @@ RULES:
       const storyResponse = await openai.chat.completions.create({
         model: "gpt-5", // the newest OpenAI model is "gpt-5" which was released August 7, 2025
         messages: [{ role: "user", content: storyPrompt }],
-        max_tokens: 500,
+        max_completion_tokens: 500,
       });
 
       const storyContent = storyResponse.choices[0].message.content || "";
