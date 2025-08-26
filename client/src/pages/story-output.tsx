@@ -1,0 +1,413 @@
+import { useState, useEffect } from "react";
+import { useLocation, useRoute } from "wouter";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
+import SEOHead from "@/components/seo-head";
+import { 
+  BookOpen, 
+  Download, 
+  RefreshCw, 
+  Edit3, 
+  Calendar,
+  Star,
+  Clock,
+  User,
+  Palette,
+  Volume2,
+  FileImage,
+  ArrowLeft
+} from "lucide-react";
+import { Link } from "wouter";
+
+interface StoryOrder {
+  id: string;
+  childName: string;
+  age: number;
+  interests: string;
+  storyType: string;
+  storyContent: string;
+  illustrationUrl?: string;
+  illustrationPages?: string[];
+  characterDescription?: string;
+  audioUrl?: string;
+  canRewrite: boolean;
+  seriesId?: string;
+  seriesDay?: number;
+  status: string;
+  createdAt: string;
+}
+
+export default function StoryOutput() {
+  const [, params] = useRoute("/story-output/:orderId");
+  const orderId = params?.orderId;
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  
+  const [rewriteDialogOpen, setRewriteDialogOpen] = useState(false);
+  const [rewriteInstructions, setRewriteInstructions] = useState("");
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+
+  // Fetch story order details
+  const { data: order, isLoading, error } = useQuery<StoryOrder>({
+    queryKey: ['/api/story-orders', orderId],
+    enabled: !!orderId,
+  });
+
+  // Rewrite story mutation
+  const rewriteMutation = useMutation({
+    mutationFn: async (instructions: string) => {
+      const response = await apiRequest("POST", `/api/story-orders/${orderId}/rewrite`, {
+        rewriteInstructions: instructions
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Story Rewrite Started",
+        description: "Your story is being rewritten with your instructions. This may take a few moments.",
+      });
+      setRewriteDialogOpen(false);
+      setRewriteInstructions("");
+      queryClient.invalidateQueries({ queryKey: ['/api/story-orders', orderId] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Rewrite Failed",
+        description: "Failed to start story rewrite. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleRewrite = () => {
+    if (!rewriteInstructions.trim()) {
+      toast({
+        title: "Instructions Required",
+        description: "Please provide specific instructions for how you'd like the story changed.",
+        variant: "destructive",
+      });
+      return;
+    }
+    rewriteMutation.mutate(rewriteInstructions);
+  };
+
+  const formatStoryContent = (content: string) => {
+    if (!content) return [];
+    
+    // Split by paragraphs and filter empty ones
+    return content.split('\n').filter(line => line.trim().length > 0);
+  };
+
+  if (isLoading) {
+    return (
+      <>
+        <SEOHead 
+          title="Loading Story - Starlight Stories"
+          description="Loading your personalized bedtime story"
+        />
+        <div className="min-h-screen pt-20 pb-12">
+          <div className="container mx-auto px-4">
+            <div className="text-center">
+              <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4" />
+              <p className="text-white/80">Loading your story...</p>
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  if (error || !order) {
+    return (
+      <>
+        <SEOHead 
+          title="Story Not Found - Starlight Stories"
+          description="The requested story could not be found"
+        />
+        <div className="min-h-screen pt-20 pb-12">
+          <div className="container mx-auto px-4">
+            <div className="text-center">
+              <p className="text-red-400 mb-4">Story not found</p>
+              <Link href="/">
+                <Button variant="outline">Return Home</Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  const storyLines = formatStoryContent(order.storyContent || "");
+  const storyTitle = storyLines[0]?.replace(/^\*\*|\*\*$/g, '') || `${order.childName}'s Adventure`;
+  const storyBody = storyLines.slice(1);
+
+  return (
+    <>
+      <SEOHead 
+        title={`${storyTitle} - Personalized Story | Starlight Stories`}
+        description={`A personalized bedtime story for ${order.childName}, featuring their interests in ${order.interests}.`}
+        keywords={`personalized story, ${order.childName}, bedtime story, ${order.interests}`}
+      />
+      
+      <div className="min-h-screen pt-20 pb-12" data-testid="story-output">
+        <div className="container mx-auto px-4">
+          {/* Back Navigation */}
+          <div className="mb-6">
+            <Link href="/">
+              <Button variant="ghost" className="text-white hover:bg-white/10">
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Back to Home
+              </Button>
+            </Link>
+          </div>
+
+          <div className="max-w-4xl mx-auto">
+            {/* Story Header */}
+            <div className="text-center mb-8">
+              <h1 className="text-4xl font-bold mb-4" data-testid="story-title">
+                <span className="gradient-text">{storyTitle}</span>
+              </h1>
+              
+              <div className="flex flex-wrap justify-center gap-4 mb-6">
+                <Badge variant="outline" className="bg-white/10 border-white/20 text-white">
+                  <User className="w-3 h-3 mr-1" />
+                  {order.childName}, age {order.age}
+                </Badge>
+                
+                <Badge variant="outline" className="bg-white/10 border-white/20 text-white">
+                  <Star className="w-3 h-3 mr-1" />
+                  {order.interests}
+                </Badge>
+                
+                {order.storyType === "monthly" && (
+                  <Badge variant="outline" className="bg-purple-500/20 border-purple-400 text-purple-300">
+                    <Calendar className="w-3 h-3 mr-1" />
+                    Day {order.seriesDay} Adventure
+                  </Badge>
+                )}
+                
+                <Badge variant="outline" className="bg-white/10 border-white/20 text-white">
+                  <Clock className="w-3 h-3 mr-1" />
+                  {new Date(order.createdAt).toLocaleDateString()}
+                </Badge>
+              </div>
+            </div>
+
+            <div className="grid gap-8 lg:grid-cols-3">
+              {/* Story Content */}
+              <div className="lg:col-span-2">
+                <Card className="bg-white/10 backdrop-blur-sm border-white/20" data-testid="story-content">
+                  <CardHeader>
+                    <CardTitle className="text-white flex items-center gap-2">
+                      <BookOpen className="w-5 h-5" />
+                      Story Content
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="prose prose-invert max-w-none">
+                    {storyBody.map((paragraph, index) => (
+                      <p key={index} className="text-white/90 leading-relaxed mb-4 text-lg">
+                        {paragraph}
+                      </p>
+                    ))}
+                  </CardContent>
+                </Card>
+
+                {/* Action Buttons */}
+                <div className="flex flex-wrap gap-4 mt-6">
+                  <Button 
+                    onClick={() => window.print()}
+                    className="bg-blue-600 hover:bg-blue-700"
+                    data-testid="print-story-button"
+                  >
+                    <Download className="w-4 h-4 mr-2" />
+                    Print Story
+                  </Button>
+
+                  {order.canRewrite && (
+                    <Dialog open={rewriteDialogOpen} onOpenChange={setRewriteDialogOpen}>
+                      <DialogTrigger asChild>
+                        <Button 
+                          variant="outline" 
+                          className="bg-white/10 border-white/20 text-white hover:bg-white/20"
+                          data-testid="rewrite-story-button"
+                        >
+                          <Edit3 className="w-4 h-4 mr-2" />
+                          Rewrite Story
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="sm:max-w-md">
+                        <DialogHeader>
+                          <DialogTitle>Rewrite Story</DialogTitle>
+                          <DialogDescription>
+                            Tell us how you'd like the story changed. Be specific about what should be different.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="space-y-4">
+                          <div>
+                            <Label htmlFor="rewrite-instructions">Rewrite Instructions</Label>
+                            <Textarea
+                              id="rewrite-instructions"
+                              placeholder="Example: Make it more adventurous, add a dragon character, change the setting to a forest, etc."
+                              value={rewriteInstructions}
+                              onChange={(e) => setRewriteInstructions(e.target.value)}
+                              rows={4}
+                              data-testid="rewrite-instructions-input"
+                            />
+                          </div>
+                          <div className="flex justify-end gap-2">
+                            <Button 
+                              variant="outline" 
+                              onClick={() => setRewriteDialogOpen(false)}
+                            >
+                              Cancel
+                            </Button>
+                            <Button 
+                              onClick={handleRewrite}
+                              disabled={rewriteMutation.isPending}
+                              data-testid="confirm-rewrite-button"
+                            >
+                              {rewriteMutation.isPending ? (
+                                <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                              ) : (
+                                <Edit3 className="w-4 h-4 mr-2" />
+                              )}
+                              Rewrite Story
+                            </Button>
+                          </div>
+                        </div>
+                      </DialogContent>
+                    </Dialog>
+                  )}
+
+                  {order.audioUrl && (
+                    <Button 
+                      variant="outline"
+                      className="bg-white/10 border-white/20 text-white hover:bg-white/20"
+                      onClick={() => {
+                        const audio = new Audio(order.audioUrl);
+                        audio.play();
+                      }}
+                      data-testid="play-audio-button"
+                    >
+                      <Volume2 className="w-4 h-4 mr-2" />
+                      Play Audio
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {/* Sidebar */}
+              <div className="space-y-6">
+                {/* Character Info */}
+                {order.characterDescription && (
+                  <Card className="bg-white/10 backdrop-blur-sm border-white/20">
+                    <CardHeader>
+                      <CardTitle className="text-white flex items-center gap-2">
+                        <Palette className="w-5 h-5" />
+                        Character Details
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-white/90" data-testid="character-description">
+                        {order.characterDescription}
+                      </p>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Illustrations */}
+                {(order.illustrationUrl || (order.illustrationPages && order.illustrationPages.length > 0)) && (
+                  <Card className="bg-white/10 backdrop-blur-sm border-white/20">
+                    <CardHeader>
+                      <CardTitle className="text-white flex items-center gap-2">
+                        <FileImage className="w-5 h-5" />
+                        Illustrations
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      {/* Cover Illustration */}
+                      {order.illustrationUrl && (
+                        <div>
+                          <p className="text-sm text-white/70 mb-2">Cover Illustration</p>
+                          <img 
+                            src={order.illustrationUrl} 
+                            alt="Story cover illustration"
+                            className="w-full rounded-lg"
+                            data-testid="cover-illustration"
+                          />
+                        </div>
+                      )}
+                      
+                      {/* Page Illustrations */}
+                      {order.illustrationPages && order.illustrationPages.length > 0 && (
+                        <div>
+                          <p className="text-sm text-white/70 mb-2">Page Illustrations</p>
+                          <div className="grid grid-cols-2 gap-2">
+                            {order.illustrationPages.map((imageUrl, index) => (
+                              <img 
+                                key={index}
+                                src={imageUrl} 
+                                alt={`Story illustration ${index + 1}`}
+                                className="w-full rounded-lg cursor-pointer hover:opacity-80 transition-opacity"
+                                onClick={() => setCurrentImageIndex(index)}
+                                data-testid={`page-illustration-${index}`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Series Info */}
+                {order.storyType === "monthly" && (
+                  <Card className="bg-purple-500/20 backdrop-blur-sm border-purple-400/30">
+                    <CardHeader>
+                      <CardTitle className="text-purple-300 flex items-center gap-2">
+                        <Calendar className="w-5 h-5" />
+                        Monthly Adventure
+                      </CardTitle>
+                      <CardDescription className="text-purple-200/80">
+                        Part of a 30-day story series
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-3">
+                        <div className="flex justify-between text-sm">
+                          <span className="text-purple-200">Current Day:</span>
+                          <span className="text-purple-100 font-semibold">{order.seriesDay} / 30</span>
+                        </div>
+                        
+                        <div className="w-full bg-purple-900/30 rounded-full h-2">
+                          <div 
+                            className="bg-purple-400 h-2 rounded-full transition-all duration-500"
+                            style={{ width: `${((order.seriesDay || 1) / 30) * 100}%` }}
+                          />
+                        </div>
+                        
+                        <p className="text-xs text-purple-200/80">
+                          Each night continues {order.childName}'s magical journey with new adventures and cliffhangers!
+                        </p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}

@@ -4,7 +4,9 @@
 
 Starlight Stories is a premium full-stack web application that generates personalized bedtime stories for children using AI. Parents can purchase custom stories that feature their child's name, interests, preferred tone, and customizable story length (2-20 pages). The application integrates Stripe for payments and OpenAI for story generation, delivering illustrated PDF stories that can be downloaded instantly or printed at home.
 
-The app follows a three-step user journey: Free illustrated trial → Stripe checkout → story customization form → multi-page story generation with illustrations. Stories are personalized using GPT-4o and include beautiful AI-generated illustrations every 2 pages, creating a true picture book experience that rivals traditional children's books.
+The app offers multiple story formats: single illustrated stories ($7), 3-story adventure packs ($12), and premium monthly adventure journeys ($29.99). Monthly adventures feature 30 nights of connected storytelling with cliffhanger endings and consistent character appearance throughout the series.
+
+Key features include story rewriting capabilities, scrolling testimonials carousel, story output viewing, achievement tracking system, and voice cloning integration. The app follows a user journey: Free trial → checkout → story customization → generation → viewing/rewriting/continuation.
 
 ## User Preferences
 
@@ -31,17 +33,25 @@ Preferred communication style: Simple, everyday language.
 
 ### Payment Processing
 - **Provider**: Stripe integration for secure payment processing
-- **Flow**: Checkout sessions with support for base story ($7) and upsells (illustration +$3, 3-story pack $12)
+- **Pricing Tiers**: 
+  - Single Story: $7 (base) + $3 (illustration)
+  - 3-Story Pack: $12 + $3 (illustrations)
+  - Monthly Adventure: $29.99 (30-day journey with nightly continuations)
+- **Flow**: Checkout sessions with dynamic pricing based on story type and features
 - **Webhooks**: Session-based order tracking linked to story generation
 
 ### AI Integration
-- **Story Generation**: OpenAI GPT-4 API with carefully crafted prompts for age-appropriate, educational bedtime stories (600-800 words)
-- **Image Generation**: OpenAI DALL-E for optional illustrated covers with child-friendly Pixar-style artwork
+- **Story Generation**: OpenAI GPT-4o API with enhanced prompts supporting single stories, educational themes, interactive elements, and monthly adventure series with cliffhanger continuations
+- **Image Generation**: OpenAI DALL-E for multi-page illustrations with consistent character appearance across story series
+- **Voice Generation**: OpenAI TTS for audio narration with multiple voice options
+- **Story Rewriting**: AI-powered story modification based on user feedback and specific instructions
 - **Content Safety**: Built-in prompting ensures no scary content and includes gentle life lessons
 
 ### Database Schema
 - **Users Table**: Basic user authentication structure (prepared but not actively used)
-- **Story Orders Table**: Comprehensive order tracking with fields for customer details, story preferences, generated content, and processing status
+- **Story Orders Table**: Comprehensive order tracking with fields for customer details, story preferences, generated content, processing status, and advanced features (monthly adventures, rewrite capabilities, series tracking)
+- **Achievement System**: Badges, user achievements, and user stats tables for gamification
+- **Voice Clones Table**: Custom voice cloning data and processing status
 - **Status Tracking**: Order progression through pending → processing → completed → failed states
 
 ### Development Workflow

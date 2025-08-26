@@ -2,6 +2,7 @@ import { useLocation } from "wouter";
 import HeroSection from "@/components/hero-section";
 import PricingSection from "@/components/pricing-section";
 import Testimonials from "@/components/testimonials";
+import TestimonialsCarousel from "@/components/testimonials-carousel";
 import FAQSection from "@/components/faq-section";
 import SEOHead from "@/components/seo-head";
 import { SparklesIcon } from "lucide-react";
@@ -74,7 +75,7 @@ export default function Home() {
       />
       <HeroSection />
       <PricingSection />
-      <Testimonials />
+      <TestimonialsCarousel />
       <FAQSection />
       
       {/* Final CTA Section */}

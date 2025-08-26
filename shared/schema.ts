@@ -35,8 +35,10 @@ export const storyOrders = pgTable("story_orders", {
   characterDescription: text("character_description"), // Generated consistent character description
   
   // Advanced features
-  storyType: text("story_type").default("single"), // single, series, educational, interactive
+  storyType: text("story_type").default("single"), // single, series, educational, interactive, monthly
   seriesId: text("series_id"), // For story series/collections
+  seriesDay: integer("series_day"), // Day number in monthly adventure (1-30)
+  previousNightStory: text("previous_night_story"), // Previous story for continuation
   audioUrl: text("audio_url"), // AI-generated narration
   voiceType: text("voice_type"), // parent, professional, character
   voiceCloneId: text("voice_clone_id"), // Reference to custom voice clone
@@ -44,6 +46,8 @@ export const storyOrders = pgTable("story_orders", {
   educationalTheme: text("educational_theme"), // math, science, social-emotional, language
   familyMembers: json("family_members").$type<string[]>(), // siblings, pets, relatives
   culturalElements: text("cultural_elements"), // traditions, holidays, customs
+  canRewrite: boolean("can_rewrite").default(true), // Allow story rewriting
+  rewriteInstructions: text("rewrite_instructions"), // Specific rewrite requests
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
 });
 

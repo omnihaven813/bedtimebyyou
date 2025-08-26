@@ -187,18 +187,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create Stripe checkout session
   app.post("/api/create-checkout-session", async (req, res) => {
     try {
-      const { hasIllustration = false, storyCount = 1 } = req.body;
+      const { hasIllustration = false, storyCount = 1, storyType = 'single' } = req.body;
       
       let amount = 700; // Base price $7.00 in cents
       
-      if (hasIllustration) {
-        amount += 300; // +$3.00 for illustration
-      }
-      
-      if (storyCount === 3) {
-        amount = 1200; // $12.00 for 3-story pack
+      // Monthly adventure pricing (premium pricing for ongoing stories)
+      if (storyType === 'monthly') {
+        amount = 2999; // $29.99 for 30-day monthly adventure
+      } else {
         if (hasIllustration) {
-          amount += 300; // Still +$3.00 for illustrations
+          amount += 300; // +$3.00 for illustration
+        }
+        
+        if (storyCount === 3) {
+          amount = 1200; // $12.00 for 3-story pack
+          if (hasIllustration) {
+            amount += 300; // Still +$3.00 for illustrations
+          }
         }
       }
 
@@ -209,8 +214,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
             price_data: {
               currency: 'usd',
               product_data: {
-                name: storyCount === 3 ? '3-Story Adventure Pack' : 'Personalized Bedtime Story',
-                description: hasIllustration ? 'Includes illustrated cover' : 'Custom story featuring your child',
+                name: storyType === 'monthly' ? '30-Day Adventure Journey' : 
+                      storyCount === 3 ? '3-Story Adventure Pack' : 'Personalized Bedtime Story',
+                description: storyType === 'monthly' ? 
+                           'Month-long story adventure with nightly continuations and cliffhangers' :
+                           hasIllustration ? 'Includes illustrated cover' : 'Custom story featuring your child',
               },
               unit_amount: amount,
             },
@@ -223,6 +231,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         metadata: {
           hasIllustration: hasIllustration.toString(),
           storyCount: storyCount.toString(),
+          storyType: storyType,
         }
       });
 
@@ -236,6 +245,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         tone: "gentle",
         hasIllustration,
         storyCount,
+        storyType,
         totalAmount: amount,
       });
 
@@ -481,6 +491,10 @@ STORY TYPE: ${order.storyType}
 ${order.storyType === 'educational' && order.educationalTheme ? `EDUCATIONAL FOCUS: ${order.educationalTheme} - weave learning naturally into the adventure` : ''}
 ${order.storyType === 'interactive' ? `INTERACTIVE: Include 2-3 choice points where ${order.childName} makes decisions` : ''}
 ${order.storyType === 'series' ? `SERIES: This is an ongoing adventure featuring ${order.childName} as the recurring hero` : ''}
+${order.storyType === 'monthly' ? `MONTHLY ADVENTURE: This is Day ${order.seriesDay || 1} of ${order.childName}'s 30-day magical journey. 
+${order.previousNightStory ? `PREVIOUS STORY: Continue from where we left off: "${order.previousNightStory.slice(-300)}"` : 'START: Begin an epic monthly adventure that will continue tomorrow night.'}
+CLIFFHANGER: End with an exciting cliffhanger that makes ${order.childName} eager for tomorrow's continuation.
+CHARACTER CONSISTENCY: Keep ${characterDescription} looking exactly the same throughout the entire 30-day series.` : ''}
 
 RULES:
 - ${getStoryLength(order.storyLength)} words, simple sentences, ${order.tone} tone
@@ -490,7 +504,7 @@ RULES:
 - Gently teach one lesson (kindness, patience, courage, or gratitude)
 - No scary content, keep it magical and positive
 - Structure with clear scenes for illustrations
-- End with a calm bedtime closure
+${order.storyType === 'monthly' ? '- End with an exciting cliffhanger for tomorrow night' : '- End with a calm bedtime closure'}
 - Start with a short, charming TITLE line, then the story
 ${order.occasion ? `- Incorporate the special occasion: ${order.occasion}` : ''}
 ${order.includeAudio ? `- AUDIO READY: Structure for ${order.voiceType} narration with clear dialogue` : ''}
@@ -916,6 +930,94 @@ To be continued...`;
         reject(error);
       }
     });
+  }
+
+  // Rewrite story endpoint
+  app.post("/api/story-orders/:orderId/rewrite", async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      const { rewriteInstructions } = req.body;
+      
+      if (!rewriteInstructions || !rewriteInstructions.trim()) {
+        return res.status(400).json({ message: "Rewrite instructions are required" });
+      }
+      
+      const order = await storage.getStoryOrder(orderId);
+      if (!order) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+      
+      if (!order.canRewrite) {
+        return res.status(403).json({ message: "This story cannot be rewritten" });
+      }
+      
+      // Update order with rewrite instructions and set to processing
+      await storage.updateStoryOrder(orderId, {
+        rewriteInstructions,
+        status: "processing"
+      });
+      
+      // Start rewrite process
+      rewriteStoryAsync({ ...order, rewriteInstructions });
+      
+      res.json({ success: true, message: "Story rewrite started" });
+    } catch (error: any) {
+      console.error('Error starting story rewrite:', error);
+      res.status(500).json({ message: "Error starting rewrite: " + error.message });
+    }
+  });
+
+  // Rewrite story function
+  async function rewriteStoryAsync(order: any) {
+    try {
+      console.log(`Rewriting story for order ${order.id}`);
+      
+      const characterDescription = generateCharacterDescription(order);
+      
+      const rewritePrompt = `
+SYSTEM: You are rewriting a personalized bedtime story based on specific user feedback.
+
+ORIGINAL STORY: 
+${order.storyContent}
+
+CHARACTER: ${characterDescription}
+
+REWRITE INSTRUCTIONS: ${order.rewriteInstructions}
+
+RULES:
+- Keep the same character appearance: ${characterDescription}
+- Maintain age-appropriate content for ${order.age} years old
+- Use child's name "${order.childName}" at least 4 times
+- Include interests: ${order.interests}
+- ${order.tone} tone throughout
+- No scary content, keep it magical and positive
+- Apply the specific changes requested in the rewrite instructions
+- Start with a short, charming TITLE line, then the story
+- Structure with clear scenes for illustrations
+
+IMPORTANT: Make the requested changes while preserving what works well in the original story.
+      `.trim();
+
+      const storyResponse = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [{ role: "user", content: rewritePrompt }],
+        max_tokens: 1500,
+        temperature: 0.8,
+      });
+
+      const newStoryContent = storyResponse.choices[0].message.content || "";
+      
+      // Update with rewritten story
+      await storage.updateStoryOrder(order.id, {
+        storyContent: newStoryContent,
+        status: "completed"
+      });
+
+      console.log(`Story rewrite completed for order ${order.id}`);
+    } catch (error: any) {
+      console.error(`Error rewriting story for order ${order.id}:`, error);
+      await storage.updateStoryOrder(order.id, { status: "failed" });
+    }
   }
 
   const httpServer = createServer(app);
