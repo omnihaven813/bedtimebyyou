@@ -182,6 +182,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({
         status: trial.status,
         storyContent: trial.storyContent,
+        illustrationUrl: trial.illustrationUrl,
         childName: trial.childName
       });
     } catch (error: any) {
@@ -397,8 +398,29 @@ RULES:
       // Fallback content if OpenAI returns empty
       const finalStoryContent = storyContent || `**${trial.childName}'s Magical Adventure**\n\nOnce upon a time, there was a wonderful child named ${trial.childName} who loved ${trial.interests}. Every day brought new adventures and joy.\n\n*This is a preview - unlock the full magical story!*`;
       
-      // Update trial with generated content
+      // Generate a sample illustration for the trial
+      let trialIllustration = null;
+      try {
+        console.log(`Generating sample illustration for trial ${trial.id}`);
+        const illustrationPrompt = `Beautiful children's book illustration: ${characterDescription} in a magical setting with ${trial.interests}, whimsical and heartwarming, Pixar animation style, bright colors, perfect for bedtime stories`;
+        
+        const imageResponse = await openai.images.generate({
+          model: "dall-e-3",
+          prompt: illustrationPrompt,
+          n: 1,
+          size: "1024x1024",
+          quality: "standard",
+        });
+
+        trialIllustration = imageResponse.data?.[0]?.url || null;
+        console.log(`Sample illustration generated for trial ${trial.id}`);
+      } catch (illustrationError: any) {
+        console.log(`Sample illustration failed for trial ${trial.id}:`, illustrationError.message);
+      }
+
+      // Update trial with generated content and illustration
       trial.storyContent = finalStoryContent;
+      trial.illustrationUrl = trialIllustration;
       trial.status = "completed";
       freeTrials.set(trial.id, trial);
 

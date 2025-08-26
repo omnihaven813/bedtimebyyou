@@ -29,7 +29,8 @@ export const storyOrders = pgTable("story_orders", {
   skinTone: text("skin_tone"),
   hairColor: text("hair_color"),
   eyeColor: text("eye_color"),
-  // Multi-page illustrations
+  // Story length and multi-page content
+  storyLength: text("story_length").default("medium"), // short, medium, long
   illustrationPages: json("illustration_pages").$type<string[]>(), // Array of illustration URLs
   characterDescription: text("character_description"), // Generated consistent character description
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
@@ -62,6 +63,7 @@ export const storyFormSchema = z.object({
   interests: z.string().min(1, "Please enter at least one interest"),
   occasion: z.string().optional(),
   tone: z.enum(["gentle", "adventurous", "funny", "educational"]),
+  storyLength: z.enum(["short", "medium", "long"]).default("medium"), // short=2-4 pages, medium=6-12 pages, long=15-20 pages
   // Character customization
   skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
   hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white"]).optional(),

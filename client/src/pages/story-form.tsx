@@ -26,6 +26,7 @@ export default function StoryForm() {
       interests: "",
       occasion: "",
       tone: "gentle",
+      storyLength: "medium",
       skinTone: undefined,
       hairColor: undefined,
       eyeColor: undefined,
@@ -206,29 +207,54 @@ export default function StoryForm() {
                   />
                 </div>
 
-                <FormField
-                  control={form.control}
-                  name="tone"
-                  render={({ field }) => (
-                    <FormItem className="mt-6">
-                      <FormLabel data-testid="label-tone">Story Tone</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger className="bg-white/10 border-white/20 text-white" data-testid="select-tone">
-                            <SelectValue />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="gentle">Gentle & Calming</SelectItem>
-                          <SelectItem value="adventurous">Adventurous & Exciting</SelectItem>
-                          <SelectItem value="funny">Funny & Silly</SelectItem>
-                          <SelectItem value="educational">Educational & Learning</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <div className="grid gap-6 md:grid-cols-2 mt-6">
+                  <FormField
+                    control={form.control}
+                    name="tone"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel data-testid="label-tone">Story Tone</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger className="bg-white/10 border-white/20 text-white" data-testid="select-tone">
+                              <SelectValue />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="gentle">Gentle & Calming</SelectItem>
+                            <SelectItem value="adventurous">Adventurous & Exciting</SelectItem>
+                            <SelectItem value="funny">Funny & Silly</SelectItem>
+                            <SelectItem value="educational">Educational & Learning</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="storyLength"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel data-testid="label-story-length">Story Length</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger className="bg-white/10 border-white/20 text-white" data-testid="select-story-length">
+                              <SelectValue />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="short">Short (2-4 pages) - Perfect for quick bedtime</SelectItem>
+                            <SelectItem value="medium">Medium (6-12 pages) - Classic story length</SelectItem>
+                            <SelectItem value="long">Long (15-20 pages) - Epic adventure</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
               </div>
 
               {/* Character Customization */}
@@ -245,11 +271,11 @@ export default function StoryForm() {
                   <h3 className="text-xl font-semibold text-white">Premium Story Features</h3>
                 </div>
                 <ul className="space-y-2 text-white/90">
-                  <li>✨ <strong>Multi-Page Illustrations:</strong> Beautiful artwork on every other page</li>
-                  <li>🎨 <strong>Consistent Characters:</strong> Your child appears the same throughout</li>
-                  <li>📖 <strong>Longer Stories:</strong> 600-800 words of magical adventure</li>
-                  <li>📄 <strong>Professional PDF:</strong> High-quality download for printing</li>
-                  <li>🌟 <strong>Personalized Content:</strong> Tailored to your child's interests and age</li>
+                  <li>✨ <strong>Multi-Page Illustrations:</strong> Beautiful artwork every 2 pages, just like real picture books</li>
+                  <li>🎨 <strong>Consistent Characters:</strong> Your child appears the same throughout the story</li>
+                  <li>📖 <strong>Customizable Length:</strong> Choose from 2-20 pages based on your preference</li>
+                  <li>📄 <strong>Print-Ready PDF:</strong> Professional quality for home printing or screen reading</li>
+                  <li>🌟 <strong>Personalized Content:</strong> Tailored adventures featuring your child's interests</li>
                 </ul>
               </div>
 

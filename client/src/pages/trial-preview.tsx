@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 
 interface TrialStory {
   storyContent?: string;
+  illustrationUrl?: string;
   childName?: string;
   status: "pending" | "processing" | "completed" | "failed";
 }
@@ -111,6 +112,28 @@ export default function TrialPreview() {
                 </p>
               </div>
 
+              {/* Sample Illustration */}
+              {trialStory.illustrationUrl && (
+                <div className="mb-8" data-testid="sample-illustration">
+                  <div className="bg-white/5 rounded-xl p-4">
+                    <h3 className="text-lg font-semibold text-white mb-4 text-center">Sample Illustration</h3>
+                    <div className="relative rounded-lg overflow-hidden">
+                      <img 
+                        src={trialStory.illustrationUrl} 
+                        alt={`Illustration for ${trialStory.childName}'s story`}
+                        className="w-full h-auto rounded-lg shadow-lg"
+                        data-testid="illustration-image"
+                      />
+                      <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-4">
+                        <p className="text-white text-sm text-center font-medium">
+                          Custom illustration featuring {trialStory.childName}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Story Preview */}
               <div className="bg-white/5 rounded-xl p-6 mb-8" data-testid="story-preview">
                 <div className="text-white/90 leading-relaxed space-y-4">
@@ -122,10 +145,10 @@ export default function TrialPreview() {
                 </div>
                 <div className="mt-6 p-4 bg-gradient-to-r from-primary/10 to-secondary/10 rounded-lg border border-white/10">
                   <p className="text-center text-white/60 text-sm mb-2">
-                    ✨ This sample story is ~200 words
+                    ✨ This sample story is ~200 words with 1 illustration
                   </p>
                   <p className="text-center text-white/80 text-sm font-semibold">
-                    Full stories are 600-800 words with deeper adventures and life lessons!
+                    Full stories can be any length you choose - from 2 to 20 pages!
                   </p>
                 </div>
               </div>
@@ -134,15 +157,20 @@ export default function TrialPreview() {
               <div className="space-y-4">
                 <div className="bg-gradient-to-r from-primary/20 to-secondary/20 rounded-xl p-6 border border-primary/30">
                   <h3 className="font-bold text-lg mb-2 text-center" data-testid="upgrade-title">
-                    Love what you see? Get the full story!
+                    Love what you see? Get the full magical adventure!
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-white/80 mb-4">
-                    <div>✅ 600-800 word adventure</div>
-                    <div>✅ Deeper character development</div>
-                    <div>✅ Valuable life lessons</div>
-                    <div>✅ Instant PDF download</div>
-                    <div>✅ Optional illustrations (+$3)</div>
-                    <div>✅ 3-story packs available</div>
+                    <div>📖 Choose your length: 2-20 pages</div>
+                    <div>🎨 Multi-page beautiful illustrations</div>
+                    <div>💝 Deeper character development</div>
+                    <div>🌟 Valuable life lessons woven in</div>
+                    <div>📱 Print at home or read on screen</div>
+                    <div>📚 3-story packs available ($12)</div>
+                  </div>
+                  <div className="bg-yellow-500/10 rounded-lg p-3 mb-4 border border-yellow-500/20">
+                    <p className="text-yellow-200 text-sm text-center font-medium">
+                      ✨ Full stories include illustrations every 2 pages - just like real picture books!
+                    </p>
                   </div>
                   <Button
                     onClick={() => setLocation("/checkout")}
