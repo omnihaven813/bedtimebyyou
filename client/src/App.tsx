@@ -12,6 +12,7 @@ import FreeTrial from "@/pages/free-trial";
 import TrialPreview from "@/pages/trial-preview";
 import NotFound from "@/pages/not-found";
 import ProgressStepper from "@/components/progress-stepper";
+import Navigation from "@/components/navigation";
 import { useLocation } from "wouter";
 
 function Router() {
@@ -20,17 +21,20 @@ function Router() {
 
   return (
     <div className="min-h-screen magic-bg">
+      <Navigation />
       {showStepper && <ProgressStepper currentPath={location} />}
-      <Switch>
-        <Route path="/" component={Home} />
-        <Route path="/checkout" component={Checkout} />
-        <Route path="/story-form" component={StoryForm} />
-        <Route path="/download" component={Download} />
-        <Route path="/cancel" component={Cancel} />
-        <Route path="/free-trial" component={FreeTrial} />
-        <Route path="/trial-preview" component={TrialPreview} />
-        <Route component={NotFound} />
-      </Switch>
+      <div className="pt-16"> {/* Add top padding for fixed navigation */}
+        <Switch>
+          <Route path="/" component={Home} />
+          <Route path="/checkout" component={Checkout} />
+          <Route path="/story-form" component={StoryForm} />
+          <Route path="/download" component={Download} />
+          <Route path="/cancel" component={Cancel} />
+          <Route path="/free-trial" component={FreeTrial} />
+          <Route path="/trial-preview" component={TrialPreview} />
+          <Route component={NotFound} />
+        </Switch>
+      </div>
     </div>
   );
 }

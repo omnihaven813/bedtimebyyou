@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, json } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -24,6 +24,14 @@ export const storyOrders = pgTable("story_orders", {
   illustrationUrl: text("illustration_url"),
   pdfUrl: text("pdf_url"),
   status: text("status").notNull().default("pending"), // pending, processing, completed, failed
+  // Character customization
+  characterImage: text("character_image"), // uploaded image URL
+  skinTone: text("skin_tone"),
+  hairColor: text("hair_color"),
+  eyeColor: text("eye_color"),
+  // Multi-page illustrations
+  illustrationPages: json("illustration_pages").$type<string[]>(), // Array of illustration URLs
+  characterDescription: text("character_description"), // Generated consistent character description
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
 });
 
@@ -41,18 +49,35 @@ export const insertStoryOrderSchema = createInsertSchema(storyOrders).omit({
   status: true,
 });
 
+export const characterCustomizationSchema = z.object({
+  skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
+  hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white"]).optional(),
+  eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
+  characterImage: z.string().optional(), // Base64 encoded image or URL
+});
+
 export const storyFormSchema = z.object({
   childName: z.string().min(1, "Child's name is required"),
   age: z.number().min(3).max(12),
   interests: z.string().min(1, "Please enter at least one interest"),
   occasion: z.string().optional(),
   tone: z.enum(["gentle", "adventurous", "funny", "educational"]),
+  // Character customization
+  skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
+  hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white"]).optional(),
+  eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
+  characterImage: z.string().optional(),
 });
 
 export const freeTrialSchema = z.object({
   childName: z.string().min(1, "Child's name is required"),
   age: z.number().min(3).max(12),
   interests: z.string().min(1, "Please enter at least one interest"),
+  // Character customization for free trial
+  skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
+  hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white"]).optional(),
+  eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
+  characterImage: z.string().optional(),
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -61,3 +86,4 @@ export type StoryOrder = typeof storyOrders.$inferSelect;
 export type InsertStoryOrder = z.infer<typeof insertStoryOrderSchema>;
 export type StoryFormData = z.infer<typeof storyFormSchema>;
 export type FreeTrialData = z.infer<typeof freeTrialSchema>;
+export type CharacterCustomization = z.infer<typeof characterCustomizationSchema>;

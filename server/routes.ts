@@ -212,25 +212,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Async story generation function
+  // Generate consistent character description from attributes or image
+  function generateCharacterDescription(order: any): string {
+    if (order.characterImage) {
+      return `${order.childName} as portrayed in the uploaded photo, transformed into a Pixar-style animated character while maintaining their unique features`;
+    } else if (order.skinTone || order.hairColor || order.eyeColor) {
+      const features = [];
+      if (order.skinTone) features.push(`${order.skinTone} skin tone`);
+      if (order.hairColor) features.push(`${order.hairColor} hair`);
+      if (order.eyeColor) features.push(`${order.eyeColor} eyes`);
+      
+      return `${order.childName}, a delightful child with ${features.join(', ')}, in a charming Pixar-style animated appearance`;
+    }
+    return `${order.childName} as a charming, age-appropriate Pixar-style animated character`;
+  }
+
+  // Async story generation function with multi-page illustrations
   async function generateStoryAsync(order: any) {
     try {
       console.log(`Generating story for order ${order.id}`);
       
-      // Generate story using OpenAI
+      // Generate consistent character description
+      const characterDescription = generateCharacterDescription(order);
+      
+      // Generate story using OpenAI with enhanced prompt for illustrations
       const storyPrompt = `
 SYSTEM: You are a professional children's author. Write a heartwarming, original, age-appropriate bedtime story.
 
+CHARACTER: ${characterDescription}
+
 RULES:
 - 600–800 words, simple sentences, ${order.tone} tone
-- Use the child's name "${order.childName}" at least 4 times
+- Use the child's name "${order.childName}" at least 4 times throughout the story
 - Include interests: ${order.interests}
 - Age-appropriate for ${order.age} years old
 - Gently teach one lesson (kindness, patience, courage, or gratitude)
-- No scary content
+- No scary content, keep it magical and positive
+- Structure the story with clear scenes for illustrations
 - End with a calm bedtime closure: "The End."
 - Start with a short, charming TITLE line, then the story
 ${order.occasion ? `- Incorporate the special occasion: ${order.occasion}` : ''}
+
+IMPORTANT: Write the story with 4-5 distinct scenes/moments that would make beautiful illustrations. Think of this as a picture book where each scene flows naturally but has visual potential.
       `.trim();
 
       const storyResponse = await openai.chat.completions.create({
@@ -242,25 +265,61 @@ ${order.occasion ? `- Incorporate the special occasion: ${order.occasion}` : ''}
       const storyContent = storyResponse.choices[0].message.content || "";
       
       let illustrationUrl = null;
+      let illustrationPages: string[] = [];
       
-      // Generate illustration if requested (skip if quota exceeded)
+      // Generate multi-page illustrations (now standard for all premium stories)
       if (order.hasIllustration) {
         try {
-          console.log(`Generating illustration for order ${order.id}`);
-          const illustrationPrompt = `Children's storybook cover illustration of ${order.childName} with ${order.interests}. Whimsical, kid-friendly, Pixar style, no text.`;
+          console.log(`Generating multi-page illustrations for order ${order.id}`);
           
-          const imageResponse = await openai.images.generate({
+          // Generate 4-5 illustrations for different story moments
+          const illustrationPrompts = [
+            `Opening scene: ${characterDescription} beginning their adventure with ${order.interests}, magical storybook style, Pixar animation quality, bright and cheerful`,
+            `Adventure moment: ${characterDescription} exploring and discovering something wonderful related to ${order.interests}, whimsical children's book illustration, Pixar style`,
+            `Challenge or learning moment: ${characterDescription} facing a gentle challenge or learning something new, encouraging and positive, Pixar animation style`,
+            `Resolution scene: ${characterDescription} succeeding or helping others, heartwarming moment, Pixar-style children's book illustration`,
+            `Bedtime ending: ${characterDescription} settling down peacefully after their adventure, cozy and calm, perfect for bedtime, Pixar style`
+          ];
+
+          // Generate cover illustration first
+          const coverResponse = await openai.images.generate({
             model: "dall-e-3",
-            prompt: illustrationPrompt,
+            prompt: `Storybook cover illustration: ${characterDescription} with ${order.interests}, magical and inviting, Pixar animation style, suitable for children, no text`,
             n: 1,
             size: "1024x1024",
             quality: "standard",
           });
 
-          illustrationUrl = imageResponse.data?.[0]?.url || null;
+          illustrationUrl = coverResponse.data?.[0]?.url || null;
+
+          // Generate 3 internal page illustrations (every other page)
+          for (let i = 0; i < 3; i++) {
+            try {
+              const pageResponse = await openai.images.generate({
+                model: "dall-e-3",
+                prompt: illustrationPrompts[i + 1], // Skip the opening scene (already covered by cover)
+                n: 1,
+                size: "1024x1024",
+                quality: "standard",
+              });
+
+              const pageUrl = pageResponse.data?.[0]?.url;
+              if (pageUrl) {
+                illustrationPages.push(pageUrl);
+              }
+              
+              // Small delay between requests to avoid rate limits
+              await new Promise(resolve => setTimeout(resolve, 1000));
+            } catch (pageError: any) {
+              console.log(`Page illustration ${i + 1} failed for ${order.id}:`, pageError.message);
+              // Continue with other illustrations even if one fails
+            }
+          }
+
+          console.log(`Generated ${illustrationPages.length} page illustrations + cover for order ${order.id}`);
         } catch (illustrationError: any) {
           console.log(`Illustration generation failed for ${order.id}, proceeding with story only:`, illustrationError.message);
-          // Continue without illustration rather than failing the entire order
+          // Continue without illustrations rather than failing the entire order
         }
       }
 
@@ -268,6 +327,8 @@ ${order.occasion ? `- Incorporate the special occasion: ${order.occasion}` : ''}
       await storage.updateStoryOrder(order.id, {
         storyContent,
         illustrationUrl,
+        illustrationPages,
+        characterDescription,
         status: "completed"
       });
 
@@ -292,8 +353,13 @@ ${order.occasion ? `- Incorporate the special occasion: ${order.occasion}` : ''}
     try {
       console.log(`Generating free trial story for ${trial.id}`);
       
+      // Generate character description for trial
+      const characterDescription = generateCharacterDescription(trial);
+      
       const storyPrompt = `
 SYSTEM: You are a professional children's author. Write a SHORT, heartwarming preview story for a free trial.
+
+CHARACTER: ${characterDescription}
 
 RULES:
 - EXACTLY 150-200 words maximum
@@ -302,7 +368,8 @@ RULES:
 - Include their interest: ${trial.interests}
 - Age-appropriate for ${trial.age} years old
 - One simple lesson about friendship or kindness
-- End with "To be continued..." to encourage full story purchase
+- Make the character's appearance part of the story naturally
+- End with "To be continued... Unlock the full magical adventure!" to encourage full story purchase
 - Start with a short, charming TITLE line, then the story
       `.trim();
 

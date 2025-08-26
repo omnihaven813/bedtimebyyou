@@ -59,9 +59,16 @@ export class MemStorage implements IStorage {
       hasIllustration: insertOrder.hasIllustration || false,
       storyContent: null,
       illustrationUrl: null,
+      illustrationPages: [],
+      characterDescription: null,
       pdfUrl: null,
       status: "pending",
       createdAt: new Date(),
+      // Character customization fields
+      skinTone: insertOrder.skinTone || null,
+      hairColor: insertOrder.hairColor || null,
+      eyeColor: insertOrder.eyeColor || null,
+      characterImage: insertOrder.characterImage || null,
     };
     this.storyOrders.set(id, order);
     return order;

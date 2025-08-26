@@ -7,8 +7,11 @@ import { apiRequest } from "@/lib/queryClient";
 import { useLocation } from "wouter";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { SparklesIcon, GiftIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import CharacterCustomizationComponent from "@/components/character-customization";
+import { SparklesIcon, GiftIcon, Star, Heart, ArrowRight } from "lucide-react";
 
 export default function FreeTrial() {
   const [, setLocation] = useLocation();
@@ -21,8 +24,27 @@ export default function FreeTrial() {
       childName: "",
       age: 6,
       interests: "",
+      skinTone: undefined,
+      hairColor: undefined,
+      eyeColor: undefined,
+      characterImage: undefined,
     },
   });
+
+  const [characterCustomization, setCharacterCustomization] = useState({
+    skinTone: form.watch('skinTone'),
+    hairColor: form.watch('hairColor'),
+    eyeColor: form.watch('eyeColor'),
+    characterImage: form.watch('characterImage'),
+  });
+
+  const handleCharacterCustomizationChange = (newCustomization: any) => {
+    setCharacterCustomization(newCustomization);
+    form.setValue('skinTone', newCustomization.skinTone);
+    form.setValue('hairColor', newCustomization.hairColor);
+    form.setValue('eyeColor', newCustomization.eyeColor);
+    form.setValue('characterImage', newCustomization.characterImage);
+  };
 
   const onSubmit = async (data: FreeTrialData) => {
     setIsSubmitting(true);
@@ -47,81 +69,90 @@ export default function FreeTrial() {
   };
 
   return (
-    <div className="min-h-screen magic-bg" data-testid="free-trial-page">
-      <section className="py-20">
-        <div className="container mx-auto px-4 max-w-2xl">
-          <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-8 card-glow">
-            <div className="text-center mb-8">
-              <div className="w-16 h-16 bg-gradient-to-r from-accent/20 to-primary/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                <GiftIcon className="w-8 h-8 text-accent" />
-              </div>
-              <h2 className="text-3xl font-bold mb-4" data-testid="trial-title">
-                Try a Free Sample Story!
-              </h2>
-              <p className="text-white/80" data-testid="trial-subtitle">
-                Experience the magic with a personalized 200-word preview story featuring your child. No payment required!
-              </p>
+    <div className="min-h-screen py-8" data-testid="free-trial-page">
+      <section>
+        <div className="container mx-auto px-4 max-w-4xl">
+          <div className="text-center mb-12">
+            <div className="w-20 h-20 bg-gradient-to-r from-accent/20 to-primary/20 rounded-full flex items-center justify-center mx-auto mb-6">
+              <GiftIcon className="w-10 h-10 text-accent" />
             </div>
+            <h2 className="text-4xl font-bold mb-4" data-testid="trial-title">
+              <Star className="inline w-8 h-8 mr-2 text-yellow-400" />
+              Try a Free Sample Story!
+            </h2>
+            <p className="text-white/80 text-lg max-w-2xl mx-auto" data-testid="trial-subtitle">
+              Experience the magic with a personalized 200-word preview story featuring your child's customized character. No payment required!
+            </p>
+          </div>
 
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                <FormField
-                  control={form.control}
-                  name="childName"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel data-testid="label-child-name">Child's Name *</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="e.g., Emma"
-                          className="bg-white/10 border-white/20 text-white placeholder-white/50"
-                          data-testid="input-child-name"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="age"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel data-testid="label-age">Age *</FormLabel>
-                      <Select
-                        onValueChange={(value) => field.onChange(parseInt(value))}
-                        value={field.value?.toString()}
-                      >
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+              
+              {/* Basic Story Information */}
+              <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-8 card-glow">
+                <h3 className="text-2xl font-semibold mb-6 flex items-center gap-2 text-white">
+                  <SparklesIcon className="w-6 h-6" />
+                  Your Child's Details
+                </h3>
+                <div className="grid gap-6 md:grid-cols-2">
+                  <FormField
+                    control={form.control}
+                    name="childName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel data-testid="label-child-name">Child's Name *</FormLabel>
                         <FormControl>
-                          <SelectTrigger className="bg-white/10 border-white/20 text-white" data-testid="select-age">
-                            <SelectValue placeholder="Select age" />
-                          </SelectTrigger>
+                          <Input
+                            placeholder="e.g., Emma"
+                            className="bg-white/10 border-white/20 text-white placeholder-white/50"
+                            data-testid="input-child-name"
+                            {...field}
+                          />
                         </FormControl>
-                        <SelectContent>
-                          {Array.from({ length: 10 }, (_, i) => i + 3).map((age) => (
-                            <SelectItem key={age} value={age.toString()}>
-                              {age} years old
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="age"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel data-testid="label-age">Age *</FormLabel>
+                        <Select
+                          onValueChange={(value) => field.onChange(parseInt(value))}
+                          value={field.value?.toString()}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="bg-white/10 border-white/20 text-white" data-testid="select-age">
+                              <SelectValue placeholder="Select age" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {Array.from({ length: 10 }, (_, i) => i + 3).map((age) => (
+                              <SelectItem key={age} value={age.toString()}>
+                                {age} years old
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
 
                 <FormField
                   control={form.control}
                   name="interests"
                   render={({ field }) => (
-                    <FormItem>
+                    <FormItem className="mt-6">
                       <FormLabel data-testid="label-interests">What does your child love? *</FormLabel>
                       <FormControl>
-                        <Input
-                          placeholder="e.g., unicorns, soccer, art"
-                          className="bg-white/10 border-white/20 text-white placeholder-white/50"
+                        <Textarea
+                          placeholder="e.g., unicorns, soccer, art, dinosaurs"
+                          className="bg-white/10 border-white/20 text-white placeholder-white/50 min-h-[100px]"
                           data-testid="input-interests"
                           {...field}
                         />
@@ -130,27 +161,55 @@ export default function FreeTrial() {
                     </FormItem>
                   )}
                 />
+              </div>
 
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                  data-testid="button-generate-trial"
-                >
-                  {isSubmitting ? "Creating Magic..." : "Generate Free Sample"}
-                  <SparklesIcon className="w-5 h-5 ml-2" />
-                </button>
-              </form>
-            </Form>
+              {/* Character Customization */}
+              <CharacterCustomizationComponent
+                value={characterCustomization}
+                onChange={handleCharacterCustomizationChange}
+                childName={form.watch('childName')}
+              />
 
-            <div className="mt-8 p-4 bg-accent/10 rounded-xl border border-accent/20">
-              <p className="text-center text-sm text-white/80" data-testid="trial-benefits">
-                ✨ Your free sample includes personalized storytelling<br/>
-                📖 See your child as the main character<br/>
-                🎁 No credit card required
-              </p>
-            </div>
-          </div>
+              {/* Free Trial Features */}
+              <div className="bg-gradient-to-r from-green-500/20 to-blue-500/20 backdrop-blur-sm rounded-2xl p-6 border border-green-500/30">
+                <div className="flex items-center gap-3 mb-4">
+                  <Heart className="w-6 h-6 text-green-400" />
+                  <h3 className="text-xl font-semibold text-white">Free Trial Features</h3>
+                </div>
+                <ul className="space-y-2 text-white/90">
+                  <li>✨ <strong>Personalized Story:</strong> 150-200 word preview tailored to your child</li>
+                  <li>🎨 <strong>Custom Character:</strong> Story features your child's appearance</li>
+                  <li>📖 <strong>Age-Appropriate:</strong> Content perfectly suited for your child's age</li>
+                  <li>🚀 <strong>Instant Generation:</strong> Story ready in seconds</li>
+                </ul>
+                <div className="mt-4 p-3 bg-yellow-500/10 rounded-lg border border-yellow-500/20">
+                  <p className="text-white/90 text-sm">
+                    <strong>Love it?</strong> Upgrade to get full-length stories with multi-page illustrations!
+                  </p>
+                </div>
+              </div>
+
+              <Button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full btn-primary text-lg py-6 disabled:opacity-50 disabled:cursor-not-allowed"
+                data-testid="button-generate-trial"
+              >
+                {isSubmitting ? (
+                  <>
+                    <SparklesIcon className="w-5 h-5 mr-2 animate-spin" />
+                    Creating Your Free Story...
+                  </>
+                ) : (
+                  <>
+                    <GiftIcon className="w-5 h-5 mr-2" />
+                    Generate Free Story
+                    <ArrowRight className="w-5 h-5 ml-2" />
+                  </>
+                )}
+              </Button>
+            </form>
+          </Form>
         </div>
       </section>
     </div>
