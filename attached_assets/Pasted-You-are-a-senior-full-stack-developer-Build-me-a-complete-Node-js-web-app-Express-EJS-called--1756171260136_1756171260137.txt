@@ -1,0 +1,84 @@
+You are a senior full-stack developer. Build me a complete Node.js web app (Express + EJS) called **Starlight Stories** that allows parents to instantly generate personalized bedtime stories for their children. The app should be beautiful, high-converting, and guide users step by step. Here are the exact requirements:
+
+## Core Flow
+1. **Landing Page**
+   - Hero section: “✨ A Magical Bedtime Story Starring Your Child – Delivered in Minutes.”
+   - Clear CTA button to purchase a story.
+   - Features: personalized, cozy lesson, instant PDF.
+   - Social proof with 2–3 fake testimonials.
+   - FAQs section.
+   - Style: modern, dark background with gradient accents, whimsical kid-friendly design.
+
+2. **Stripe Checkout**
+   - One-time payment for a single story (e.g. $7).
+   - Two upsells:
+     - Add Illustrated Cover (+$3).
+     - 3-Story Adventure Pack (+$12).
+   - After payment success, redirect to story details form.
+   - If canceled, redirect to a “No worries, come back anytime” page.
+
+3. **Stepper / Progress Bar**
+   - Show progress at the top of every relevant page:
+     - Step 1: Checkout
+     - Step 2: Add Details
+     - Step 3: Download
+   - Highlight the current step, mark completed steps as “done.”
+
+4. **Story Form (after payment)**
+   - Collect: child’s name, age, interests, occasion, tone.
+   - Friendly labels, prefilled placeholders (e.g. “Adley”, “6”, “unicorns, soccer”).
+   - Button: “Generate My Story.”
+
+5. **Story Generation**
+   - Use OpenAI’s GPT-4 (chat completions) with the following prompt:
+     ```
+     SYSTEM:
+     You are a professional children's author. Write a heartwarming, original, age-appropriate bedtime story.
+
+     RULES:
+     - 600–800 words, simple sentences, whimsical tone.
+     - Use the child’s name at least 4 times.
+     - Include the child’s interests.
+     - Gently teach one lesson (kindness, patience, courage, or gratitude).
+     - No scary content.
+     - End with a calm bedtime closure: "The End."
+     - Start with a short, charming TITLE line, then the story.
+     ```
+
+6. **Illustrated Cover**
+   - If customer selected illustration upsell, call OpenAI image generation.
+   - Prompt: “Children’s storybook cover illustration of [childName] with [interests]. Whimsical, kid-friendly, Pixar style, no text.”
+   - Add cover image to PDF.
+
+7. **PDF Generation**
+   - Create a professional PDF (using pdfkit).
+   - Cover page with illustration (if bought) + story title.
+   - Story text in clean typography, easy to read.
+   - Auto-download after generation.
+
+8. **Download Page**
+   - Show Stepper: all steps completed.
+   - Message: “Your story is downloading 🎉.”
+   - Button: “Generate another story.”
+
+## Technical Requirements
+- Node.js + Express server.
+- EJS templates for pages.
+- Stripe integration for payments.
+- OpenAI integration for text + image.
+- pdfkit for PDF generation.
+- CSS: modern, sleek gradient backgrounds, rounded cards, stepper progress bar styled as pills.
+- Files:
+  - `server.js`
+  - `views/index.ejs`, `views/success.ejs`, `views/cancel.ejs`, `views/thankyou.ejs`
+  - `public/styles.css`
+  - `public/script.js`
+
+## Notes
+- Use environment variables for STRIPE keys and OPENAI key.
+- Deliver code that works in Replit with minimal setup.
+- Include comments in code explaining where to paste Stripe price IDs and API keys.
+- Default pricing and IDs should be placeholders.
+- Make the funnel visually spectacular, persuasive, and emotionally engaging so parents trust the process.
+
+Build the entire working app now.
