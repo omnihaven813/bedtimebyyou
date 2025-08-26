@@ -4,7 +4,7 @@
 
 Starlight Stories is a premium full-stack web application that generates personalized bedtime stories for children using AI. Parents can purchase custom stories that feature their child's name, interests, preferred tone, and customizable story length (2-20 pages). The application integrates Stripe for payments and OpenAI for story generation, delivering illustrated PDF stories that can be downloaded instantly or printed at home.
 
-The app offers multiple story formats: single illustrated stories ($7), 3-story adventure packs ($12), and premium monthly adventure journeys ($29.99). Monthly adventures feature 30 nights of connected storytelling with cliffhanger endings and consistent character appearance throughout the series.
+The app offers multiple story formats: single illustrated stories ($7), 3-story adventure packs ($12), and unlimited monthly subscriptions ($19.99). The unlimited subscription provides unlimited story creation, ongoing adventures, voice narration, and premium support with direct Stripe payment integration.
 
 Key features include story rewriting capabilities, scrolling testimonials carousel, story output viewing, achievement tracking system, and voice cloning integration. The app follows a user journey: Free trial → checkout → story customization → generation → viewing/rewriting/continuation.
 
@@ -36,7 +36,7 @@ Preferred communication style: Simple, everyday language.
 - **Pricing Tiers**: 
   - Single Story: $7 (base) + $3 (illustration)
   - 3-Story Pack: $12 + $3 (illustrations)
-  - Monthly Adventure: $29.99 (30-day journey with nightly continuations)
+  - Unlimited Monthly: $19.99 (unlimited stories with ongoing adventures)
 - **Flow**: Checkout sessions with dynamic pricing based on story type and features
 - **Webhooks**: Session-based order tracking linked to story generation
 

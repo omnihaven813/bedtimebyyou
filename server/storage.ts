@@ -128,6 +128,16 @@ export class MemStorage implements IStorage {
       familyMembers: insertOrder.familyMembers || null,
       culturalElements: insertOrder.culturalElements || null,
       storyLength: insertOrder.storyLength || "medium",
+      // Subscription fields
+      subscriptionId: insertOrder.subscriptionId || null,
+      isUnlimitedSubscriber: insertOrder.isUnlimitedSubscriber || false,
+      // Default additional fields
+      seriesDay: insertOrder.seriesDay || null,
+      previousNightStory: insertOrder.previousNightStory || null,
+      canRewrite: insertOrder.canRewrite !== undefined ? insertOrder.canRewrite : true,
+      rewriteInstructions: insertOrder.rewriteInstructions || null,
+      timesShared: insertOrder.timesShared || 0,
+      lastSharedAt: insertOrder.lastSharedAt || null,
     };
     this.storyOrders.set(id, order);
     return order;

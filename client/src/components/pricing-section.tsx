@@ -24,7 +24,7 @@ export default function PricingSection() {
           </p>
         </div>
 
-        <div className="grid lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
+        <div className="grid lg:grid-cols-4 gap-8 max-w-7xl mx-auto">
           {/* Free Trial */}
           <Card className="bg-white/5 backdrop-blur-sm border-white/20 hover:border-green-400/50 transition-all duration-300 relative overflow-hidden">
             <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-green-400 to-teal-400"></div>
@@ -192,6 +192,67 @@ export default function PricingSection() {
               >
                 <Crown className="w-5 h-5 mr-2" />
                 Explore Collections
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Monthly Unlimited Subscription */}
+          <Card className="bg-white/5 backdrop-blur-sm border-white/20 hover:border-blue-400/50 transition-all duration-300 relative overflow-hidden ring-2 ring-blue-400/50">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-400 to-indigo-400"></div>
+            <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
+              <Badge className="bg-gradient-to-r from-blue-500 to-indigo-500 text-white px-4 py-1 text-sm font-semibold">
+                BEST VALUE
+              </Badge>
+            </div>
+            <CardHeader className="text-center pb-8 pt-8">
+              <div className="w-16 h-16 bg-gradient-to-r from-blue-500 to-indigo-500 rounded-full mx-auto mb-4 flex items-center justify-center">
+                <Zap className="w-8 h-8 text-white" />
+              </div>
+              <CardTitle className="text-2xl text-white mb-2">Unlimited Stories</CardTitle>
+              <CardDescription className="text-white/70">
+                Unlimited personalized stories + ongoing adventures
+              </CardDescription>
+              <div className="text-4xl font-bold text-blue-400 mb-2">$19.99</div>
+              <div className="text-white/60 text-sm">Per month • Cancel anytime</div>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-blue-400" />
+                  <span className="text-white/80 font-semibold">Unlimited personalized stories</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-blue-400" />
+                  <span className="text-white/80">Ongoing story adventures</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-blue-400" />
+                  <span className="text-white/80">Character consistency across series</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-blue-400" />
+                  <span className="text-white/80">All story formats & themes</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-blue-400" />
+                  <span className="text-white/80">Premium illustrations</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-blue-400" />
+                  <span className="text-white/80">Voice narration included</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-blue-400" />
+                  <span className="text-white/80">Priority support & early access</span>
+                </div>
+              </div>
+              <Button 
+                onClick={() => window.open('https://buy.stripe.com/test_dRm4gBd7sgKs7rYfw04Ni00', '_blank')}
+                className="w-full bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white font-semibold text-lg py-3"
+                data-testid="pricing-unlimited-subscription"
+              >
+                <Zap className="w-5 h-5 mr-2" />
+                Subscribe for $19.99/month
               </Button>
             </CardContent>
           </Card>

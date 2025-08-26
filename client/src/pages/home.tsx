@@ -42,6 +42,14 @@ export default function Home() {
         "priceCurrency": "USD",
         "availability": "https://schema.org/InStock",
         "description": "Custom voice cloning for story narration"
+      },
+      {
+        "@type": "Offer",
+        "name": "Unlimited Stories Subscription",
+        "price": "19.99",
+        "priceCurrency": "USD",
+        "availability": "https://schema.org/InStock",
+        "description": "Monthly unlimited personalized stories with ongoing adventures"
       }
     ],
     "author": {

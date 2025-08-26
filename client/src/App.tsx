@@ -13,6 +13,7 @@ import TrialPreview from "@/pages/trial-preview";
 import StoryCollections from "@/pages/story-collections";
 import VoiceCloning from "@/pages/voice-cloning";
 import Achievements from "@/pages/achievements";
+import UnlimitedStories from "@/pages/unlimited-stories";
 import StoryOutput from "@/pages/story-output";
 import NotFound from "@/pages/not-found";
 import ProgressStepper from "@/components/progress-stepper";
@@ -40,6 +41,7 @@ function Router() {
           <Route path="/collections" component={StoryCollections} />
           <Route path="/voice-cloning" component={VoiceCloning} />
           <Route path="/achievements" component={Achievements} />
+          <Route path="/unlimited-stories" component={UnlimitedStories} />
           <Route path="/story-output/:orderId" component={StoryOutput} />
           <Route component={NotFound} />
         </Switch>

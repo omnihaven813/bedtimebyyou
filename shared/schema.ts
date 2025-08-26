@@ -50,6 +50,8 @@ export const storyOrders = pgTable("story_orders", {
   rewriteInstructions: text("rewrite_instructions"), // Specific rewrite requests
   timesShared: integer("times_shared").default(0), // Track story sharing
   lastSharedAt: timestamp("last_shared_at"), // Last sharing timestamp
+  subscriptionId: text("subscription_id"), // Stripe subscription ID for monthly plans
+  isUnlimitedSubscriber: boolean("is_unlimited_subscriber").default(false), // Track unlimited subscribers
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
 });
 

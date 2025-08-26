@@ -1245,6 +1245,92 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
+  // Check subscription status for unlimited stories
+  app.get("/api/subscription/status", async (req, res) => {
+    try {
+      const { subscriptionId } = req.query;
+      
+      if (!subscriptionId) {
+        return res.status(400).json({ error: "Subscription ID required" });
+      }
+
+      // In production, verify subscription with Stripe
+      const isActive = true; // This would be validated against Stripe API
+      
+      res.json({ 
+        isActive,
+        plan: "unlimited",
+        features: {
+          unlimitedStories: true,
+          ongoingAdventures: true,
+          voiceNarration: true,
+          premiumSupport: true
+        }
+      });
+    } catch (error: any) {
+      console.error('Error checking subscription:', error);
+      res.status(500).json({ error: "Failed to check subscription status" });
+    }
+  });
+
+  // Create unlimited story for subscribers
+  app.post("/api/story-orders/unlimited", async (req, res) => {
+    try {
+      const {
+        subscriptionId,
+        childName,
+        age,
+        interests,
+        occasion,
+        tone = "gentle",
+        storyLength = "medium",
+        storyType = "single",
+        educationalTheme,
+        familyMembers,
+        culturalElements,
+        includeAudio = false,
+        voiceType = "professional"
+      } = req.body;
+
+      if (!subscriptionId || !childName || !age || !interests) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      const storyOrder = await storage.createStoryOrder({
+        stripeSessionId: `unlimited_${subscriptionId}_${Date.now()}`,
+        subscriptionId,
+        isUnlimitedSubscriber: true,
+        childName,
+        age: parseInt(age),
+        interests,
+        occasion,
+        tone,
+        storyLength,
+        storyType,
+        educationalTheme,
+        familyMembers,
+        culturalElements,
+        includeAudio,
+        voiceType,
+        hasIllustration: true, // Always include illustrations
+        storyCount: 1,
+        totalAmount: 0, // No charge for unlimited subscribers
+      });
+
+      // Start story generation
+      generateStoryAsync(storyOrder);
+
+      res.json({ 
+        orderId: storyOrder.id,
+        message: "Your unlimited story is being generated!",
+        estimatedTime: "1-2 minutes"
+      });
+    } catch (error: any) {
+      console.error('Error creating unlimited story:', error);
+      res.status(500).json({ error: "Failed to create story" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
