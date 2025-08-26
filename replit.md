@@ -6,7 +6,7 @@ Starlight Stories is a premium full-stack web application that generates persona
 
 The app offers multiple story formats: single illustrated stories ($7), 3-story adventure packs ($12), and unlimited monthly subscriptions ($19.99). The unlimited subscription provides unlimited story creation, ongoing adventures, voice narration, and premium support with direct Stripe payment integration.
 
-Key features include story rewriting capabilities, scrolling testimonials carousel, story output viewing, achievement tracking system, and voice cloning integration. The app follows a user journey: Free trial → checkout → story customization → generation → viewing/rewriting/continuation.
+Key features include enhanced story collections system with detailed previews, story rewriting capabilities, subscription integration, and comprehensive story creation flows. The collections section showcases story variety with rich previews and enables direct story creation for paid users and subscribers. The app follows a user journey: Free trial → collections preview → subscription/purchase → story customization → generation → viewing/rewriting.
 
 ## User Preferences
 
@@ -49,7 +49,7 @@ Preferred communication style: Simple, everyday language.
 
 ### Database Schema
 - **Users Table**: Basic user authentication structure (prepared but not actively used)
-- **Story Orders Table**: Comprehensive order tracking with fields for customer details, story preferences, generated content, processing status, and advanced features (monthly adventures, rewrite capabilities, series tracking)
+- **Story Orders Table**: Comprehensive order tracking with fields for customer details, story preferences, generated content, processing status, collection integration, subscription support, and advanced features (monthly adventures, rewrite capabilities, series tracking)
 - **Achievement System**: Badges, user achievements, and user stats tables for gamification
 - **Voice Clones Table**: Custom voice cloning data and processing status
 - **Status Tracking**: Order progression through pending → processing → completed → failed states

@@ -1273,6 +1273,53 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
+  // Create story from collection
+  app.post("/api/story-orders/collection", async (req, res) => {
+    try {
+      const {
+        collectionId,
+        childName,
+        age,
+        selectedPrompt,
+        customization,
+        characterPreferences,
+        storyLength = "medium"
+      } = req.body;
+
+      if (!collectionId || !childName || !age || !selectedPrompt) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      const storyOrder = await storage.createStoryOrder({
+        stripeSessionId: `collection_${collectionId}_${Date.now()}`,
+        collectionId,
+        childName,
+        age: parseInt(age),
+        interests: selectedPrompt,
+        occasion: customization || null,
+        tone: "engaging",
+        storyLength,
+        storyType: "collection",
+        characterPreferences: characterPreferences || null,
+        hasIllustration: true, // Always include illustrations for collections
+        storyCount: 1,
+        totalAmount: 0, // Handled by collection purchase
+      });
+
+      // Start story generation
+      generateStoryAsync(storyOrder);
+
+      res.json({ 
+        orderId: storyOrder.id,
+        message: "Your collection story is being generated!",
+        estimatedTime: "1-2 minutes"
+      });
+    } catch (error: any) {
+      console.error('Error creating collection story:', error);
+      res.status(500).json({ error: "Failed to create collection story" });
+    }
+  });
+
   // Create unlimited story for subscribers
   app.post("/api/story-orders/unlimited", async (req, res) => {
     try {

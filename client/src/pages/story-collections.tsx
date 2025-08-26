@@ -1,126 +1,273 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { BookOpen, Users, GraduationCap, Zap, Star, Play, Download, Heart } from "lucide-react";
+import { apiRequest } from "@/lib/queryClient";
+import { BookOpen, Users, GraduationCap, Zap, Star, Play, Download, Heart, Eye, Sparkles, Crown, Clock, Award, Wand2, Globe, Brain, Rocket, Music, Palette, Mountain } from "lucide-react";
+import SEOHead from "@/components/seo-head";
 
 interface StoryCollection {
   id: string;
   title: string;
   description: string;
-  type: 'series' | 'educational' | 'interactive' | 'family';
+  type: 'series' | 'educational' | 'interactive' | 'family' | 'adventure' | 'magical';
   stories: number;
   difficulty: 'beginner' | 'intermediate' | 'advanced';
   ageRange: string;
   theme: string;
   coverImage: string;
   previewStory?: string;
+  fullPreview?: string;
+  samplePrompts?: string[];
+  characterSuggestions?: string[];
+  learningObjectives?: string[];
+  seriesArc?: string;
+  estimatedDuration: string;
+  popularity: number;
   isUnlocked: boolean;
+  requiresSubscription: boolean;
+  price?: number;
+}
+
+interface StoryCreationForm {
+  collectionId: string;
+  childName: string;
+  age: number;
+  selectedPrompt: string;
+  customization: string;
+  characterPreferences: string;
+  storyLength: 'short' | 'medium' | 'long';
 }
 
 export default function StoryCollections() {
-  const [selectedCollection, setSelectedCollection] = useState<string | null>(null);
+  const [selectedCollection, setSelectedCollection] = useState<StoryCollection | null>(null);
+  const [showPreview, setShowPreview] = useState<string | null>(null);
+  const [showCreateStory, setShowCreateStory] = useState<StoryCollection | null>(null);
+  const [selectedPrompt, setSelectedPrompt] = useState<string>("");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
-  const handleCollectionAction = (collectionId: string, action: string) => {
+  const createCollectionStoryMutation = useMutation({
+    mutationFn: async (data: StoryCreationForm) => {
+      const response = await apiRequest("POST", "/api/story-orders/collection", data);
+      return response.json();
+    },
+    onSuccess: (result) => {
+      toast({
+        title: "Story Generation Started! ✨",
+        description: "Your collection story is being created with premium features!",
+      });
+      setLocation(`/story-output/${result.orderId}`);
+      setShowCreateStory(null);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error Creating Story",
+        description: error.message || "Failed to create collection story",
+        variant: "destructive",
+      });
+    }
+  });
+
+  const handleCollectionAction = (collection: StoryCollection, action: string) => {
     if (action === 'preview') {
-      toast({
-        title: "Preview Coming Soon",
-        description: "Collection previews will be available in the next update!",
-      });
+      setShowPreview(collection.id);
     } else if (action === 'unlock') {
-      setLocation('/checkout');
-    } else if (action === 'read') {
-      toast({
-        title: "Feature Coming Soon",
-        description: "Collection reading experience is being developed!",
-      });
-    } else if (action === 'download') {
-      toast({
-        title: "Download Ready",
-        description: "Your collection stories are ready for download!",
-      });
+      if (collection.requiresSubscription) {
+        setLocation('/unlimited-stories');
+      } else {
+        setLocation('/checkout?collection=' + collection.id);
+      }
+    } else if (action === 'create') {
+      setShowCreateStory(collection);
+      setSelectedPrompt(collection.samplePrompts?.[0] || "");
     }
   };
 
-  // Fetch available story collections
+  // Enhanced story collections with detailed previews and prompts
   const { data: collections, isLoading } = useQuery<StoryCollection[]>({
     queryKey: ['/api/story-collections'],
     initialData: [
       {
         id: 'adventure-series',
-        title: 'Adventure Explorer Series',
-        description: 'Join your child on epic adventures across magical lands, discovering new worlds and making friends.',
-        type: 'series',
-        stories: 8,
+        title: 'Epic Adventure Explorer Series',
+        description: 'Join your child on thrilling adventures across enchanted kingdoms, mystical forests, and hidden treasure islands.',
+        type: 'adventure',
+        stories: 12,
         difficulty: 'beginner',
         ageRange: '4-8 years',
         theme: 'Courage & Exploration',
         coverImage: '/api/collections/adventure-series/cover',
-        isUnlocked: true
+        estimatedDuration: '8-12 minutes per story',
+        popularity: 95,
+        isUnlocked: false,
+        requiresSubscription: false,
+        price: 12,
+        previewStory: 'Maya discovers a magical map that leads to the Crystal Caves...',
+        fullPreview: 'In the first adventure, Maya finds herself in the Whispering Woods where she meets Finn, a friendly fox who becomes her guide. Together, they must solve three riddles to unlock the secret passage to the Crystal Caves, where a magnificent treasure awaits brave explorers.',
+        samplePrompts: [
+          'Your child discovers a magical map that leads to hidden treasure in the Crystal Caves',
+          'A friendly dragon needs help finding its lost golden egg in the Enchanted Forest',
+          'Your child becomes the captain of a sky ship sailing through rainbow clouds',
+          'An underwater kingdom needs a brave hero to restore the lost Pearl of Wisdom'
+        ],
+        characterSuggestions: ['Brave explorer', 'Magical creature companion', 'Wise mentor', 'Fellow adventurer'],
+        learningObjectives: ['Problem-solving skills', 'Courage and perseverance', 'Friendship and teamwork', 'Environmental awareness'],
+        seriesArc: 'Each adventure builds upon the last, creating an epic journey of personal growth and discovery'
       },
       {
         id: 'math-magic',
         title: 'Math Magic Academy',
-        description: 'Learn numbers, counting, and problem-solving through enchanting mathematical adventures.',
+        description: 'Transform math into magical adventures where numbers come alive and mathematical concepts become exciting quests.',
         type: 'educational',
-        stories: 12,
+        stories: 15,
         difficulty: 'intermediate',
         ageRange: '5-9 years',
-        theme: 'Mathematics',
+        theme: 'Mathematics & Logic',
         coverImage: '/api/collections/math-magic/cover',
-        isUnlocked: false
+        estimatedDuration: '10-15 minutes per story',
+        popularity: 88,
+        isUnlocked: false,
+        requiresSubscription: true,
+        previewStory: 'Welcome to the Numberland Kingdom where addition and subtraction spells await...',
+        fullPreview: 'In the Math Magic Academy, your child becomes a young wizard learning powerful number spells. Professor Calc, a wise owl, teaches them how addition creates bridges, subtraction opens secret doors, and multiplication makes magic carpets fly faster!',
+        samplePrompts: [
+          'Your child joins the Number Knights to solve the Great Equation Mystery',
+          'A magical calculator has broken - help restore balance to Numberland',
+          'Your child discovers they can multiply treats at the Enchanted Bakery',
+          'The Shape-Shifting Castle needs a mathematician to unlock its rooms'
+        ],
+        characterSuggestions: ['Math wizard', 'Number fairy', 'Geometry dragon', 'Calculator companion'],
+        learningObjectives: ['Basic arithmetic', 'Pattern recognition', 'Logical thinking', 'Problem-solving confidence'],
+        seriesArc: 'Progressive mathematical concepts woven into increasingly complex magical adventures'
       },
       {
         id: 'science-explorers',
-        title: 'Little Science Explorers',
-        description: 'Discover the wonders of science through fun experiments and nature adventures.',
+        title: 'Amazing Science Explorers',
+        description: 'Discover the wonders of the natural world through hands-on experiments, nature adventures, and scientific mysteries.',
         type: 'educational',
-        stories: 10,
+        stories: 18,
         difficulty: 'intermediate',
         ageRange: '6-10 years',
-        theme: 'Science & Nature',
+        theme: 'Science & Discovery',
         coverImage: '/api/collections/science-explorers/cover',
-        isUnlocked: false
+        estimatedDuration: '12-18 minutes per story',
+        popularity: 92,
+        isUnlocked: false,
+        requiresSubscription: true,
+        previewStory: 'Dr. Curious needs help solving the mystery of the disappearing rainbows...',
+        fullPreview: 'Join the Science Squad as they explore everything from underwater ecosystems to space adventures. Each story combines real scientific concepts with exciting adventures, teaching kids about physics, biology, chemistry, and earth science through engaging narratives.',
+        samplePrompts: [
+          'Your child helps marine biologist save a coral reef using underwater science',
+          'A time machine takes your child to meet dinosaurs and learn about evolution',
+          'Your child becomes a weather detective solving climate mysteries',
+          'The Space Station needs a junior scientist to help grow plants in zero gravity'
+        ],
+        characterSuggestions: ['Young scientist', 'Robot lab assistant', 'Nature guide', 'Space explorer'],
+        learningObjectives: ['Scientific method', 'Environmental awareness', 'Critical thinking', 'Natural phenomena'],
+        seriesArc: 'Scientific adventures that build understanding from simple observations to complex theories'
       },
       {
         id: 'family-adventures',
-        title: 'Family Adventure Pack',
-        description: 'Stories featuring siblings, pets, and family members working together on fun quests.',
+        title: 'Heartwarming Family Adventures',
+        description: 'Beautiful stories celebrating family bonds, featuring siblings, grandparents, pets, and extended family in meaningful adventures.',
         type: 'family',
-        stories: 15,
+        stories: 20,
         difficulty: 'beginner',
         ageRange: '3-8 years',
-        theme: 'Family & Friendship',
+        theme: 'Family & Love',
         coverImage: '/api/collections/family-adventures/cover',
-        isUnlocked: false
+        estimatedDuration: '6-10 minutes per story',
+        popularity: 94,
+        isUnlocked: false,
+        requiresSubscription: false,
+        price: 8,
+        previewStory: 'Grandma\'s attic holds magical treasures that bring the whole family together...',
+        fullPreview: 'These heartwarming tales celebrate the special bonds between family members. From cooking adventures with grandparents to backyard camping with siblings, each story reinforces the importance of family love, cooperation, and making memories together.',
+        samplePrompts: [
+          'Your child and their sibling discover a secret garden behind Grandma\'s house',
+          'The family pet leads everyone on a treasure hunt through the neighborhood',
+          'Your child teaches their baby brother about sharing through a magical toy adventure',
+          'A family camping trip becomes an adventure when they help lost forest animals'
+        ],
+        characterSuggestions: ['Loving sibling', 'Wise grandparent', 'Playful pet', 'Caring parent'],
+        learningObjectives: ['Family values', 'Sharing and caring', 'Emotional intelligence', 'Cooperation'],
+        seriesArc: 'Stories that strengthen family bonds while teaching important life lessons'
       },
       {
         id: 'interactive-quests',
-        title: 'Choose Your Own Adventure',
-        description: 'Interactive stories where your child makes choices that shape the adventure outcome.',
+        title: 'Interactive Story Quests',
+        description: 'Branching adventures where your child\'s choices shape the story, teaching decision-making and consequence awareness.',
         type: 'interactive',
-        stories: 6,
+        stories: 12,
         difficulty: 'advanced',
         ageRange: '7-12 years',
-        theme: 'Decision Making',
+        theme: 'Choice & Consequence',
         coverImage: '/api/collections/interactive-quests/cover',
-        isUnlocked: false
+        estimatedDuration: '15-25 minutes per story',
+        popularity: 87,
+        isUnlocked: false,
+        requiresSubscription: true,
+        previewStory: 'At the crossroads of the Mystic Forest, your child must choose their path...',
+        fullPreview: 'These interactive adventures put your child in control of the story\'s direction. Each choice leads to different outcomes, teaching critical thinking, decision-making, and the importance of considering consequences. Multiple endings encourage re-reading and exploration.',
+        samplePrompts: [
+          'Your child finds a magical compass - which direction will they choose first?',
+          'A friendly monster asks for help, but taking a detour might delay the main quest',
+          'Your child can either use magic or cleverness to solve the puzzle ahead',
+          'Two paths diverge: the sunny meadow or the mysterious cave - what will your child choose?'
+        ],
+        characterSuggestions: ['Wise guide', 'Mysterious oracle', 'Fellow adventurer', 'Magical creature'],
+        learningObjectives: ['Critical thinking', 'Decision making', 'Understanding consequences', 'Problem analysis'],
+        seriesArc: 'Interconnected choices that build advanced reasoning skills through narrative exploration'
+      },
+      {
+        id: 'magical-kingdoms',
+        title: 'Enchanted Magical Kingdoms',
+        description: 'Step into worlds of wonder where magic is real, fairies grant wishes, and every child has special powers waiting to be discovered.',
+        type: 'magical',
+        stories: 16,
+        difficulty: 'beginner',
+        ageRange: '4-9 years',
+        theme: 'Magic & Wonder',
+        coverImage: '/api/collections/magical-kingdoms/cover',
+        estimatedDuration: '8-12 minutes per story',
+        popularity: 96,
+        isUnlocked: false,
+        requiresSubscription: true,
+        previewStory: 'A shimmering portal opens in your child\'s bedroom, leading to the Realm of Endless Magic...',
+        fullPreview: 'Welcome to magical kingdoms where unicorns roam free, castles float in clouds, and every child discovers they have a special magical gift. These enchanting tales spark imagination while teaching kindness, bravery, and the magic of believing in yourself.',
+        samplePrompts: [
+          'Your child receives an invitation to the Annual Fairy Ball in the Moonlight Palace',
+          'A baby dragon has lost its way - your child must help it find its family',
+          'Your child discovers they can talk to magical creatures in the Enchanted Garden',
+          'The Magic Mirror shows your child they\'re needed to save the Crystal Kingdom'
+        ],
+        characterSuggestions: ['Fairy godmother', 'Wise wizard', 'Magical pet', 'Unicorn friend'],
+        learningObjectives: ['Imagination', 'Self-confidence', 'Kindness', 'Problem solving'],
+        seriesArc: 'Magical adventures that grow more wondrous as your child\'s powers develop'
       }
     ]
   });
 
   const getTypeIcon = (type: string) => {
     switch (type) {
-      case 'series': return <BookOpen className="w-5 h-5" />;
-      case 'educational': return <GraduationCap className="w-5 h-5" />;
-      case 'interactive': return <Zap className="w-5 h-5" />;
-      case 'family': return <Users className="w-5 h-5" />;
-      default: return <Star className="w-5 h-5" />;
+      case 'adventure': return <Mountain className="w-5 h-5 text-orange-400" />;
+      case 'educational': return <Brain className="w-5 h-5 text-blue-400" />;
+      case 'interactive': return <Zap className="w-5 h-5 text-purple-400" />;
+      case 'family': return <Heart className="w-5 h-5 text-pink-400" />;
+      case 'magical': return <Wand2 className="w-5 h-5 text-yellow-400" />;
+      case 'series': return <BookOpen className="w-5 h-5 text-green-400" />;
+      default: return <Star className="w-5 h-5 text-white" />;
     }
   };
 
@@ -141,118 +288,180 @@ export default function StoryCollections() {
     );
   }
 
+  // Find the collection to show preview for
+  const previewCollection = collections?.find(c => c.id === showPreview);
+
   return (
-    <div className="min-h-screen py-8" data-testid="story-collections-page">
+    <div className="min-h-screen bg-gradient-to-b from-purple-900 via-blue-900 to-indigo-900" data-testid="story-collections-page">
+      <SEOHead 
+        title="Story Collections & Series - Curated Adventures | Starlight Stories"
+        description="Explore premium story collections including educational adventures, family tales, interactive quests, and magical kingdoms. See previews and create personalized stories."
+        keywords="story collections, educational stories, interactive adventures, family stories, magical tales"
+        canonical="https://starlightstories.com/story-collections"
+      />
+      
       <section className="py-16">
         <div className="container mx-auto px-4 max-w-7xl">
-          <div className="text-center mb-12">
-            <h1 className="text-4xl font-bold mb-4" data-testid="collections-title">
-              📚 Story Collections & Series
+          {/* Enhanced Header */}
+          <div className="text-center mb-16">
+            <div className="inline-flex items-center gap-2 bg-gradient-to-r from-purple-500/20 to-pink-500/20 px-4 py-2 rounded-full border border-purple-500/30 backdrop-blur-sm mb-6">
+              <BookOpen className="w-4 h-4 text-purple-400" />
+              <span className="text-sm text-purple-200 font-medium">Premium Collections</span>
+            </div>
+            
+            <h1 className="text-5xl md:text-7xl font-bold mb-6 text-white" data-testid="collections-title">
+              Story <span className="gradient-text">Collections</span>
             </h1>
-            <p className="text-white/80 text-lg max-w-3xl mx-auto" data-testid="collections-subtitle">
-              Discover curated story collections featuring educational themes, family adventures, 
-              and interactive experiences designed to grow with your child.
+            <p className="text-white/80 text-xl max-w-4xl mx-auto leading-relaxed" data-testid="collections-subtitle">
+              Discover carefully crafted story collections featuring educational adventures, heartwarming family tales, 
+              interactive quests, and magical kingdoms. Each collection offers rich previews and instant story creation.
             </p>
+            
+            <div className="flex flex-wrap justify-center gap-4 mt-8">
+              <Badge variant="outline" className="border-blue-500/50 text-blue-300 px-4 py-2">
+                <Globe className="w-4 h-4 mr-2" />
+                6+ Collections
+              </Badge>
+              <Badge variant="outline" className="border-green-500/50 text-green-300 px-4 py-2">
+                <Award className="w-4 h-4 mr-2" />
+                90+ Stories
+              </Badge>
+              <Badge variant="outline" className="border-purple-500/50 text-purple-300 px-4 py-2">
+                <Sparkles className="w-4 h-4 mr-2" />
+                Premium Quality
+              </Badge>
+            </div>
           </div>
 
-          <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+          {/* Enhanced Collection Grid */}
+          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
             {collections?.map((collection) => (
               <Card 
                 key={collection.id} 
-                className="bg-white/10 backdrop-blur-sm border-white/20 hover:border-purple-400/50 transition-all duration-300 hover:scale-105 card-glow"
+                className="group bg-white/5 backdrop-blur-sm border-white/20 hover:border-purple-400/50 transition-all duration-500 hover:scale-[1.02] hover:shadow-2xl overflow-hidden"
                 data-testid={`collection-card-${collection.id}`}
               >
+                {/* Popularity & Gradient Header */}
+                <div className="h-2 bg-gradient-to-r from-purple-500 to-pink-500 opacity-80 group-hover:opacity-100 transition-opacity" />
+                
                 <CardHeader className="pb-4">
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="flex items-center gap-2 text-purple-400">
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex items-center gap-3">
                       {getTypeIcon(collection.type)}
-                      <Badge variant="outline" className="text-xs">
+                      <Badge variant="outline" className="text-xs border-white/30">
                         {collection.type.charAt(0).toUpperCase() + collection.type.slice(1)}
                       </Badge>
+                      <div className="flex items-center gap-1">
+                        <Star className="w-3 h-3 text-yellow-400 fill-yellow-400" />
+                        <span className="text-xs text-yellow-400 font-semibold">{collection.popularity}%</span>
+                      </div>
                     </div>
-                    {collection.isUnlocked ? (
-                      <Badge className="bg-green-500/20 text-green-300 border-green-500/30">
-                        <Star className="w-3 h-3 mr-1" />
-                        Unlocked
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="border-orange-500/50 text-orange-300">
-                        Premium
-                      </Badge>
-                    )}
+                    
+                    <div className="flex flex-col items-end gap-1">
+                      {collection.requiresSubscription ? (
+                        <Badge className="bg-purple-500/20 text-purple-300 border-purple-500/30 text-xs">
+                          <Crown className="w-3 h-3 mr-1" />
+                          Unlimited
+                        </Badge>
+                      ) : collection.price ? (
+                        <Badge className="bg-blue-500/20 text-blue-300 border-blue-500/30 text-xs">
+                          ${collection.price}
+                        </Badge>
+                      ) : (
+                        <Badge className="bg-green-500/20 text-green-300 border-green-500/30 text-xs">
+                          <Star className="w-3 h-3 mr-1" />
+                          Free
+                        </Badge>
+                      )}
+                    </div>
                   </div>
                   
-                  <CardTitle className="text-xl text-white">
+                  <CardTitle className="text-xl text-white mb-3 group-hover:text-purple-200 transition-colors">
                     {collection.title}
                   </CardTitle>
-                  <CardDescription className="text-white/70">
+                  <CardDescription className="text-white/70 text-sm leading-relaxed">
                     {collection.description}
                   </CardDescription>
+                  
+                  {/* Preview Snippet */}
+                  {collection.previewStory && (
+                    <div className="mt-3 p-3 bg-purple-500/10 rounded-lg border border-purple-500/20">
+                      <p className="text-purple-200 text-sm italic">
+                        "{collection.previewStory}"
+                      </p>
+                    </div>
+                  )}
                 </CardHeader>
 
                 <CardContent className="space-y-4">
+                  {/* Enhanced Stats Grid */}
                   <div className="grid grid-cols-2 gap-3 text-sm">
-                    <div className="bg-white/5 rounded-lg p-3 text-center">
-                      <div className="font-semibold text-white">{collection.stories}</div>
-                      <div className="text-white/60">Stories</div>
+                    <div className="bg-white/5 rounded-lg p-3 text-center border border-white/10">
+                      <div className="font-semibold text-white text-lg">{collection.stories}</div>
+                      <div className="text-white/60 text-xs">Stories</div>
                     </div>
-                    <div className="bg-white/5 rounded-lg p-3 text-center">
-                      <div className="font-semibold text-white">{collection.ageRange}</div>
-                      <div className="text-white/60">Ages</div>
+                    <div className="bg-white/5 rounded-lg p-3 text-center border border-white/10">
+                      <div className="font-semibold text-white text-lg">{collection.ageRange}</div>
+                      <div className="text-white/60 text-xs">Ages</div>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between">
-                    <Badge className={getDifficultyColor(collection.difficulty)}>
-                      {collection.difficulty.charAt(0).toUpperCase() + collection.difficulty.slice(1)}
-                    </Badge>
-                    <div className="text-sm text-white/70">{collection.theme}</div>
+                  {/* Duration & Theme */}
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2 text-sm text-white/70">
+                      <Clock className="w-4 h-4" />
+                      <span>{collection.estimatedDuration}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <Badge className={getDifficultyColor(collection.difficulty)}>
+                        {collection.difficulty.charAt(0).toUpperCase() + collection.difficulty.slice(1)}
+                      </Badge>
+                      <div className="text-sm text-white/70 font-medium">{collection.theme}</div>
+                    </div>
                   </div>
 
-                  <div className="flex gap-2">
+                  {/* Enhanced Action Buttons */}
+                  <div className="flex gap-2 pt-2">
+                    <Button 
+                      size="sm" 
+                      onClick={() => handleCollectionAction(collection, 'preview')}
+                      variant="outline" 
+                      className="flex-1 border-purple-500/50 text-purple-300 hover:bg-purple-500/10"
+                      data-testid={`button-preview-${collection.id}`}
+                    >
+                      <Eye className="w-4 h-4 mr-2" />
+                      Full Preview
+                    </Button>
+                    
                     {collection.isUnlocked ? (
-                      <>
-                        <Button 
-                          size="sm" 
-                          onClick={() => handleCollectionAction(collection.id, 'read')}
-                          className="flex-1 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
-                          data-testid={`button-read-${collection.id}`}
-                        >
-                          <Play className="w-4 h-4 mr-2" />
-                          Start Reading
-                        </Button>
-                        <Button 
-                          size="sm" 
-                          onClick={() => handleCollectionAction(collection.id, 'download')}
-                          variant="outline" 
-                          className="border-white/20 hover:bg-white/10"
-                          data-testid={`button-download-${collection.id}`}
-                        >
-                          <Download className="w-4 h-4" />
-                        </Button>
-                      </>
+                      <Button 
+                        size="sm" 
+                        onClick={() => handleCollectionAction(collection, 'create')}
+                        className="flex-1 bg-gradient-to-r from-green-600 to-blue-600 hover:from-green-700 hover:to-blue-700"
+                        data-testid={`button-create-${collection.id}`}
+                      >
+                        <Sparkles className="w-4 h-4 mr-2" />
+                        Create Story
+                      </Button>
                     ) : (
-                      <>
-                        <Button 
-                          size="sm" 
-                          onClick={() => handleCollectionAction(collection.id, 'preview')}
-                          variant="outline" 
-                          className="flex-1 border-orange-500/50 text-orange-300 hover:bg-orange-500/10"
-                          data-testid={`button-preview-${collection.id}`}
-                        >
-                          <Play className="w-4 h-4 mr-2" />
-                          Preview
-                        </Button>
-                        <Button 
-                          size="sm" 
-                          onClick={() => handleCollectionAction(collection.id, 'unlock')}
-                          className="bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-700 hover:to-red-700"
-                          data-testid={`button-unlock-${collection.id}`}
-                        >
-                          <Heart className="w-4 h-4 mr-2" />
-                          Unlock
-                        </Button>
-                      </>
+                      <Button 
+                        size="sm" 
+                        onClick={() => handleCollectionAction(collection, 'unlock')}
+                        className="flex-1 bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-700 hover:to-red-700"
+                        data-testid={`button-unlock-${collection.id}`}
+                      >
+                        {collection.requiresSubscription ? (
+                          <>
+                            <Crown className="w-4 h-4 mr-2" />
+                            Subscribe
+                          </>
+                        ) : (
+                          <>
+                            <Heart className="w-4 h-4 mr-2" />
+                            Buy ${collection.price}
+                          </>
+                        )}
+                      </Button>
                     )}
                   </div>
                 </CardContent>
@@ -261,23 +470,277 @@ export default function StoryCollections() {
           </div>
 
           {/* Coming Soon Section */}
-          <div className="mt-16 text-center">
-            <div className="bg-gradient-to-r from-purple-500/10 to-pink-500/10 backdrop-blur-sm rounded-2xl p-8 border border-purple-500/20">
-              <h3 className="text-2xl font-bold mb-4 text-white">🚀 Coming Soon</h3>
-              <p className="text-white/80 mb-6 max-w-2xl mx-auto">
-                We're working on even more amazing features including seasonal holiday collections, 
-                multilingual stories, and parent-child reading sessions with voice cloning technology.
+          <div className="mt-20 text-center">
+            <div className="bg-gradient-to-r from-purple-500/10 to-pink-500/10 backdrop-blur-sm rounded-2xl p-12 border border-purple-500/20">
+              <div className="inline-flex items-center gap-2 bg-gradient-to-r from-yellow-500/20 to-orange-500/20 px-4 py-2 rounded-full border border-yellow-500/30 backdrop-blur-sm mb-6">
+                <Rocket className="w-4 h-4 text-yellow-400" />
+                <span className="text-sm text-yellow-200 font-medium">Coming Soon</span>
+              </div>
+              
+              <h3 className="text-3xl font-bold mb-4 text-white">More Magic Awaits</h3>
+              <p className="text-white/80 mb-8 max-w-3xl mx-auto text-lg">
+                We're crafting even more incredible features including seasonal holiday collections, 
+                multilingual stories, and immersive parent-child reading experiences with voice cloning technology.
               </p>
-              <div className="flex flex-wrap justify-center gap-4 text-sm text-white/70">
-                <span className="bg-white/10 px-3 py-1 rounded-full">🎄 Holiday Specials</span>
-                <span className="bg-white/10 px-3 py-1 rounded-full">🌍 Multilingual Stories</span>
-                <span className="bg-white/10 px-3 py-1 rounded-full">🎤 Voice Cloning</span>
-                <span className="bg-white/10 px-3 py-1 rounded-full">👨‍👩‍👧‍👦 Family Reading</span>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
+                <div className="bg-white/5 p-4 rounded-lg border border-white/10">
+                  <Music className="w-8 h-8 text-red-400 mx-auto mb-2" />
+                  <div className="text-white font-semibold text-sm">Holiday Specials</div>
+                </div>
+                <div className="bg-white/5 p-4 rounded-lg border border-white/10">
+                  <Globe className="w-8 h-8 text-blue-400 mx-auto mb-2" />
+                  <div className="text-white font-semibold text-sm">Multilingual Stories</div>
+                </div>
+                <div className="bg-white/5 p-4 rounded-lg border border-white/10">
+                  <Palette className="w-8 h-8 text-purple-400 mx-auto mb-2" />
+                  <div className="text-white font-semibold text-sm">Voice Cloning</div>
+                </div>
+                <div className="bg-white/5 p-4 rounded-lg border border-white/10">
+                  <Users className="w-8 h-8 text-green-400 mx-auto mb-2" />
+                  <div className="text-white font-semibold text-sm">Family Reading</div>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </section>
+
+      {/* Preview Dialog */}
+      <Dialog open={!!showPreview} onOpenChange={() => setShowPreview(null)}>
+        <DialogContent className="max-w-4xl bg-gray-900/95 backdrop-blur-sm border-white/20">
+          {previewCollection && (
+            <>
+              <DialogHeader className="text-left">
+                <div className="flex items-center gap-3 mb-2">
+                  {getTypeIcon(previewCollection.type)}
+                  <DialogTitle className="text-2xl text-white">{previewCollection.title}</DialogTitle>
+                </div>
+                <DialogDescription className="text-white/70 text-base">
+                  {previewCollection.description}
+                </DialogDescription>
+              </DialogHeader>
+
+              <ScrollArea className="max-h-96">
+                <div className="space-y-6">
+                  {/* Full Preview */}
+                  <div>
+                    <h4 className="text-lg font-semibold text-white mb-3 flex items-center gap-2">
+                      <BookOpen className="w-5 h-5" />
+                      Story Preview
+                    </h4>
+                    <div className="p-4 bg-purple-500/10 rounded-lg border border-purple-500/20">
+                      <p className="text-white/90 leading-relaxed">{previewCollection.fullPreview}</p>
+                    </div>
+                  </div>
+
+                  {/* Sample Prompts */}
+                  <div>
+                    <h4 className="text-lg font-semibold text-white mb-3 flex items-center gap-2">
+                      <Sparkles className="w-5 h-5" />
+                      Adventure Examples
+                    </h4>
+                    <div className="grid gap-3">
+                      {previewCollection.samplePrompts?.map((prompt, index) => (
+                        <div key={index} className="p-3 bg-blue-500/10 rounded-lg border border-blue-500/20">
+                          <p className="text-blue-200 text-sm">"{prompt}"</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Learning Objectives */}
+                  {previewCollection.learningObjectives && (
+                    <div>
+                      <h4 className="text-lg font-semibold text-white mb-3 flex items-center gap-2">
+                        <Award className="w-5 h-5" />
+                        Learning Benefits
+                      </h4>
+                      <div className="flex flex-wrap gap-2">
+                        {previewCollection.learningObjectives.map((objective, index) => (
+                          <Badge key={index} variant="outline" className="border-green-500/50 text-green-300">
+                            {objective}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </ScrollArea>
+
+              <div className="flex gap-3 pt-4">
+                <Button 
+                  onClick={() => setShowPreview(null)}
+                  variant="outline"
+                  className="flex-1 border-white/20 hover:bg-white/10"
+                >
+                  Close Preview
+                </Button>
+                <Button 
+                  onClick={() => {
+                    setShowPreview(null);
+                    handleCollectionAction(previewCollection, previewCollection.isUnlocked ? 'create' : 'unlock');
+                  }}
+                  className="flex-1 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
+                >
+                  {previewCollection.isUnlocked ? (
+                    <>
+                      <Sparkles className="w-4 h-4 mr-2" />
+                      Create Story
+                    </>
+                  ) : (
+                    <>
+                      <Crown className="w-4 h-4 mr-2" />
+                      Get Access
+                    </>
+                  )}
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Story Creation Dialog */}
+      <Dialog open={!!showCreateStory} onOpenChange={() => setShowCreateStory(null)}>
+        <DialogContent className="max-w-2xl bg-gray-900/95 backdrop-blur-sm border-white/20">
+          {showCreateStory && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-2xl text-white flex items-center gap-2">
+                  <Wand2 className="w-6 h-6" />
+                  Create Your {showCreateStory.title} Story
+                </DialogTitle>
+                <DialogDescription className="text-white/70">
+                  Customize your adventure and bring it to life instantly
+                </DialogDescription>
+              </DialogHeader>
+
+              <form 
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const formData = new FormData(e.target as HTMLFormElement);
+                  const data: StoryCreationForm = {
+                    collectionId: showCreateStory.id,
+                    childName: formData.get('childName') as string,
+                    age: parseInt(formData.get('age') as string),
+                    selectedPrompt: selectedPrompt,
+                    customization: formData.get('customization') as string,
+                    characterPreferences: formData.get('characterPreferences') as string,
+                    storyLength: formData.get('storyLength') as 'short' | 'medium' | 'long',
+                  };
+                  createCollectionStoryMutation.mutate(data);
+                }}
+                className="space-y-4"
+              >
+                {/* Child Details */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="childName" className="text-white">Child's Name</Label>
+                    <Input 
+                      name="childName" 
+                      required 
+                      className="bg-white/5 border-white/20 text-white"
+                      placeholder="Emma"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="age" className="text-white">Age</Label>
+                    <Input 
+                      name="age" 
+                      type="number" 
+                      min="2" 
+                      max="12" 
+                      required 
+                      className="bg-white/5 border-white/20 text-white"
+                      placeholder="5"
+                    />
+                  </div>
+                </div>
+
+                {/* Prompt Selection */}
+                <div>
+                  <Label className="text-white">Choose Your Adventure</Label>
+                  <Select value={selectedPrompt} onValueChange={setSelectedPrompt}>
+                    <SelectTrigger className="bg-white/5 border-white/20 text-white">
+                      <SelectValue placeholder="Select an adventure" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {showCreateStory.samplePrompts?.map((prompt, index) => (
+                        <SelectItem key={index} value={prompt}>
+                          {prompt.slice(0, 60)}...
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Story Length */}
+                <div>
+                  <Label className="text-white">Story Length</Label>
+                  <Select name="storyLength" defaultValue="medium">
+                    <SelectTrigger className="bg-white/5 border-white/20 text-white">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="short">Short (2-3 pages)</SelectItem>
+                      <SelectItem value="medium">Medium (4-6 pages)</SelectItem>
+                      <SelectItem value="long">Long (8-12 pages)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Customizations */}
+                <div>
+                  <Label htmlFor="customization" className="text-white">Special Customizations (Optional)</Label>
+                  <Textarea 
+                    name="customization"
+                    className="bg-white/5 border-white/20 text-white min-h-[80px]"
+                    placeholder="Any special details, favorite colors, pets, or family members to include..."
+                  />
+                </div>
+
+                {/* Character Preferences */}
+                <div>
+                  <Label htmlFor="characterPreferences" className="text-white">Character Preferences (Optional)</Label>
+                  <Input 
+                    name="characterPreferences"
+                    className="bg-white/5 border-white/20 text-white"
+                    placeholder="brave, kind, loves animals, has curly hair..."
+                  />
+                </div>
+
+                <div className="flex gap-3 pt-4">
+                  <Button 
+                    type="button"
+                    onClick={() => setShowCreateStory(null)}
+                    variant="outline"
+                    className="flex-1 border-white/20 hover:bg-white/10"
+                  >
+                    Cancel
+                  </Button>
+                  <Button 
+                    type="submit"
+                    disabled={createCollectionStoryMutation.isPending}
+                    className="flex-1 bg-gradient-to-r from-green-600 to-blue-600 hover:from-green-700 hover:to-blue-700"
+                  >
+                    {createCollectionStoryMutation.isPending ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
+                        Creating...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-4 h-4 mr-2" />
+                        Create Story
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </form>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
