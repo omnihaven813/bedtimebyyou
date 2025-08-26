@@ -8,59 +8,59 @@ export default function PricingSection() {
   const [, setLocation] = useLocation();
 
   return (
-    <section className="py-20 bg-gradient-to-b from-purple-900/20 to-blue-900/20" data-testid="pricing-section">
+    <section className="py-12 md:py-20 bg-gradient-to-b from-purple-900/20 to-blue-900/20" data-testid="pricing-section">
       <div className="container mx-auto px-4">
-        <div className="text-center mb-16">
-          <div className="inline-flex items-center gap-2 bg-gradient-to-r from-yellow-500/20 to-orange-500/20 px-4 py-2 rounded-full border border-yellow-500/30 backdrop-blur-sm mb-6">
-            <Crown className="w-4 h-4 text-yellow-400" />
-            <span className="text-sm text-yellow-200 font-medium">Premium Storytelling Experience</span>
+        <div className="text-center mb-12 md:mb-16">
+          <div className="inline-flex items-center gap-2 bg-gradient-to-r from-yellow-500/20 to-orange-500/20 px-3 py-2 md:px-4 md:py-2 rounded-full border border-yellow-500/30 backdrop-blur-sm mb-4 md:mb-6">
+            <Crown className="w-3 h-3 md:w-4 md:h-4 text-yellow-400" />
+            <span className="text-xs md:text-sm text-yellow-200 font-medium">Premium Storytelling Experience</span>
           </div>
           
-          <h2 className="text-4xl md:text-5xl font-bold mb-4 text-white">
+          <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-3 md:mb-4 text-white px-2">
             Choose Your <span className="gradient-text">Adventure</span>
           </h2>
-          <p className="text-white/80 text-lg max-w-2xl mx-auto">
+          <p className="text-white/80 text-base md:text-lg max-w-2xl mx-auto px-4">
             Create magical memories that last a lifetime. Every story is professionally crafted with your child as the hero.
           </p>
         </div>
 
-        <div className="grid lg:grid-cols-4 gap-8 max-w-7xl mx-auto">
-          {/* Free Trial */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8 max-w-7xl mx-auto">
+          {/* Mobile-Optimized Free Trial */}
           <Card className="bg-white/5 backdrop-blur-sm border-white/20 hover:border-green-400/50 transition-all duration-300 relative overflow-hidden">
             <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-green-400 to-teal-400"></div>
-            <CardHeader className="text-center pb-8">
-              <div className="w-16 h-16 bg-gradient-to-r from-green-500 to-teal-500 rounded-full mx-auto mb-4 flex items-center justify-center">
-                <Star className="w-8 h-8 text-white" />
+            <CardHeader className="text-center pb-6 md:pb-8">
+              <div className="w-12 h-12 md:w-16 md:h-16 bg-gradient-to-r from-green-500 to-teal-500 rounded-full mx-auto mb-3 md:mb-4 flex items-center justify-center">
+                <Star className="w-6 h-6 md:w-8 md:h-8 text-white" />
               </div>
-              <CardTitle className="text-2xl text-white mb-2">Free Sample</CardTitle>
-              <CardDescription className="text-white/70">
+              <CardTitle className="text-xl md:text-2xl text-white mb-2">Free Sample</CardTitle>
+              <CardDescription className="text-white/70 text-sm">
                 Try our magic with a mini story
               </CardDescription>
-              <div className="text-4xl font-bold text-green-400 mb-2">FREE</div>
-              <div className="text-white/60 text-sm">Perfect for testing</div>
+              <div className="text-3xl md:text-4xl font-bold text-green-400 mb-1 md:mb-2">FREE</div>
+              <div className="text-white/60 text-xs md:text-sm">Perfect for testing</div>
             </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <Check className="w-5 h-5 text-green-400" />
-                  <span className="text-white/80">Short personalized preview</span>
+            <CardContent className="space-y-4 md:space-y-6">
+              <div className="space-y-2 md:space-y-3">
+                <div className="flex items-center gap-2 md:gap-3">
+                  <Check className="w-4 h-4 md:w-5 md:h-5 text-green-400 flex-shrink-0" />
+                  <span className="text-white/80 text-sm md:text-base">Short personalized preview</span>
                 </div>
-                <div className="flex items-center gap-3">
-                  <Check className="w-5 h-5 text-green-400" />
-                  <span className="text-white/80">Child's name featured</span>
+                <div className="flex items-center gap-2 md:gap-3">
+                  <Check className="w-4 h-4 md:w-5 md:h-5 text-green-400 flex-shrink-0" />
+                  <span className="text-white/80 text-sm md:text-base">Child's name featured</span>
                 </div>
-                <div className="flex items-center gap-3">
-                  <Check className="w-5 h-5 text-green-400" />
-                  <span className="text-white/80">Basic illustration</span>
+                <div className="flex items-center gap-2 md:gap-3">
+                  <Check className="w-4 h-4 md:w-5 md:h-5 text-green-400 flex-shrink-0" />
+                  <span className="text-white/80 text-sm md:text-base">Basic illustration</span>
                 </div>
-                <div className="flex items-center gap-3">
-                  <Check className="w-5 h-5 text-green-400" />
-                  <span className="text-white/80">2-3 minutes read time</span>
+                <div className="flex items-center gap-2 md:gap-3">
+                  <Check className="w-4 h-4 md:w-5 md:h-5 text-green-400 flex-shrink-0" />
+                  <span className="text-white/80 text-sm md:text-base">2-3 minutes read time</span>
                 </div>
               </div>
               <Button 
                 onClick={() => setLocation("/free-trial")}
-                className="w-full bg-gradient-to-r from-green-500 to-teal-500 hover:from-green-600 hover:to-teal-600 text-white font-semibold"
+                className="w-full bg-gradient-to-r from-green-500 to-teal-500 hover:from-green-600 hover:to-teal-600 text-white font-semibold h-10 md:h-11"
                 data-testid="pricing-free-trial"
               >
                 Try Free Sample

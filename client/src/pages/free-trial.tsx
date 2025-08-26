@@ -5,7 +5,7 @@ import { freeTrialSchema, type FreeTrialData } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { useLocation } from "wouter";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -70,21 +70,21 @@ export default function FreeTrial() {
   };
 
   return (
-    <div className="min-h-screen py-8" data-testid="free-trial-page">
+    <div className="min-h-screen py-6 md:py-8" data-testid="free-trial-page">
       <section>
         <div className="container mx-auto px-4 max-w-4xl">
-          <div className="text-center mb-12">
-            <div className="w-20 h-20 bg-gradient-to-r from-accent/20 to-primary/20 rounded-full flex items-center justify-center mx-auto mb-6">
-              <GiftIcon className="w-10 h-10 text-accent" />
+          <div className="text-center mb-8 md:mb-12">
+            <div className="w-16 h-16 md:w-20 md:h-20 bg-gradient-to-r from-accent/20 to-primary/20 rounded-full flex items-center justify-center mx-auto mb-4 md:mb-6">
+              <GiftIcon className="w-8 h-8 md:w-10 md:h-10 text-accent" />
             </div>
-            <h2 className="text-4xl font-bold mb-4" data-testid="trial-title">
-              <Star className="inline w-8 h-8 mr-2 text-yellow-400" />
+            <h2 className="text-3xl md:text-4xl font-bold mb-3 md:mb-4 px-2" data-testid="trial-title">
+              <Star className="inline w-6 h-6 md:w-8 md:h-8 mr-2 text-yellow-400" />
               Try a Free Sample Story!
             </h2>
-            <p className="text-white/80 text-lg max-w-2xl mx-auto mb-4" data-testid="trial-subtitle">
+            <p className="text-white/80 text-base md:text-lg max-w-2xl mx-auto mb-3 md:mb-4 px-2" data-testid="trial-subtitle">
               Experience the magic with a personalized 200-word preview story featuring your child's customized character.
             </p>
-            <p className="text-yellow-300 text-base max-w-xl mx-auto font-medium" data-testid="email-requirement">
+            <p className="text-yellow-300 text-sm md:text-base max-w-xl mx-auto font-medium px-2" data-testid="email-requirement">
               📧 Just enter your email to unlock your free sample story!
             </p>
           </div>
@@ -92,13 +92,13 @@ export default function FreeTrial() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
               
-              {/* Basic Story Information */}
-              <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-8 card-glow">
-                <h3 className="text-2xl font-semibold mb-6 flex items-center gap-2 text-white">
-                  <SparklesIcon className="w-6 h-6" />
+              {/* Mobile-Optimized Story Information */}
+              <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 md:p-8 card-glow">
+                <h3 className="text-xl md:text-2xl font-semibold mb-4 md:mb-6 flex items-center gap-2 text-white">
+                  <SparklesIcon className="w-5 h-5 md:w-6 md:h-6" />
                   Your Child's Details
                 </h3>
-                <div className="grid gap-6 md:grid-cols-2">
+                <div className="grid gap-4 md:gap-6 md:grid-cols-2">
                   <FormField
                     control={form.control}
                     name="childName"

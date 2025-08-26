@@ -103,15 +103,15 @@ export default function StoryForm() {
   }
 
   return (
-    <div className="min-h-screen py-8" data-testid="story-form-page">
+    <div className="min-h-screen py-6 md:py-8" data-testid="story-form-page">
       <section>
         <div className="container mx-auto px-4 max-w-4xl">
-          <div className="text-center mb-12">
-            <h2 className="text-4xl font-bold mb-4" data-testid="story-form-title">
-              <SparklesIcon className="inline w-8 h-8 mr-2 text-purple-400" />
+          <div className="text-center mb-8 md:mb-12">
+            <h2 className="text-3xl md:text-4xl font-bold mb-3 md:mb-4 px-2" data-testid="story-form-title">
+              <SparklesIcon className="inline w-6 h-6 md:w-8 md:h-8 mr-2 text-purple-400" />
               Create Your Magical Story
             </h2>
-            <p className="text-white/80 text-lg" data-testid="story-form-subtitle">
+            <p className="text-white/80 text-base md:text-lg px-2" data-testid="story-form-subtitle">
               Tell us about your child and we'll craft a personalized adventure with beautiful illustrations!
             </p>
           </div>
@@ -119,13 +119,13 @@ export default function StoryForm() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
               
-              {/* Basic Story Information */}
-              <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-8 card-glow">
-                <h3 className="text-2xl font-semibold mb-6 flex items-center gap-2 text-white">
-                  <BookOpen className="w-6 h-6" />
+              {/* Mobile-Optimized Story Information */}
+              <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-4 md:p-8 card-glow">
+                <h3 className="text-xl md:text-2xl font-semibold mb-4 md:mb-6 flex items-center gap-2 text-white">
+                  <BookOpen className="w-5 h-5 md:w-6 md:h-6" />
                   Story Details
                 </h3>
-                <div className="grid gap-6 md:grid-cols-2">
+                <div className="grid gap-4 md:gap-6 md:grid-cols-2">
                   <FormField
                     control={form.control}
                     name="childName"

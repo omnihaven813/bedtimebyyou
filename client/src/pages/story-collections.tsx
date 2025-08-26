@@ -300,41 +300,41 @@ export default function StoryCollections() {
         canonical="https://starlightstories.com/story-collections"
       />
       
-      <section className="py-16">
+      <section className="py-8 md:py-16">
         <div className="container mx-auto px-4 max-w-7xl">
-          {/* Enhanced Header */}
-          <div className="text-center mb-16">
-            <div className="inline-flex items-center gap-2 bg-gradient-to-r from-purple-500/20 to-pink-500/20 px-4 py-2 rounded-full border border-purple-500/30 backdrop-blur-sm mb-6">
-              <BookOpen className="w-4 h-4 text-purple-400" />
-              <span className="text-sm text-purple-200 font-medium">Premium Collections</span>
+          {/* Mobile-Optimized Header */}
+          <div className="text-center mb-8 md:mb-16">
+            <div className="inline-flex items-center gap-2 bg-gradient-to-r from-purple-500/20 to-pink-500/20 px-3 py-2 rounded-full border border-purple-500/30 backdrop-blur-sm mb-4 md:mb-6">
+              <BookOpen className="w-3 h-3 md:w-4 md:h-4 text-purple-400" />
+              <span className="text-xs md:text-sm text-purple-200 font-medium">Premium Collections</span>
             </div>
             
-            <h1 className="text-5xl md:text-7xl font-bold mb-6 text-white" data-testid="collections-title">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-7xl font-bold mb-4 md:mb-6 text-white px-2" data-testid="collections-title">
               Story <span className="gradient-text">Collections</span>
             </h1>
-            <p className="text-white/80 text-xl max-w-4xl mx-auto leading-relaxed" data-testid="collections-subtitle">
+            <p className="text-white/80 text-base md:text-xl max-w-4xl mx-auto leading-relaxed px-4" data-testid="collections-subtitle">
               Discover carefully crafted story collections featuring educational adventures, heartwarming family tales, 
               interactive quests, and magical kingdoms. Each collection offers rich previews and instant story creation.
             </p>
             
-            <div className="flex flex-wrap justify-center gap-4 mt-8">
-              <Badge variant="outline" className="border-blue-500/50 text-blue-300 px-4 py-2">
-                <Globe className="w-4 h-4 mr-2" />
+            <div className="flex flex-wrap justify-center gap-2 md:gap-4 mt-6 md:mt-8 px-4">
+              <Badge variant="outline" className="border-blue-500/50 text-blue-300 px-2 md:px-4 py-1 md:py-2 text-xs md:text-sm">
+                <Globe className="w-3 h-3 md:w-4 md:h-4 mr-1 md:mr-2" />
                 6+ Collections
               </Badge>
-              <Badge variant="outline" className="border-green-500/50 text-green-300 px-4 py-2">
-                <Award className="w-4 h-4 mr-2" />
+              <Badge variant="outline" className="border-green-500/50 text-green-300 px-2 md:px-4 py-1 md:py-2 text-xs md:text-sm">
+                <Award className="w-3 h-3 md:w-4 md:h-4 mr-1 md:mr-2" />
                 90+ Stories
               </Badge>
-              <Badge variant="outline" className="border-purple-500/50 text-purple-300 px-4 py-2">
-                <Sparkles className="w-4 h-4 mr-2" />
+              <Badge variant="outline" className="border-purple-500/50 text-purple-300 px-2 md:px-4 py-1 md:py-2 text-xs md:text-sm">
+                <Sparkles className="w-3 h-3 md:w-4 md:h-4 mr-1 md:mr-2" />
                 Premium Quality
               </Badge>
             </div>
           </div>
 
-          {/* Enhanced Collection Grid */}
-          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {/* Mobile-Optimized Collection Grid */}
+          <div className="grid gap-4 sm:gap-6 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
             {collections?.map((collection) => (
               <Card 
                 key={collection.id} 
@@ -344,9 +344,9 @@ export default function StoryCollections() {
                 {/* Popularity & Gradient Header */}
                 <div className="h-2 bg-gradient-to-r from-purple-500 to-pink-500 opacity-80 group-hover:opacity-100 transition-opacity" />
                 
-                <CardHeader className="pb-4">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex items-center gap-3">
+                <CardHeader className="pb-3 md:pb-4">
+                  <div className="flex flex-col sm:flex-row items-start justify-between gap-3 mb-3 md:mb-4">
+                    <div className="flex items-center gap-2 flex-wrap">
                       {getTypeIcon(collection.type)}
                       <Badge variant="outline" className="text-xs border-white/30">
                         {collection.type.charAt(0).toUpperCase() + collection.type.slice(1)}
@@ -357,11 +357,12 @@ export default function StoryCollections() {
                       </div>
                     </div>
                     
-                    <div className="flex flex-col items-end gap-1">
+                    <div className="flex items-center gap-1 sm:flex-col sm:items-end sm:gap-1">
                       {collection.requiresSubscription ? (
                         <Badge className="bg-purple-500/20 text-purple-300 border-purple-500/30 text-xs">
                           <Crown className="w-3 h-3 mr-1" />
-                          Unlimited
+                          <span className="hidden sm:inline">Unlimited</span>
+                          <span className="sm:hidden">Sub</span>
                         </Badge>
                       ) : collection.price ? (
                         <Badge className="bg-blue-500/20 text-blue-300 border-blue-500/30 text-xs">
@@ -376,89 +377,89 @@ export default function StoryCollections() {
                     </div>
                   </div>
                   
-                  <CardTitle className="text-xl text-white mb-3 group-hover:text-purple-200 transition-colors">
+                  <CardTitle className="text-lg sm:text-xl text-white mb-2 md:mb-3 group-hover:text-purple-200 transition-colors line-clamp-2">
                     {collection.title}
                   </CardTitle>
-                  <CardDescription className="text-white/70 text-sm leading-relaxed">
+                  <CardDescription className="text-white/70 text-xs sm:text-sm leading-relaxed line-clamp-3 mb-3">
                     {collection.description}
                   </CardDescription>
                   
-                  {/* Preview Snippet */}
+                  {/* Mobile-Optimized Preview Snippet */}
                   {collection.previewStory && (
-                    <div className="mt-3 p-3 bg-purple-500/10 rounded-lg border border-purple-500/20">
-                      <p className="text-purple-200 text-sm italic">
+                    <div className="mt-2 md:mt-3 p-2 md:p-3 bg-purple-500/10 rounded-lg border border-purple-500/20">
+                      <p className="text-purple-200 text-xs sm:text-sm italic line-clamp-2">
                         "{collection.previewStory}"
                       </p>
                     </div>
                   )}
                 </CardHeader>
 
-                <CardContent className="space-y-4">
-                  {/* Enhanced Stats Grid */}
-                  <div className="grid grid-cols-2 gap-3 text-sm">
-                    <div className="bg-white/5 rounded-lg p-3 text-center border border-white/10">
-                      <div className="font-semibold text-white text-lg">{collection.stories}</div>
+                <CardContent className="space-y-3 md:space-y-4">
+                  {/* Mobile-Optimized Stats Grid */}
+                  <div className="grid grid-cols-2 gap-2 md:gap-3 text-sm">
+                    <div className="bg-white/5 rounded-lg p-2 md:p-3 text-center border border-white/10">
+                      <div className="font-semibold text-white text-base md:text-lg">{collection.stories}</div>
                       <div className="text-white/60 text-xs">Stories</div>
                     </div>
-                    <div className="bg-white/5 rounded-lg p-3 text-center border border-white/10">
-                      <div className="font-semibold text-white text-lg">{collection.ageRange}</div>
+                    <div className="bg-white/5 rounded-lg p-2 md:p-3 text-center border border-white/10">
+                      <div className="font-semibold text-white text-base md:text-lg">{collection.ageRange}</div>
                       <div className="text-white/60 text-xs">Ages</div>
                     </div>
                   </div>
 
-                  {/* Duration & Theme */}
+                  {/* Mobile-Optimized Duration & Theme */}
                   <div className="space-y-2">
-                    <div className="flex items-center gap-2 text-sm text-white/70">
-                      <Clock className="w-4 h-4" />
-                      <span>{collection.estimatedDuration}</span>
+                    <div className="flex items-center gap-2 text-xs sm:text-sm text-white/70">
+                      <Clock className="w-3 h-3 sm:w-4 sm:h-4" />
+                      <span className="line-clamp-1">{collection.estimatedDuration}</span>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <Badge className={getDifficultyColor(collection.difficulty)}>
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                      <Badge className={getDifficultyColor(collection.difficulty)} size="sm">
                         {collection.difficulty.charAt(0).toUpperCase() + collection.difficulty.slice(1)}
                       </Badge>
-                      <div className="text-sm text-white/70 font-medium">{collection.theme}</div>
+                      <div className="text-xs sm:text-sm text-white/70 font-medium line-clamp-1">{collection.theme}</div>
                     </div>
                   </div>
 
-                  {/* Enhanced Action Buttons */}
-                  <div className="flex gap-2 pt-2">
+                  {/* Mobile-Optimized Action Buttons */}
+                  <div className="flex flex-col sm:flex-row gap-2 pt-2">
                     <Button 
                       size="sm" 
                       onClick={() => handleCollectionAction(collection, 'preview')}
                       variant="outline" 
-                      className="flex-1 border-purple-500/50 text-purple-300 hover:bg-purple-500/10"
+                      className="flex-1 border-purple-500/50 text-purple-300 hover:bg-purple-500/10 h-9"
                       data-testid={`button-preview-${collection.id}`}
                     >
-                      <Eye className="w-4 h-4 mr-2" />
-                      Full Preview
+                      <Eye className="w-3 h-3 sm:w-4 sm:h-4 mr-2" />
+                      <span className="text-xs sm:text-sm">Full Preview</span>
                     </Button>
                     
                     {collection.isUnlocked ? (
                       <Button 
                         size="sm" 
                         onClick={() => handleCollectionAction(collection, 'create')}
-                        className="flex-1 bg-gradient-to-r from-green-600 to-blue-600 hover:from-green-700 hover:to-blue-700"
+                        className="flex-1 bg-gradient-to-r from-green-600 to-blue-600 hover:from-green-700 hover:to-blue-700 h-9"
                         data-testid={`button-create-${collection.id}`}
                       >
-                        <Sparkles className="w-4 h-4 mr-2" />
-                        Create Story
+                        <Sparkles className="w-3 h-3 sm:w-4 sm:h-4 mr-2" />
+                        <span className="text-xs sm:text-sm">Create Story</span>
                       </Button>
                     ) : (
                       <Button 
                         size="sm" 
                         onClick={() => handleCollectionAction(collection, 'unlock')}
-                        className="flex-1 bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-700 hover:to-red-700"
+                        className="flex-1 bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-700 hover:to-red-700 h-9"
                         data-testid={`button-unlock-${collection.id}`}
                       >
                         {collection.requiresSubscription ? (
                           <>
-                            <Crown className="w-4 h-4 mr-2" />
-                            Subscribe
+                            <Crown className="w-3 h-3 sm:w-4 sm:h-4 mr-2" />
+                            <span className="text-xs sm:text-sm">Subscribe</span>
                           </>
                         ) : (
                           <>
-                            <Heart className="w-4 h-4 mr-2" />
-                            Buy ${collection.price}
+                            <Heart className="w-3 h-3 sm:w-4 sm:h-4 mr-2" />
+                            <span className="text-xs sm:text-sm">Buy ${collection.price}</span>
                           </>
                         )}
                       </Button>
@@ -505,9 +506,9 @@ export default function StoryCollections() {
         </div>
       </section>
 
-      {/* Preview Dialog */}
+      {/* Mobile-Optimized Preview Dialog */}
       <Dialog open={!!showPreview} onOpenChange={() => setShowPreview(null)}>
-        <DialogContent className="max-w-4xl bg-gray-900/95 backdrop-blur-sm border-white/20">
+        <DialogContent className="max-w-4xl w-[95%] max-h-[85vh] bg-gray-900/95 backdrop-blur-sm border-white/20 overflow-y-auto">
           {previewCollection && (
             <>
               <DialogHeader className="text-left">
@@ -520,29 +521,29 @@ export default function StoryCollections() {
                 </DialogDescription>
               </DialogHeader>
 
-              <ScrollArea className="max-h-96">
-                <div className="space-y-6">
+              <div className="max-h-[60vh] overflow-y-auto">
+                <div className="space-y-4 md:space-y-6 p-1">
                   {/* Full Preview */}
                   <div>
-                    <h4 className="text-lg font-semibold text-white mb-3 flex items-center gap-2">
-                      <BookOpen className="w-5 h-5" />
+                    <h4 className="text-base md:text-lg font-semibold text-white mb-2 md:mb-3 flex items-center gap-2">
+                      <BookOpen className="w-4 h-4 md:w-5 md:h-5" />
                       Story Preview
                     </h4>
-                    <div className="p-4 bg-purple-500/10 rounded-lg border border-purple-500/20">
-                      <p className="text-white/90 leading-relaxed">{previewCollection.fullPreview}</p>
+                    <div className="p-3 md:p-4 bg-purple-500/10 rounded-lg border border-purple-500/20">
+                      <p className="text-white/90 leading-relaxed text-sm md:text-base">{previewCollection.fullPreview}</p>
                     </div>
                   </div>
 
                   {/* Sample Prompts */}
                   <div>
-                    <h4 className="text-lg font-semibold text-white mb-3 flex items-center gap-2">
-                      <Sparkles className="w-5 h-5" />
+                    <h4 className="text-base md:text-lg font-semibold text-white mb-2 md:mb-3 flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 md:w-5 md:h-5" />
                       Adventure Examples
                     </h4>
-                    <div className="grid gap-3">
+                    <div className="grid gap-2 md:gap-3">
                       {previewCollection.samplePrompts?.map((prompt, index) => (
-                        <div key={index} className="p-3 bg-blue-500/10 rounded-lg border border-blue-500/20">
-                          <p className="text-blue-200 text-sm">"{prompt}"</p>
+                        <div key={index} className="p-2 md:p-3 bg-blue-500/10 rounded-lg border border-blue-500/20">
+                          <p className="text-blue-200 text-xs md:text-sm">"{prompt}"</p>
                         </div>
                       ))}
                     </div>
@@ -551,13 +552,13 @@ export default function StoryCollections() {
                   {/* Learning Objectives */}
                   {previewCollection.learningObjectives && (
                     <div>
-                      <h4 className="text-lg font-semibold text-white mb-3 flex items-center gap-2">
-                        <Award className="w-5 h-5" />
+                      <h4 className="text-base md:text-lg font-semibold text-white mb-2 md:mb-3 flex items-center gap-2">
+                        <Award className="w-4 h-4 md:w-5 md:h-5" />
                         Learning Benefits
                       </h4>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-1 md:gap-2">
                         {previewCollection.learningObjectives.map((objective, index) => (
-                          <Badge key={index} variant="outline" className="border-green-500/50 text-green-300">
+                          <Badge key={index} variant="outline" className="border-green-500/50 text-green-300 text-xs">
                             {objective}
                           </Badge>
                         ))}
@@ -565,13 +566,14 @@ export default function StoryCollections() {
                     </div>
                   )}
                 </div>
-              </ScrollArea>
+              </div>
 
-              <div className="flex gap-3 pt-4">
+              <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-white/10">
                 <Button 
                   onClick={() => setShowPreview(null)}
                   variant="outline"
                   className="flex-1 border-white/20 hover:bg-white/10"
+                  size="sm"
                 >
                   Close Preview
                 </Button>
@@ -581,16 +583,17 @@ export default function StoryCollections() {
                     handleCollectionAction(previewCollection, previewCollection.isUnlocked ? 'create' : 'unlock');
                   }}
                   className="flex-1 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
+                  size="sm"
                 >
                   {previewCollection.isUnlocked ? (
                     <>
                       <Sparkles className="w-4 h-4 mr-2" />
-                      Create Story
+                      <span className="text-sm">Create Story</span>
                     </>
                   ) : (
                     <>
                       <Crown className="w-4 h-4 mr-2" />
-                      Get Access
+                      <span className="text-sm">Get Access</span>
                     </>
                   )}
                 </Button>
@@ -600,9 +603,9 @@ export default function StoryCollections() {
         </DialogContent>
       </Dialog>
 
-      {/* Story Creation Dialog */}
+      {/* Mobile-Optimized Story Creation Dialog */}
       <Dialog open={!!showCreateStory} onOpenChange={() => setShowCreateStory(null)}>
-        <DialogContent className="max-w-2xl bg-gray-900/95 backdrop-blur-sm border-white/20">
+        <DialogContent className="max-w-2xl w-[95%] max-h-[90vh] bg-gray-900/95 backdrop-blur-sm border-white/20 overflow-y-auto">
           {showCreateStory && (
             <>
               <DialogHeader>
@@ -630,55 +633,55 @@ export default function StoryCollections() {
                   };
                   createCollectionStoryMutation.mutate(data);
                 }}
-                className="space-y-4"
+                className="space-y-4 p-1"
               >
-                {/* Child Details */}
-                <div className="grid grid-cols-2 gap-4">
+                {/* Mobile-Optimized Child Details */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                   <div>
-                    <Label htmlFor="childName" className="text-white">Child's Name</Label>
+                    <Label htmlFor="childName" className="text-white text-sm">Child's Name</Label>
                     <Input 
                       name="childName" 
                       required 
-                      className="bg-white/5 border-white/20 text-white"
+                      className="bg-white/5 border-white/20 text-white h-10"
                       placeholder="Emma"
                     />
                   </div>
                   <div>
-                    <Label htmlFor="age" className="text-white">Age</Label>
+                    <Label htmlFor="age" className="text-white text-sm">Age</Label>
                     <Input 
                       name="age" 
                       type="number" 
                       min="2" 
                       max="12" 
                       required 
-                      className="bg-white/5 border-white/20 text-white"
+                      className="bg-white/5 border-white/20 text-white h-10"
                       placeholder="5"
                     />
                   </div>
                 </div>
 
-                {/* Prompt Selection */}
+                {/* Mobile-Optimized Prompt Selection */}
                 <div>
-                  <Label className="text-white">Choose Your Adventure</Label>
+                  <Label className="text-white text-sm">Choose Your Adventure</Label>
                   <Select value={selectedPrompt} onValueChange={setSelectedPrompt}>
-                    <SelectTrigger className="bg-white/5 border-white/20 text-white">
+                    <SelectTrigger className="bg-white/5 border-white/20 text-white h-10 mt-1">
                       <SelectValue placeholder="Select an adventure" />
                     </SelectTrigger>
                     <SelectContent>
                       {showCreateStory.samplePrompts?.map((prompt, index) => (
-                        <SelectItem key={index} value={prompt}>
-                          {prompt.slice(0, 60)}...
+                        <SelectItem key={index} value={prompt} className="text-xs sm:text-sm">
+                          {prompt.length > 50 ? prompt.slice(0, 50) + '...' : prompt}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
 
-                {/* Story Length */}
+                {/* Mobile-Optimized Story Length */}
                 <div>
-                  <Label className="text-white">Story Length</Label>
+                  <Label className="text-white text-sm">Story Length</Label>
                   <Select name="storyLength" defaultValue="medium">
-                    <SelectTrigger className="bg-white/5 border-white/20 text-white">
+                    <SelectTrigger className="bg-white/5 border-white/20 text-white h-10 mt-1">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -689,49 +692,51 @@ export default function StoryCollections() {
                   </Select>
                 </div>
 
-                {/* Customizations */}
+                {/* Mobile-Optimized Customizations */}
                 <div>
-                  <Label htmlFor="customization" className="text-white">Special Customizations (Optional)</Label>
+                  <Label htmlFor="customization" className="text-white text-sm">Special Customizations (Optional)</Label>
                   <Textarea 
                     name="customization"
-                    className="bg-white/5 border-white/20 text-white min-h-[80px]"
+                    className="bg-white/5 border-white/20 text-white min-h-[60px] sm:min-h-[80px] text-sm mt-1"
                     placeholder="Any special details, favorite colors, pets, or family members to include..."
                   />
                 </div>
 
-                {/* Character Preferences */}
+                {/* Mobile-Optimized Character Preferences */}
                 <div>
-                  <Label htmlFor="characterPreferences" className="text-white">Character Preferences (Optional)</Label>
+                  <Label htmlFor="characterPreferences" className="text-white text-sm">Character Preferences (Optional)</Label>
                   <Input 
                     name="characterPreferences"
-                    className="bg-white/5 border-white/20 text-white"
+                    className="bg-white/5 border-white/20 text-white h-10 text-sm mt-1"
                     placeholder="brave, kind, loves animals, has curly hair..."
                   />
                 </div>
 
-                <div className="flex gap-3 pt-4">
+                <div className="flex flex-col sm:flex-row gap-3 pt-4">
                   <Button 
                     type="button"
                     onClick={() => setShowCreateStory(null)}
                     variant="outline"
-                    className="flex-1 border-white/20 hover:bg-white/10"
+                    className="flex-1 border-white/20 hover:bg-white/10 h-10"
+                    size="sm"
                   >
                     Cancel
                   </Button>
                   <Button 
                     type="submit"
                     disabled={createCollectionStoryMutation.isPending}
-                    className="flex-1 bg-gradient-to-r from-green-600 to-blue-600 hover:from-green-700 hover:to-blue-700"
+                    className="flex-1 bg-gradient-to-r from-green-600 to-blue-600 hover:from-green-700 hover:to-blue-700 h-10"
+                    size="sm"
                   >
                     {createCollectionStoryMutation.isPending ? (
                       <>
-                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
-                        Creating...
+                        <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
+                        <span className="text-sm">Creating...</span>
                       </>
                     ) : (
                       <>
-                        <Sparkles className="w-4 h-4 mr-2" />
-                        Create Story
+                        <Sparkles className="w-3 h-3 sm:w-4 sm:h-4 mr-2" />
+                        <span className="text-sm">Create Story</span>
                       </>
                     )}
                   </Button>

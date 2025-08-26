@@ -10,26 +10,26 @@ export default function HeroSection() {
 
   return (
     <>
-      {/* Main Hero Section */}
-      <section className="relative min-h-screen flex items-center pt-20 overflow-hidden" data-testid="hero-section">
+      {/* Mobile-Optimized Hero Section */}
+      <section className="relative min-h-screen flex items-center pt-16 md:pt-20 overflow-hidden" data-testid="hero-section">
         {/* Background with floating elements */}
         <div className="absolute inset-0 bg-gradient-to-br from-purple-900/30 via-pink-800/20 to-blue-900/30">
-          <div className="absolute top-20 left-10 w-4 h-4 bg-yellow-300 rounded-full animate-pulse opacity-60"></div>
-          <div className="absolute top-40 right-20 w-6 h-6 bg-purple-400 rounded-full animate-bounce opacity-50"></div>
-          <div className="absolute bottom-40 left-20 w-3 h-3 bg-pink-300 rounded-full animate-pulse opacity-70"></div>
-          <div className="absolute bottom-20 right-40 w-5 h-5 bg-blue-300 rounded-full animate-bounce opacity-60"></div>
+          <div className="absolute top-20 left-4 md:left-10 w-3 h-3 md:w-4 md:h-4 bg-yellow-300 rounded-full animate-pulse opacity-60"></div>
+          <div className="absolute top-32 md:top-40 right-4 md:right-20 w-4 h-4 md:w-6 md:h-6 bg-purple-400 rounded-full animate-bounce opacity-50"></div>
+          <div className="absolute bottom-40 left-4 md:left-20 w-2 h-2 md:w-3 md:h-3 bg-pink-300 rounded-full animate-pulse opacity-70"></div>
+          <div className="absolute bottom-20 right-8 md:right-40 w-3 h-3 md:w-5 md:h-5 bg-blue-300 rounded-full animate-bounce opacity-60"></div>
         </div>
 
-        <div className="container mx-auto px-4 grid lg:grid-cols-2 gap-12 items-center relative z-10">
-          {/* Left Content */}
-          <div className="text-center lg:text-left space-y-8">
-            <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 bg-gradient-to-r from-purple-500/20 to-pink-500/20 px-4 py-2 rounded-full border border-purple-500/30 backdrop-blur-sm">
-                <Stars className="w-4 h-4 text-yellow-400" />
-                <span className="text-sm text-purple-200 font-medium">AI-Powered Personalized Stories</span>
+        <div className="container mx-auto px-4 grid lg:grid-cols-2 gap-8 md:gap-12 items-center relative z-10">
+          {/* Mobile-Optimized Left Content */}
+          <div className="text-center lg:text-left space-y-6 md:space-y-8">
+            <div className="space-y-3 md:space-y-4">
+              <div className="inline-flex items-center gap-2 bg-gradient-to-r from-purple-500/20 to-pink-500/20 px-3 py-2 md:px-4 md:py-2 rounded-full border border-purple-500/30 backdrop-blur-sm">
+                <Stars className="w-3 h-3 md:w-4 md:h-4 text-yellow-400" />
+                <span className="text-xs md:text-sm text-purple-200 font-medium">AI-Powered Personalized Stories</span>
               </div>
               
-              <h1 className="text-5xl md:text-6xl font-bold leading-tight" data-testid="hero-title">
+              <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold leading-tight px-2" data-testid="hero-title">
                 <span className="gradient-text">Bedtime Stories</span>
                 <br />
                 <span className="text-white">Made Just for</span>
@@ -37,73 +37,73 @@ export default function HeroSection() {
                 <span className="text-purple-300">Your Child</span>
               </h1>
               
-              <p className="text-xl text-white/80 max-w-lg mx-auto lg:mx-0 leading-relaxed" data-testid="hero-subtitle">
+              <p className="text-base md:text-xl text-white/80 max-w-lg mx-auto lg:mx-0 leading-relaxed px-2" data-testid="hero-subtitle">
                 Create magical, personalized bedtime stories featuring your child as the hero. 
                 With AI voices, interactive adventures, and beautiful illustrations.
               </p>
             </div>
 
-            {/* Hero Features */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left">
-              <div className="flex items-center gap-3 bg-white/5 backdrop-blur-sm rounded-lg p-3 border border-white/10">
-                <div className="w-8 h-8 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
+            {/* Mobile-Optimized Hero Features */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4 text-left px-2">
+              <div className="flex items-center gap-2 md:gap-3 bg-white/5 backdrop-blur-sm rounded-lg p-2 md:p-3 border border-white/10">
+                <div className="w-7 h-7 md:w-8 md:h-8 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-sm">
                   🎨
                 </div>
                 <div>
-                  <div className="text-white font-medium text-sm">Pixar-Style Art</div>
+                  <div className="text-white font-medium text-xs md:text-sm">Pixar-Style Art</div>
                   <div className="text-white/60 text-xs">Beautiful illustrations</div>
                 </div>
               </div>
               
-              <div className="flex items-center gap-3 bg-white/5 backdrop-blur-sm rounded-lg p-3 border border-white/10">
-                <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-teal-500 rounded-full flex items-center justify-center">
+              <div className="flex items-center gap-2 md:gap-3 bg-white/5 backdrop-blur-sm rounded-lg p-2 md:p-3 border border-white/10">
+                <div className="w-7 h-7 md:w-8 md:h-8 bg-gradient-to-r from-blue-500 to-teal-500 rounded-full flex items-center justify-center text-sm">
                   🎧
                 </div>
                 <div>
-                  <div className="text-white font-medium text-sm">AI Voice Cloning</div>
+                  <div className="text-white font-medium text-xs md:text-sm">AI Voice Cloning</div>
                   <div className="text-white/60 text-xs">Parent or character voices</div>
                 </div>
               </div>
               
-              <div className="flex items-center gap-3 bg-white/5 backdrop-blur-sm rounded-lg p-3 border border-white/10">
-                <div className="w-8 h-8 bg-gradient-to-r from-green-500 to-emerald-500 rounded-full flex items-center justify-center">
+              <div className="flex items-center gap-2 md:gap-3 bg-white/5 backdrop-blur-sm rounded-lg p-2 md:p-3 border border-white/10">
+                <div className="w-7 h-7 md:w-8 md:h-8 bg-gradient-to-r from-green-500 to-emerald-500 rounded-full flex items-center justify-center text-sm">
                   🎮
                 </div>
                 <div>
-                  <div className="text-white font-medium text-sm">Interactive Stories</div>
+                  <div className="text-white font-medium text-xs md:text-sm">Interactive Stories</div>
                   <div className="text-white/60 text-xs">Choose your adventure</div>
                 </div>
               </div>
               
-              <div className="flex items-center gap-3 bg-white/5 backdrop-blur-sm rounded-lg p-3 border border-white/10">
-                <div className="w-8 h-8 bg-gradient-to-r from-orange-500 to-red-500 rounded-full flex items-center justify-center">
+              <div className="flex items-center gap-2 md:gap-3 bg-white/5 backdrop-blur-sm rounded-lg p-2 md:p-3 border border-white/10">
+                <div className="w-7 h-7 md:w-8 md:h-8 bg-gradient-to-r from-orange-500 to-red-500 rounded-full flex items-center justify-center text-sm">
                   👨‍👩‍👧‍👦
                 </div>
                 <div>
-                  <div className="text-white font-medium text-sm">Family Stories</div>
+                  <div className="text-white font-medium text-xs md:text-sm">Family Stories</div>
                   <div className="text-white/60 text-xs">Include siblings & pets</div>
                 </div>
               </div>
             </div>
 
-            {/* CTA Buttons */}
-            <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
+            {/* Mobile-Optimized CTA Buttons */}
+            <div className="flex flex-col sm:flex-row gap-3 md:gap-4 justify-center lg:justify-start px-2">
               <Button
                 onClick={() => setLocation("/free-trial")}
-                className="btn-primary text-lg px-8 py-4 h-auto"
+                className="btn-primary text-sm md:text-lg px-6 py-3 md:px-8 md:py-4 h-auto"
                 data-testid="hero-cta-trial"
               >
-                <PlayCircle className="w-6 h-6 mr-2" />
+                <PlayCircle className="w-4 h-4 md:w-6 md:h-6 mr-2" />
                 Try Free Sample
               </Button>
               
               <Button
                 onClick={() => setLocation("/checkout")}
                 variant="outline"
-                className="text-lg px-8 py-4 h-auto bg-white/10 border-white/20 text-white hover:bg-white/20 backdrop-blur-sm"
+                className="text-sm md:text-lg px-6 py-3 md:px-8 md:py-4 h-auto bg-white/10 border-white/20 text-white hover:bg-white/20 backdrop-blur-sm"
                 data-testid="hero-cta-buy"
               >
-                <Heart className="w-5 h-5 mr-2 text-red-400" />
+                <Heart className="w-4 h-4 md:w-5 md:h-5 mr-2 text-red-400" />
                 Create Story - $7
               </Button>
             </div>

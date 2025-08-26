@@ -106,26 +106,26 @@ export default function UnlimitedStories() {
         canonical="https://starlightstories.com/unlimited-stories"
       />
       
-      <div className="container mx-auto px-4 py-8">
-        {/* Header */}
-        <div className="text-center mb-12">
-          <div className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-500/20 to-purple-500/20 px-4 py-2 rounded-full border border-blue-500/30 backdrop-blur-sm mb-6">
-            <Crown className="w-4 h-4 text-yellow-400" />
-            <span className="text-sm text-blue-200 font-medium">Premium Unlimited Access</span>
+      <div className="container mx-auto px-4 py-6 md:py-8">
+        {/* Mobile-Optimized Header */}
+        <div className="text-center mb-8 md:mb-12">
+          <div className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-500/20 to-purple-500/20 px-3 py-2 md:px-4 md:py-2 rounded-full border border-blue-500/30 backdrop-blur-sm mb-4 md:mb-6">
+            <Crown className="w-3 h-3 md:w-4 md:h-4 text-yellow-400" />
+            <span className="text-xs md:text-sm text-blue-200 font-medium">Premium Unlimited Access</span>
           </div>
           
-          <h1 className="text-4xl md:text-6xl font-bold mb-6 text-white">
+          <h1 className="text-3xl sm:text-4xl md:text-6xl font-bold mb-4 md:mb-6 text-white px-2">
             Unlimited <span className="gradient-text">Stories</span>
           </h1>
-          <p className="text-white/80 text-xl max-w-3xl mx-auto">
+          <p className="text-white/80 text-base md:text-xl max-w-3xl mx-auto px-2">
             Create endless magical adventures for your child with premium illustrations, voice narration, and ongoing story series.
           </p>
         </div>
 
-        <div className="max-w-4xl mx-auto grid lg:grid-cols-3 gap-8">
-          {/* Subscription Status Card */}
+        <div className="max-w-4xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
+          {/* Mobile-Optimized Subscription Status Card */}
           <div className="lg:col-span-1">
-            <Card className="bg-white/5 backdrop-blur-sm border-white/20 sticky top-8">
+            <Card className="bg-white/5 backdrop-blur-sm border-white/20 lg:sticky top-8">
               <CardHeader>
                 <div className="flex items-center gap-3 mb-4">
                   <div className="w-12 h-12 bg-gradient-to-r from-blue-500 to-purple-500 rounded-full flex items-center justify-center">
