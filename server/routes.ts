@@ -4,9 +4,10 @@ import Stripe from "stripe";
 import OpenAI from "openai";
 import PDFDocument from "pdfkit";
 import { storage } from "./storage";
-import { storyFormSchema } from "@shared/schema";
+import { storyFormSchema, freeTrialSchema } from "@shared/schema";
 import fs from "fs";
 import path from "path";
+import { randomUUID } from "crypto";
 
 if (!process.env.STRIPE_SECRET_KEY) {
   throw new Error('Missing required Stripe secret: STRIPE_SECRET_KEY');
@@ -22,6 +23,9 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
 
 // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+// Simple in-memory storage for free trials
+const freeTrials = new Map<string, any>();
 
 export async function registerRoutes(app: Express): Promise<Server> {
   
@@ -139,6 +143,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Generate free trial story
+  app.post("/api/generate-free-trial", async (req, res) => {
+    try {
+      const validatedData = freeTrialSchema.parse(req.body);
+      
+      const trialId = randomUUID();
+      const trial = {
+        id: trialId,
+        ...validatedData,
+        status: "processing",
+        storyContent: null,
+        createdAt: new Date(),
+      };
+      
+      freeTrials.set(trialId, trial);
+      
+      // Start story generation (don't wait for completion)
+      generateFreeTrialAsync(trial);
+      
+      res.json({ success: true, storyId: trialId });
+    } catch (error: any) {
+      console.error('Error generating free trial:', error);
+      res.status(400).json({ message: error.message || "Invalid form data" });
+    }
+  });
+
+  // Check free trial status
+  app.get("/api/trial-status/:storyId", async (req, res) => {
+    try {
+      const { storyId } = req.params;
+      const trial = freeTrials.get(storyId);
+      
+      if (!trial) {
+        return res.status(404).json({ message: "Trial story not found" });
+      }
+
+      res.json({
+        status: trial.status,
+        storyContent: trial.storyContent,
+        childName: trial.childName
+      });
+    } catch (error: any) {
+      console.error('Error checking trial status:', error);
+      res.status(500).json({ message: "Error checking trial status" });
+    }
+  });
+
   // Download PDF
   app.get("/api/download-pdf/:orderId", async (req, res) => {
     try {
@@ -219,6 +270,46 @@ ${order.occasion ? `- Incorporate the special occasion: ${order.occasion}` : ''}
     } catch (error: any) {
       console.error(`Error generating story for order ${order.id}:`, error);
       await storage.updateStoryOrder(order.id, { status: "failed" });
+    }
+  }
+
+  // Free trial story generation function
+  async function generateFreeTrialAsync(trial: any) {
+    try {
+      console.log(`Generating free trial story for ${trial.id}`);
+      
+      const storyPrompt = `
+SYSTEM: You are a professional children's author. Write a SHORT, heartwarming preview story for a free trial.
+
+RULES:
+- EXACTLY 150-200 words maximum
+- Simple sentences, gentle tone
+- Use the child's name "${trial.childName}" at least 3 times
+- Include their interest: ${trial.interests}
+- Age-appropriate for ${trial.age} years old
+- One simple lesson about friendship or kindness
+- End with "To be continued..." to encourage full story purchase
+- Start with a short, charming TITLE line, then the story
+      `.trim();
+
+      const storyResponse = await openai.chat.completions.create({
+        model: "gpt-5", // the newest OpenAI model is "gpt-5" which was released August 7, 2025
+        messages: [{ role: "user", content: storyPrompt }],
+        max_tokens: 500,
+      });
+
+      const storyContent = storyResponse.choices[0].message.content || "";
+      
+      // Update trial with generated content
+      trial.storyContent = storyContent;
+      trial.status = "completed";
+      freeTrials.set(trial.id, trial);
+
+      console.log(`Free trial story generation completed for ${trial.id}`);
+    } catch (error: any) {
+      console.error(`Error generating free trial story for ${trial.id}:`, error);
+      trial.status = "failed";
+      freeTrials.set(trial.id, trial);
     }
   }
 

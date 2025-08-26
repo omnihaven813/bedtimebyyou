@@ -49,8 +49,15 @@ export const storyFormSchema = z.object({
   tone: z.enum(["gentle", "adventurous", "funny", "educational"]),
 });
 
+export const freeTrialSchema = z.object({
+  childName: z.string().min(1, "Child's name is required"),
+  age: z.number().min(3).max(12),
+  interests: z.string().min(1, "Please enter at least one interest"),
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type StoryOrder = typeof storyOrders.$inferSelect;
 export type InsertStoryOrder = z.infer<typeof insertStoryOrderSchema>;
 export type StoryFormData = z.infer<typeof storyFormSchema>;
+export type FreeTrialData = z.infer<typeof freeTrialSchema>;

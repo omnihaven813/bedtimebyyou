@@ -8,6 +8,8 @@ import Checkout from "@/pages/checkout";
 import StoryForm from "@/pages/story-form";
 import Download from "@/pages/download";
 import Cancel from "@/pages/cancel";
+import FreeTrial from "@/pages/free-trial";
+import TrialPreview from "@/pages/trial-preview";
 import NotFound from "@/pages/not-found";
 import ProgressStepper from "@/components/progress-stepper";
 import { useLocation } from "wouter";
@@ -25,6 +27,8 @@ function Router() {
         <Route path="/story-form" component={StoryForm} />
         <Route path="/download" component={Download} />
         <Route path="/cancel" component={Cancel} />
+        <Route path="/free-trial" component={FreeTrial} />
+        <Route path="/trial-preview" component={TrialPreview} />
         <Route component={NotFound} />
       </Switch>
     </div>

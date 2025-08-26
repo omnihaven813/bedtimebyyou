@@ -22,14 +22,26 @@ export default function Home() {
           <p className="text-xl text-white/80 mb-8 max-w-2xl mx-auto" data-testid="final-cta-subtitle">
             Join thousands of parents who've discovered the joy of personalized bedtime stories.
           </p>
-          <button
-            onClick={() => setLocation("/checkout")}
-            className="btn-primary"
-            data-testid="button-final-cta"
-          >
-            Get Started Now - $7
-            <SparklesIcon className="w-5 h-5 ml-2" />
-          </button>
+          <div className="space-y-4">
+            <button
+              onClick={() => setLocation("/free-trial")}
+              className="btn-primary"
+              data-testid="button-final-cta-trial"
+            >
+              Try Free Sample Now
+              <SparklesIcon className="w-5 h-5 ml-2" />
+            </button>
+            <div className="text-white/60 text-sm">
+              Or{" "}
+              <button
+                onClick={() => setLocation("/checkout")}
+                className="text-primary hover:text-secondary underline font-semibold"
+                data-testid="button-final-cta"
+              >
+                Get Full Story - $7
+              </button>
+            </div>
+          </div>
         </div>
       </section>
     </div>

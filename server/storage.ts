@@ -56,6 +56,7 @@ export class MemStorage implements IStorage {
       occasion: insertOrder.occasion || null,
       tone: insertOrder.tone || "gentle",
       storyCount: insertOrder.storyCount || 1,
+      hasIllustration: insertOrder.hasIllustration || false,
       storyContent: null,
       illustrationUrl: null,
       pdfUrl: null,

@@ -32,14 +32,26 @@ export default function HeroSection() {
             own adventure.
           </p>
 
-          <button
-            onClick={() => setLocation("/checkout")}
-            className="btn-primary"
-            data-testid="button-start-checkout"
-          >
-            Create My Child's Story - $7
-            <ArrowRightIcon className="w-5 h-5 ml-2" />
-          </button>
+          <div className="space-y-4">
+            <button
+              onClick={() => setLocation("/free-trial")}
+              className="btn-primary"
+              data-testid="button-free-trial"
+            >
+              Try Free Sample Story
+              <SparklesIcon className="w-5 h-5 ml-2" />
+            </button>
+            <div className="text-white/60 text-sm">
+              Or{" "}
+              <button
+                onClick={() => setLocation("/checkout")}
+                className="text-primary hover:text-secondary underline font-semibold"
+                data-testid="button-start-checkout"
+              >
+                Get Full Story - $7
+              </button>
+            </div>
+          </div>
 
           <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-8 max-w-3xl mx-auto">
             <div className="text-center" data-testid="feature-personalized">
