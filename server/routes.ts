@@ -308,9 +308,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Generate free trial story
+  // Generate free trial story with email collection
   app.post("/api/generate-free-trial", async (req, res) => {
     try {
+      console.log('Free trial request body:', req.body);
+      
+      // Validate email is provided
+      if (!req.body.email || !req.body.email.includes('@')) {
+        return res.status(400).json({ message: "Valid email address is required" });
+      }
+      
       const validatedData = freeTrialSchema.parse(req.body);
       
       const trialId = randomUUID();
@@ -879,11 +886,15 @@ To be continued...`;
     }
   });
 
-  // PDF generation function
+  // Enhanced PDF generation function with beautiful layout
   async function generatePDF(order: any): Promise<Buffer> {
-    return new Promise((resolve, reject) => {
+    return new Promise(async (resolve, reject) => {
       try {
-        const doc = new PDFDocument({ margin: 50 });
+        const doc = new PDFDocument({ 
+          margin: 40,
+          size: 'A4',
+          bufferPages: true
+        });
         const chunks: Buffer[] = [];
 
         doc.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -891,38 +902,154 @@ To be continued...`;
 
         // Extract title from story content
         const lines = order.storyContent.split('\n');
-        const title = lines[0] || `${order.childName}'s Special Story`;
+        const title = lines[0].replace(/^\*\*/, '').replace(/\*\*$/, '') || `${order.childName}'s Special Story`;
         const storyText = lines.slice(1).join('\n').trim();
 
-        // Cover page
-        doc.fontSize(24).font('Helvetica-Bold');
-        doc.text(title, 50, 100, { align: 'center', width: doc.page.width - 100 });
+        // Cover page with magical gradient background
+        doc.rect(0, 0, doc.page.width, doc.page.height).fillColor('#1a1a2e').fill();
         
-        doc.fontSize(16).font('Helvetica');
-        doc.text(`A personalized story for ${order.childName}`, 50, 180, { align: 'center', width: doc.page.width - 100 });
-        
-        if (order.illustrationUrl) {
-          // In a real app, you'd download and embed the image
-          doc.fontSize(12).font('Helvetica-Oblique');
-          doc.text('(Illustrated cover would appear here)', 50, 250, { align: 'center', width: doc.page.width - 100 });
+        // Add magical sparkles pattern
+        for (let i = 0; i < 20; i++) {
+          const x = Math.random() * doc.page.width;
+          const y = Math.random() * doc.page.height;
+          doc.circle(x, y, 2).fillColor('#ffd700').fill();
         }
 
-        // Add new page for story
-        doc.addPage();
+        // Title with elegant styling
+        doc.fontSize(28).font('Helvetica-Bold').fillColor('#ffffff');
+        doc.text(title, 40, 120, { 
+          align: 'center', 
+          width: doc.page.width - 80,
+          lineGap: 10
+        });
         
-        // Story content
-        doc.fontSize(12).font('Helvetica');
-        doc.text(storyText, 50, 50, {
-          width: doc.page.width - 100,
-          align: 'left',
-          lineGap: 5
+        // Subtitle
+        doc.fontSize(18).font('Helvetica').fillColor('#e6e6fa');
+        doc.text(`A Personalized Adventure for ${order.childName}`, 40, 200, { 
+          align: 'center', 
+          width: doc.page.width - 80 
         });
 
-        // Footer
-        doc.fontSize(10).font('Helvetica-Oblique');
-        doc.text(`Created with love by Starlight Stories`, 50, doc.page.height - 50, {
-          width: doc.page.width - 100,
-          align: 'center'
+        // Character description box
+        if (order.characterDescription) {
+          doc.rect(60, 260, doc.page.width - 120, 80)
+             .stroke('#ffd700')
+             .lineWidth(2);
+          
+          doc.fontSize(12).font('Helvetica').fillColor('#ffffff');
+          doc.text(`Starring: ${order.characterDescription}`, 80, 280, {
+            width: doc.page.width - 160,
+            align: 'center'
+          });
+        }
+
+        // Story details
+        doc.fontSize(14).font('Helvetica-Oblique').fillColor('#b8b8ff');
+        const details = [];
+        if (order.storyType === 'monthly') details.push(`Day ${order.seriesDay || 1} of 30-Day Adventure`);
+        if (order.tone) details.push(`${order.tone.charAt(0).toUpperCase() + order.tone.slice(1)} tone`);
+        if (order.educationalTheme) details.push(`Learning about ${order.educationalTheme}`);
+        
+        if (details.length > 0) {
+          doc.text(details.join(' • '), 40, 400, { 
+            align: 'center', 
+            width: doc.page.width - 80 
+          });
+        }
+
+        // Branding
+        doc.fontSize(12).font('Helvetica').fillColor('#ffd700');
+        doc.text('✨ Starlight Stories ✨', 40, doc.page.height - 60, { 
+          align: 'center', 
+          width: doc.page.width - 80 
+        });
+
+        // Story pages with beautiful formatting
+        const paragraphs = storyText.split('\n').filter((p: string) => p.trim());
+        let currentPage = 1;
+        
+        for (let i = 0; i < paragraphs.length; i++) {
+          if (i === 0 || i % 3 === 0) {
+            // Add new page for every 3 paragraphs
+            doc.addPage();
+            currentPage++;
+            
+            // Page background
+            doc.rect(0, 0, doc.page.width, doc.page.height).fillColor('#fafafa').fill();
+            
+            // Decorative border
+            doc.rect(20, 20, doc.page.width - 40, doc.page.height - 40)
+               .stroke('#e6e6fa')
+               .lineWidth(1);
+            
+            // Page number
+            doc.fontSize(10).font('Helvetica').fillColor('#999999');
+            doc.text(`${currentPage - 1}`, doc.page.width - 60, doc.page.height - 40, {
+              align: 'center',
+              width: 40
+            });
+          }
+          
+          // Story text with proper spacing
+          doc.fontSize(14).font('Helvetica').fillColor('#333333');
+          const yPosition = 60 + ((i % 3) * 180);
+          
+          doc.text(paragraphs[i], 40, yPosition, {
+            width: doc.page.width - 80,
+            align: 'left',
+            lineGap: 6,
+            paragraphGap: 10
+          });
+          
+          // Add illustration placeholder if available
+          if (order.illustrationPages && order.illustrationPages[Math.floor(i / 2)]) {
+            doc.fontSize(10).font('Helvetica-Oblique').fillColor('#666666');
+            doc.text('[Beautiful illustration would appear here]', 40, yPosition + 100, {
+              width: doc.page.width - 80,
+              align: 'center'
+            });
+          }
+        }
+
+        // Final page with conclusion
+        doc.addPage();
+        doc.rect(0, 0, doc.page.width, doc.page.height).fillColor('#1a1a2e').fill();
+        
+        // Add sparkles again
+        for (let i = 0; i < 15; i++) {
+          const x = Math.random() * doc.page.width;
+          const y = Math.random() * doc.page.height;
+          doc.circle(x, y, 1.5).fillColor('#ffd700').fill();
+        }
+
+        doc.fontSize(20).font('Helvetica-Bold').fillColor('#ffffff');
+        doc.text('The End', 40, 200, { 
+          align: 'center', 
+          width: doc.page.width - 80 
+        });
+
+        doc.fontSize(14).font('Helvetica').fillColor('#e6e6fa');
+        const endMessage = order.storyType === 'monthly' 
+          ? `Sweet dreams, ${order.childName}! Tomorrow brings another magical adventure...`
+          : `Sweet dreams, ${order.childName}! Thank you for joining this magical adventure.`;
+          
+        doc.text(endMessage, 40, 250, { 
+          align: 'center', 
+          width: doc.page.width - 80,
+          lineGap: 6
+        });
+
+        // Credits
+        doc.fontSize(12).font('Helvetica').fillColor('#ffd700');
+        doc.text('Created with love by Starlight Stories', 40, doc.page.height - 100, { 
+          align: 'center', 
+          width: doc.page.width - 80 
+        });
+        
+        doc.fontSize(10).font('Helvetica').fillColor('#b8b8ff');
+        doc.text(`Generated on ${new Date().toLocaleDateString()}`, 40, doc.page.height - 60, { 
+          align: 'center', 
+          width: doc.page.width - 80 
         });
 
         doc.end();
@@ -1019,6 +1146,104 @@ IMPORTANT: Make the requested changes while preserving what works well in the or
       await storage.updateStoryOrder(order.id, { status: "failed" });
     }
   }
+
+  // Share story via email endpoint
+  app.post("/api/story-orders/:orderId/share-email", async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      const { recipientEmail, senderName, message } = req.body;
+      
+      if (!recipientEmail || !recipientEmail.includes('@')) {
+        return res.status(400).json({ message: "Valid recipient email is required" });
+      }
+      
+      const order = await storage.getStoryOrder(orderId);
+      if (!order || order.status !== 'completed') {
+        return res.status(404).json({ message: "Story not found or not ready" });
+      }
+      
+      // In a real app, you'd use an email service like SendGrid, AWS SES, or Nodemailer
+      // For now, we'll simulate the email sending
+      const emailContent = `
+${senderName || 'Someone'} has shared a magical bedtime story with you!
+
+Story Title: ${order.storyContent?.split('\n')[0] || `${order.childName}'s Adventure`}
+${message ? `\nPersonal Message: ${message}` : ''}
+
+This personalized story was created with Starlight Stories - AI-powered bedtime stories that make children the heroes of their own adventures.
+
+Create your own magical story at: ${req.protocol}://${req.get('host')}
+      `;
+      
+      console.log(`Email would be sent to ${recipientEmail}:`, emailContent);
+      
+      // Track sharing for analytics
+      await storage.updateStoryOrder(orderId, {
+        timesShared: (order.timesShared || 0) + 1,
+        lastSharedAt: new Date()
+      });
+      
+      res.json({ 
+        success: true, 
+        message: "Story shared successfully!",
+        emailPreview: emailContent // Remove in production
+      });
+    } catch (error: any) {
+      console.error('Error sharing story via email:', error);
+      res.status(500).json({ message: "Error sharing story: " + error.message });
+    }
+  });
+
+  // Generate social media share content
+  app.get("/api/story-orders/:orderId/social-share", async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      const { platform } = req.query;
+      
+      const order = await storage.getStoryOrder(orderId);
+      if (!order || order.status !== 'completed') {
+        return res.status(404).json({ message: "Story not found or not ready" });
+      }
+      
+      const title = order.storyContent?.split('\n')[0] || `${order.childName}'s Adventure`;
+      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      
+      let shareContent = {};
+      
+      switch (platform) {
+        case 'facebook':
+          shareContent = {
+            text: `Just created an amazing personalized bedtime story for ${order.childName}! ✨ "${title}" - AI-generated stories that make your child the hero. #StarlightStories #BedtimeStories`,
+            url: baseUrl,
+            hashtags: ['StarlightStories', 'BedtimeStories', 'PersonalizedStories']
+          };
+          break;
+        case 'twitter':
+          shareContent = {
+            text: `Amazing personalized bedtime story created for ${order.childName}! ✨ "${title}" - Check out @StarlightStories for AI-generated adventures that make your child the hero! ${baseUrl} #BedtimeStories #AI`,
+            url: baseUrl,
+            hashtags: ['BedtimeStories', 'AI', 'PersonalizedStories']
+          };
+          break;
+        case 'instagram':
+          shareContent = {
+            caption: `Just created the most magical bedtime story for ${order.childName}! ✨\n\n"${title}"\n\nPersonalized AI-generated stories that make your child the hero of their own adventure 🌟\n\n#StarlightStories #BedtimeStories #PersonalizedStories #AIGenerated #MagicalMoments #Parenting`,
+            hashtags: ['StarlightStories', 'BedtimeStories', 'PersonalizedStories', 'AIGenerated', 'MagicalMoments', 'Parenting']
+          };
+          break;
+        default:
+          shareContent = {
+            text: `Check out this amazing personalized bedtime story: "${title}" - created for ${order.childName} with Starlight Stories!`,
+            url: baseUrl
+          };
+      }
+      
+      res.json(shareContent);
+    } catch (error: any) {
+      console.error('Error generating social share content:', error);
+      res.status(500).json({ message: "Error generating share content: " + error.message });
+    }
+  });
 
   const httpServer = createServer(app);
   return httpServer;

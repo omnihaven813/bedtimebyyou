@@ -23,6 +23,7 @@ export interface IStorage {
   getStoryOrderBySessionId(sessionId: string): Promise<StoryOrder | undefined>;
   createStoryOrder(order: InsertStoryOrder): Promise<StoryOrder>;
   updateStoryOrder(id: string, updates: Partial<StoryOrder>): Promise<StoryOrder>;
+  updateStorySharing(id: string): Promise<void>;
   
   // Voice clone methods
   createVoiceClone(voiceClone: InsertVoiceClone): Promise<VoiceClone>;
@@ -157,6 +158,15 @@ export class MemStorage implements IStorage {
     };
     this.voiceClones.set(id, voiceClone);
     return voiceClone;
+  }
+
+  async updateStorySharing(id: string): Promise<void> {
+    const order = this.storyOrders.get(id);
+    if (!order) return;
+    
+    order.timesShared = (order.timesShared || 0) + 1;
+    order.lastSharedAt = new Date();
+    this.storyOrders.set(id, order);
   }
 
   async getVoiceClone(id: string): Promise<VoiceClone | undefined> {

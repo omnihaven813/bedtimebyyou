@@ -26,6 +26,7 @@ import {
   ArrowLeft
 } from "lucide-react";
 import { Link } from "wouter";
+import { ShareStoryDialog } from "@/components/share-story-dialog";
 
 interface StoryOrder {
   id: string;
@@ -225,8 +226,24 @@ export default function StoryOutput() {
                 {/* Action Buttons */}
                 <div className="flex flex-wrap gap-4 mt-6">
                   <Button 
-                    onClick={() => window.print()}
+                    onClick={() => window.open(`/api/story-orders/${orderId}/download`, '_blank')}
                     className="bg-blue-600 hover:bg-blue-700"
+                    data-testid="download-pdf-button"
+                  >
+                    <Download className="w-4 h-4 mr-2" />
+                    Download PDF
+                  </Button>
+
+                  <ShareStoryDialog 
+                    orderId={orderId}
+                    storyTitle={storyTitle}
+                    childName={order.childName}
+                  />
+
+                  <Button 
+                    onClick={() => window.print()}
+                    variant="outline"
+                    className="bg-white/10 border-white/20 text-white hover:bg-white/20"
                     data-testid="print-story-button"
                   >
                     <Download className="w-4 h-4 mr-2" />

@@ -48,6 +48,8 @@ export const storyOrders = pgTable("story_orders", {
   culturalElements: text("cultural_elements"), // traditions, holidays, customs
   canRewrite: boolean("can_rewrite").default(true), // Allow story rewriting
   rewriteInstructions: text("rewrite_instructions"), // Specific rewrite requests
+  timesShared: integer("times_shared").default(0), // Track story sharing
+  lastSharedAt: timestamp("last_shared_at"), // Last sharing timestamp
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
 });
 
@@ -112,6 +114,7 @@ export const freeTrialSchema = z.object({
   childName: z.string().min(1, "Child's name is required"),
   age: z.number().min(3).max(12),
   interests: z.string().min(1, "Please enter at least one interest"),
+  email: z.string().email("Please enter a valid email address").min(1, "Email is required"),
   // Character customization for free trial
   skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
   hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white"]).optional(),

@@ -24,6 +24,7 @@ export default function FreeTrial() {
       childName: "",
       age: 6,
       interests: "",
+      email: "",
       skinTone: undefined,
       hairColor: undefined,
       eyeColor: undefined,
@@ -80,8 +81,11 @@ export default function FreeTrial() {
               <Star className="inline w-8 h-8 mr-2 text-yellow-400" />
               Try a Free Sample Story!
             </h2>
-            <p className="text-white/80 text-lg max-w-2xl mx-auto" data-testid="trial-subtitle">
-              Experience the magic with a personalized 200-word preview story featuring your child's customized character. No payment required!
+            <p className="text-white/80 text-lg max-w-2xl mx-auto mb-4" data-testid="trial-subtitle">
+              Experience the magic with a personalized 200-word preview story featuring your child's customized character.
+            </p>
+            <p className="text-yellow-300 text-base max-w-xl mx-auto font-medium" data-testid="email-requirement">
+              📧 Just enter your email to unlock your free sample story!
             </p>
           </div>
 
@@ -137,6 +141,29 @@ export default function FreeTrial() {
                             ))}
                           </SelectContent>
                         </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel data-testid="label-email">Email Address *</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="parent@email.com"
+                            type="email"
+                            className="bg-white/10 border-white/20 text-white placeholder-white/50"
+                            data-testid="input-email"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormDescription className="text-white/60 text-sm">
+                          We'll use this to send you the story and updates about new features.
+                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
