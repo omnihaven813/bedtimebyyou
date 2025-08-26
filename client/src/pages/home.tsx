@@ -3,13 +3,75 @@ import HeroSection from "@/components/hero-section";
 import PricingSection from "@/components/pricing-section";
 import Testimonials from "@/components/testimonials";
 import FAQSection from "@/components/faq-section";
+import SEOHead from "@/components/seo-head";
 import { SparklesIcon } from "lucide-react";
 
 export default function Home() {
   const [, setLocation] = useLocation();
 
+  const homeStructuredData = {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Starlight Stories",
+    "description": "AI-powered personalized bedtime story generator for children with custom illustrations and voice narration",
+    "url": "https://starlightstories.com",
+    "applicationCategory": "EducationalApplication",
+    "operatingSystem": "Web",
+    "offers": [
+      {
+        "@type": "Offer",
+        "name": "Complete Story",
+        "price": "7.00",
+        "priceCurrency": "USD",
+        "availability": "https://schema.org/InStock",
+        "description": "Full 8-12 page personalized story with illustrations"
+      },
+      {
+        "@type": "Offer",
+        "name": "Story Collection",
+        "price": "12.00",
+        "priceCurrency": "USD",
+        "availability": "https://schema.org/InStock",
+        "description": "3 complete stories with premium illustrations"
+      },
+      {
+        "@type": "Offer",
+        "name": "AI Voice Cloning",
+        "price": "19.00",
+        "priceCurrency": "USD",
+        "availability": "https://schema.org/InStock",
+        "description": "Custom voice cloning for story narration"
+      }
+    ],
+    "author": {
+      "@type": "Organization",
+      "name": "Starlight Stories"
+    },
+    "aggregateRating": {
+      "@type": "AggregateRating",
+      "ratingValue": "4.9",
+      "ratingCount": "10000"
+    },
+    "features": [
+      "Personalized bedtime stories",
+      "AI-generated Pixar-style illustrations",
+      "Custom character creation",
+      "Voice narration",
+      "PDF download for printing",
+      "Educational themes",
+      "Cultural customization"
+    ]
+  };
+
   return (
     <div className="min-h-screen" data-testid="home-page">
+      <SEOHead 
+        title="Starlight Stories - AI-Powered Personalized Bedtime Stories for Children"
+        description="Create magical personalized bedtime stories featuring your child as the hero. AI-generated stories with Pixar-style illustrations, voice narration, and custom characters. Instant PDF download for printing at home."
+        keywords="personalized bedtime stories, AI children stories, custom bedtime books, personalized children books, AI story generator, bedtime story app, custom story books, children's literature, bedtime reading, personalized gifts for kids"
+        canonical="https://starlightstories.com/"
+        structuredData={homeStructuredData}
+      />
       <HeroSection />
       <PricingSection />
       <Testimonials />

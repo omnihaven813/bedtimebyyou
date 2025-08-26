@@ -19,6 +19,7 @@ Preferred communication style: Simple, everyday language.
 - **Styling**: Tailwind CSS with custom CSS variables for theming, featuring a dark magical theme with gradient accents
 - **State Management**: TanStack Query for server state management
 - **Form Handling**: React Hook Form with Zod validation for type-safe form schemas
+- **SEO**: Comprehensive SEO implementation with meta tags, Open Graph, structured data, and semantic HTML
 
 ### Backend Architecture
 - **Runtime**: Node.js with Express.js server
@@ -48,6 +49,14 @@ Preferred communication style: Simple, everyday language.
 - **Development Server**: Hot module replacement with Vite middleware integration
 - **Database Migrations**: Drizzle Kit for schema management and database synchronization
 - **Environment**: Replit-optimized with development overlays and error handling
+
+### SEO & Performance Optimization
+- **Meta Tags**: Complete title, description, keywords, and canonical URL setup
+- **Open Graph**: Facebook and Twitter social media optimization
+- **Structured Data**: Schema.org JSON-LD for search engine rich snippets
+- **Technical SEO**: Robots.txt, sitemap.xml, favicon, and semantic HTML markup
+- **Target Keywords**: "personalized bedtime stories", "AI children stories", "custom bedtime books", "AI story generator"
+- **Content Strategy**: Educational content focus with family-friendly messaging
 
 ## External Dependencies
 

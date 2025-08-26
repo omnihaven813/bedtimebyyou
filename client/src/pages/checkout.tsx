@@ -3,6 +3,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { ShieldCheckIcon, LockIcon } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
+import SEOHead from "@/components/seo-head";
 
 export default function Checkout() {
   const [hasIllustration, setHasIllustration] = useState(false);
@@ -57,6 +58,12 @@ export default function Checkout() {
 
   return (
     <div className="pt-20 min-h-screen" data-testid="checkout-page">
+      <SEOHead 
+        title="Checkout - Create Your Personalized Bedtime Story | Starlight Stories"
+        description="Secure checkout for personalized AI bedtime stories. Choose story count, illustrations, and premium features. Instant PDF download after purchase."
+        keywords="buy personalized bedtime stories, checkout bedtime story, AI story purchase, custom children's book checkout"
+        canonical="https://starlightstories.com/checkout"
+      />
       <section className="py-16">
         <div className="container mx-auto px-4 max-w-2xl">
           <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-8 card-glow">

@@ -6,6 +6,7 @@ import { useLocation } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import SEOHead from "@/components/seo-head";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
@@ -256,6 +257,29 @@ export default function VoiceCloning() {
 
   return (
     <div className="min-h-screen pt-20 pb-12" data-testid="voice-cloning-page">
+      <SEOHead 
+        title="AI Voice Cloning - Create Custom Parent Voice for Bedtime Stories | Starlight Stories"
+        description="Clone your voice with AI for personalized bedtime story narration. Record once, use forever in all your child's custom stories. Professional voice cloning technology for magical storytelling."
+        keywords="AI voice cloning, parent voice bedtime stories, custom voice narration, personalized story reading, voice clone technology, bedtime story voice, AI voice generator"
+        canonical="https://starlightstories.com/voice-cloning"
+        structuredData={{
+          "@context": "https://schema.org",
+          "@type": "Service",
+          "name": "AI Voice Cloning for Bedtime Stories",
+          "description": "Professional AI voice cloning service for personalized bedtime story narration",
+          "provider": {
+            "@type": "Organization",
+            "name": "Starlight Stories"
+          },
+          "offers": {
+            "@type": "Offer",
+            "name": "AI Voice Cloning",
+            "price": "19.00",
+            "priceCurrency": "USD",
+            "availability": "https://schema.org/InStock"
+          }
+        }}
+      />
       <div className="container mx-auto px-4 max-w-4xl">
         {/* Header */}
         <div className="text-center mb-12">
