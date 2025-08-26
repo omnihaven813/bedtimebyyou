@@ -1,0 +1,45 @@
+import { Switch, Route } from "wouter";
+import { queryClient } from "./lib/queryClient";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import Home from "@/pages/home";
+import Checkout from "@/pages/checkout";
+import StoryForm from "@/pages/story-form";
+import Download from "@/pages/download";
+import Cancel from "@/pages/cancel";
+import NotFound from "@/pages/not-found";
+import ProgressStepper from "@/components/progress-stepper";
+import { useLocation } from "wouter";
+
+function Router() {
+  const [location] = useLocation();
+  const showStepper = ["/checkout", "/story-form", "/download"].some(path => location.startsWith(path));
+
+  return (
+    <div className="min-h-screen magic-bg">
+      {showStepper && <ProgressStepper currentPath={location} />}
+      <Switch>
+        <Route path="/" component={Home} />
+        <Route path="/checkout" component={Checkout} />
+        <Route path="/story-form" component={StoryForm} />
+        <Route path="/download" component={Download} />
+        <Route path="/cancel" component={Cancel} />
+        <Route component={NotFound} />
+      </Switch>
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Router />
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;

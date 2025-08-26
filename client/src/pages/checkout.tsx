@@ -1,0 +1,152 @@
+import { useState } from "react";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
+import { ShieldCheckIcon, LockIcon } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+
+export default function Checkout() {
+  const [hasIllustration, setHasIllustration] = useState(false);
+  const [storyCount, setStoryCount] = useState<1 | 3>(1);
+  const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
+
+  const calculateTotal = () => {
+    let total = storyCount === 3 ? 12 : 7;
+    if (hasIllustration) total += 3;
+    return total;
+  };
+
+  const handleCheckout = async () => {
+    setIsLoading(true);
+    try {
+      const response = await apiRequest("POST", "/api/create-checkout-session", {
+        hasIllustration,
+        storyCount
+      });
+      
+      const data = await response.json();
+      
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        throw new Error("Failed to create checkout session");
+      }
+    } catch (error: any) {
+      toast({
+        title: "Checkout Error",
+        description: error.message || "Failed to start checkout process",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="pt-20 min-h-screen" data-testid="checkout-page">
+      <section className="py-16">
+        <div className="container mx-auto px-4 max-w-2xl">
+          <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-8 card-glow">
+            <h2 className="text-3xl font-bold text-center mb-8" data-testid="checkout-title">
+              Choose Your Story Package
+            </h2>
+
+            {/* Main Product */}
+            <div className="bg-gradient-to-r from-primary/20 to-secondary/20 rounded-xl p-6 mb-6 border-2 border-primary">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h3 className="text-xl font-semibold mb-2" data-testid="main-product-title">
+                    ✨ Personalized Bedtime Story
+                  </h3>
+                  <p className="text-white/80" data-testid="main-product-description">
+                    Custom 600-800 word story featuring your child
+                  </p>
+                </div>
+                <div className="text-right">
+                  <div className="text-2xl font-bold" data-testid="main-product-price">
+                    ${storyCount === 3 ? "12" : "7"}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Upsells */}
+            <div className="space-y-4 mb-8">
+              <div className="bg-white/5 rounded-xl p-6 border border-white/20">
+                <label className="flex items-center justify-between cursor-pointer">
+                  <div className="flex items-center">
+                    <Checkbox
+                      checked={hasIllustration}
+                      onCheckedChange={(checked) => setHasIllustration(checked as boolean)}
+                      className="mr-4"
+                      data-testid="checkbox-illustration"
+                    />
+                    <div>
+                      <h4 className="font-semibold" data-testid="upsell-illustration-title">
+                        🎨 Add Illustrated Cover
+                      </h4>
+                      <p className="text-white/70 text-sm" data-testid="upsell-illustration-description">
+                        Beautiful custom artwork for your story cover
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-lg font-semibold" data-testid="upsell-illustration-price">
+                    +$3
+                  </div>
+                </label>
+              </div>
+
+              <div className="bg-white/5 rounded-xl p-6 border border-white/20">
+                <label className="flex items-center justify-between cursor-pointer">
+                  <div className="flex items-center">
+                    <Checkbox
+                      checked={storyCount === 3}
+                      onCheckedChange={(checked) => setStoryCount(checked ? 3 : 1)}
+                      className="mr-4"
+                      data-testid="checkbox-story-pack"
+                    />
+                    <div>
+                      <h4 className="font-semibold" data-testid="upsell-pack-title">
+                        📚 3-Story Adventure Pack
+                      </h4>
+                      <p className="text-white/70 text-sm" data-testid="upsell-pack-description">
+                        Three unique stories instead of one (Save $9!)
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-lg font-semibold" data-testid="upsell-pack-price">
+                    +$12
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            {/* Total */}
+            <div className="border-t border-white/20 pt-6 mb-8">
+              <div className="flex justify-between items-center text-xl font-bold">
+                <span>Total:</span>
+                <span data-testid="checkout-total">${calculateTotal()}</span>
+              </div>
+            </div>
+
+            {/* Checkout Button */}
+            <button
+              onClick={handleCheckout}
+              disabled={isLoading}
+              className="w-full btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+              data-testid="button-complete-purchase"
+            >
+              {isLoading ? "Processing..." : "Complete Purchase"}
+              <LockIcon className="w-5 h-5 ml-2" />
+            </button>
+
+            <p className="text-center text-sm text-white/60 mt-4" data-testid="payment-security">
+              <ShieldCheckIcon className="w-4 h-4 inline mr-1" />
+              Secure payment powered by Stripe
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
