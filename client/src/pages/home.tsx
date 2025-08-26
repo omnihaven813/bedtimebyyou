@@ -1,5 +1,6 @@
 import { useLocation } from "wouter";
 import HeroSection from "@/components/hero-section";
+import PricingSection from "@/components/pricing-section";
 import Testimonials from "@/components/testimonials";
 import FAQSection from "@/components/faq-section";
 import { SparklesIcon } from "lucide-react";
@@ -10,42 +11,80 @@ export default function Home() {
   return (
     <div className="min-h-screen" data-testid="home-page">
       <HeroSection />
+      <PricingSection />
       <Testimonials />
       <FAQSection />
       
       {/* Final CTA Section */}
-      <section className="py-16 bg-gradient-to-r from-primary/20 to-secondary/20" data-testid="final-cta">
+      <section className="py-20 bg-gradient-to-r from-purple-500/10 via-pink-500/10 to-blue-500/10" data-testid="final-cta">
         <div className="container mx-auto px-4 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold mb-6" data-testid="final-cta-title">
-            Ready to Create Magic Tonight?
-          </h2>
-          <p className="text-xl text-white/80 mb-8 max-w-2xl mx-auto" data-testid="final-cta-subtitle">
-            Join thousands of parents who've discovered the joy of personalized bedtime stories.
-          </p>
-          <div className="space-y-4">
-            <button
-              onClick={() => setLocation("/free-trial")}
-              className="btn-primary"
-              data-testid="button-final-cta-trial"
-            >
-              Try Free Sample Now
-              <SparklesIcon className="w-5 h-5 ml-2" />
-            </button>
-            <div className="text-white/60 text-sm space-x-4">
+          <div className="max-w-4xl mx-auto">
+            <div className="inline-flex items-center gap-2 bg-gradient-to-r from-yellow-500/20 to-orange-500/20 px-4 py-2 rounded-full border border-yellow-500/30 backdrop-blur-sm mb-6">
+              <SparklesIcon className="w-4 h-4 text-yellow-400" />
+              <span className="text-sm text-yellow-200 font-medium">Start Your Child's Adventure Tonight</span>
+            </div>
+            
+            <h2 className="text-4xl md:text-5xl font-bold mb-6" data-testid="final-cta-title">
+              Ready to See Your Child's
+              <br />
+              <span className="gradient-text">Face Light Up?</span>
+            </h2>
+            
+            <p className="text-xl text-white/80 mb-12 max-w-2xl mx-auto leading-relaxed" data-testid="final-cta-subtitle">
+              Join over 10,000 parents who've made bedtime the most magical part of their child's day. 
+              Create memories that will last a lifetime.
+            </p>
+            
+            <div className="flex flex-col sm:flex-row gap-6 justify-center items-center mb-12">
+              <button
+                onClick={() => setLocation("/free-trial")}
+                className="btn-primary text-xl px-12 py-5 h-auto group"
+                data-testid="button-final-cta-trial"
+              >
+                <SparklesIcon className="w-6 h-6 mr-3 group-hover:animate-spin" />
+                Try Free Sample Now
+              </button>
+              
+              <div className="text-white/60 text-lg">or</div>
+              
               <button
                 onClick={() => setLocation("/checkout")}
-                className="text-primary hover:text-secondary underline font-semibold"
+                className="btn-secondary text-xl px-12 py-5 h-auto"
                 data-testid="button-final-cta"
               >
-                Get Full Story - $7
+                Create Full Story - $7
               </button>
-              <span>•</span>
+            </div>
+            
+            {/* Trust indicators */}
+            <div className="flex flex-wrap justify-center items-center gap-8 text-white/70 text-sm">
+              <div className="flex items-center gap-2">
+                <div className="w-5 h-5 bg-green-500 rounded-full flex items-center justify-center">
+                  ✓
+                </div>
+                <span>30-Day Money Back Guarantee</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
+                  ⚡
+                </div>
+                <span>Instant Download</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-5 h-5 bg-purple-500 rounded-full flex items-center justify-center">
+                  ❤️
+                </div>
+                <span>10,000+ Happy Families</span>
+              </div>
+            </div>
+            
+            <div className="mt-8 pt-8 border-t border-white/20">
               <button
                 onClick={() => setLocation("/collections")}
-                className="text-purple-300 hover:text-purple-200 underline font-semibold"
+                className="text-purple-300 hover:text-purple-200 underline font-semibold text-lg"
                 data-testid="button-collections-link"
               >
-                📚 Browse Collections
+                📚 Explore Premium Story Collections →
               </button>
             </div>
           </div>

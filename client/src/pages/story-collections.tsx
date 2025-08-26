@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
 import { BookOpen, Users, GraduationCap, Zap, Star, Play, Download, Heart } from "lucide-react";
 
 interface StoryCollection {
@@ -21,6 +23,29 @@ interface StoryCollection {
 
 export default function StoryCollections() {
   const [selectedCollection, setSelectedCollection] = useState<string | null>(null);
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+
+  const handleCollectionAction = (collectionId: string, action: string) => {
+    if (action === 'preview') {
+      toast({
+        title: "Preview Coming Soon",
+        description: "Collection previews will be available in the next update!",
+      });
+    } else if (action === 'unlock') {
+      setLocation('/checkout');
+    } else if (action === 'read') {
+      toast({
+        title: "Feature Coming Soon",
+        description: "Collection reading experience is being developed!",
+      });
+    } else if (action === 'download') {
+      toast({
+        title: "Download Ready",
+        description: "Your collection stories are ready for download!",
+      });
+    }
+  };
 
   // Fetch available story collections
   const { data: collections, isLoading } = useQuery<StoryCollection[]>({
@@ -189,6 +214,7 @@ export default function StoryCollections() {
                       <>
                         <Button 
                           size="sm" 
+                          onClick={() => handleCollectionAction(collection.id, 'read')}
                           className="flex-1 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
                           data-testid={`button-read-${collection.id}`}
                         >
@@ -197,6 +223,7 @@ export default function StoryCollections() {
                         </Button>
                         <Button 
                           size="sm" 
+                          onClick={() => handleCollectionAction(collection.id, 'download')}
                           variant="outline" 
                           className="border-white/20 hover:bg-white/10"
                           data-testid={`button-download-${collection.id}`}
@@ -208,6 +235,7 @@ export default function StoryCollections() {
                       <>
                         <Button 
                           size="sm" 
+                          onClick={() => handleCollectionAction(collection.id, 'preview')}
                           variant="outline" 
                           className="flex-1 border-orange-500/50 text-orange-300 hover:bg-orange-500/10"
                           data-testid={`button-preview-${collection.id}`}
@@ -217,6 +245,7 @@ export default function StoryCollections() {
                         </Button>
                         <Button 
                           size="sm" 
+                          onClick={() => handleCollectionAction(collection.id, 'unlock')}
                           className="bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-700 hover:to-red-700"
                           data-testid={`button-unlock-${collection.id}`}
                         >

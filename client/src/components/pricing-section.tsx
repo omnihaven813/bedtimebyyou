@@ -1,0 +1,218 @@
+import { useLocation } from "wouter";
+import { Check, Crown, Heart, Zap, Star, BookOpen, Users, Mic } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+
+export default function PricingSection() {
+  const [, setLocation] = useLocation();
+
+  return (
+    <section className="py-20 bg-gradient-to-b from-purple-900/20 to-blue-900/20" data-testid="pricing-section">
+      <div className="container mx-auto px-4">
+        <div className="text-center mb-16">
+          <div className="inline-flex items-center gap-2 bg-gradient-to-r from-yellow-500/20 to-orange-500/20 px-4 py-2 rounded-full border border-yellow-500/30 backdrop-blur-sm mb-6">
+            <Crown className="w-4 h-4 text-yellow-400" />
+            <span className="text-sm text-yellow-200 font-medium">Premium Storytelling Experience</span>
+          </div>
+          
+          <h2 className="text-4xl md:text-5xl font-bold mb-4 text-white">
+            Choose Your <span className="gradient-text">Adventure</span>
+          </h2>
+          <p className="text-white/80 text-lg max-w-2xl mx-auto">
+            Create magical memories that last a lifetime. Every story is professionally crafted with your child as the hero.
+          </p>
+        </div>
+
+        <div className="grid lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
+          {/* Free Trial */}
+          <Card className="bg-white/5 backdrop-blur-sm border-white/20 hover:border-green-400/50 transition-all duration-300 relative overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-green-400 to-teal-400"></div>
+            <CardHeader className="text-center pb-8">
+              <div className="w-16 h-16 bg-gradient-to-r from-green-500 to-teal-500 rounded-full mx-auto mb-4 flex items-center justify-center">
+                <Star className="w-8 h-8 text-white" />
+              </div>
+              <CardTitle className="text-2xl text-white mb-2">Free Sample</CardTitle>
+              <CardDescription className="text-white/70">
+                Try our magic with a mini story
+              </CardDescription>
+              <div className="text-4xl font-bold text-green-400 mb-2">FREE</div>
+              <div className="text-white/60 text-sm">Perfect for testing</div>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-green-400" />
+                  <span className="text-white/80">Short personalized preview</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-green-400" />
+                  <span className="text-white/80">Child's name featured</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-green-400" />
+                  <span className="text-white/80">Basic illustration</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-green-400" />
+                  <span className="text-white/80">2-3 minutes read time</span>
+                </div>
+              </div>
+              <Button 
+                onClick={() => setLocation("/free-trial")}
+                className="w-full bg-gradient-to-r from-green-500 to-teal-500 hover:from-green-600 hover:to-teal-600 text-white font-semibold"
+                data-testid="pricing-free-trial"
+              >
+                Try Free Sample
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Single Story - Most Popular */}
+          <Card className="bg-white/5 backdrop-blur-sm border-white/20 hover:border-purple-400/50 transition-all duration-300 relative overflow-hidden ring-2 ring-purple-400/30 scale-105">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-purple-400 to-pink-400"></div>
+            <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
+              <Badge className="bg-gradient-to-r from-purple-500 to-pink-500 text-white px-4 py-1 text-sm font-semibold">
+                MOST POPULAR
+              </Badge>
+            </div>
+            <CardHeader className="text-center pb-8 pt-8">
+              <div className="w-16 h-16 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full mx-auto mb-4 flex items-center justify-center">
+                <BookOpen className="w-8 h-8 text-white" />
+              </div>
+              <CardTitle className="text-2xl text-white mb-2">Complete Story</CardTitle>
+              <CardDescription className="text-white/70">
+                Full magical adventure + premium features
+              </CardDescription>
+              <div className="text-4xl font-bold text-purple-400 mb-2">$7</div>
+              <div className="text-white/60 text-sm">One-time purchase</div>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-purple-400" />
+                  <span className="text-white/80">Full 8-12 page story</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-purple-400" />
+                  <span className="text-white/80">4+ Pixar-style illustrations</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-purple-400" />
+                  <span className="text-white/80">Professional PDF format</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-purple-400" />
+                  <span className="text-white/80">Print at home ready</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-purple-400" />
+                  <span className="text-white/80">Custom character creation</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-purple-400" />
+                  <span className="text-white/80">Educational themes</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Zap className="w-5 h-5 text-yellow-400" />
+                  <span className="text-white/80 font-semibold">+$3 Voice Narration</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Users className="w-5 h-5 text-blue-400" />
+                  <span className="text-white/80 font-semibold">Family member integration</span>
+                </div>
+              </div>
+              <Button 
+                onClick={() => setLocation("/checkout")}
+                className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-semibold text-lg py-3"
+                data-testid="pricing-single-story"
+              >
+                <Heart className="w-5 h-5 mr-2" />
+                Create Story Now
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Premium Bundle */}
+          <Card className="bg-white/5 backdrop-blur-sm border-white/20 hover:border-yellow-400/50 transition-all duration-300 relative overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-yellow-400 to-orange-400"></div>
+            <CardHeader className="text-center pb-8">
+              <div className="w-16 h-16 bg-gradient-to-r from-yellow-500 to-orange-500 rounded-full mx-auto mb-4 flex items-center justify-center">
+                <Crown className="w-8 h-8 text-white" />
+              </div>
+              <CardTitle className="text-2xl text-white mb-2">Story Collection</CardTitle>
+              <CardDescription className="text-white/70">
+                Multiple adventures + premium access
+              </CardDescription>
+              <div className="flex items-center justify-center gap-2 mb-2">
+                <span className="text-2xl text-white/60 line-through">$21</span>
+                <span className="text-4xl font-bold text-yellow-400">$12</span>
+              </div>
+              <div className="text-white/60 text-sm">Save $9 • 3 Stories</div>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-yellow-400" />
+                  <span className="text-white/80">3 complete stories</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-yellow-400" />
+                  <span className="text-white/80">12+ premium illustrations</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-yellow-400" />
+                  <span className="text-white/80">Interactive story choices</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Check className="w-5 h-5 text-yellow-400" />
+                  <span className="text-white/80">Educational series themes</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Mic className="w-5 h-5 text-blue-400" />
+                  <span className="text-white/80 font-semibold">Voice narration included</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Users className="w-5 h-5 text-purple-400" />
+                  <span className="text-white/80 font-semibold">Sibling stories</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Star className="w-5 h-5 text-green-400" />
+                  <span className="text-white/80 font-semibold">Cultural customization</span>
+                </div>
+              </div>
+              <Button 
+                onClick={() => setLocation("/collections")}
+                className="w-full bg-gradient-to-r from-yellow-500 to-orange-500 hover:from-yellow-600 hover:to-orange-600 text-white font-semibold"
+                data-testid="pricing-bundle"
+              >
+                <Crown className="w-5 h-5 mr-2" />
+                Explore Collections
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Trust Indicators */}
+        <div className="mt-16 text-center">
+          <div className="inline-flex items-center gap-8 bg-white/5 backdrop-blur-sm rounded-2xl px-8 py-6 border border-white/10">
+            <div className="flex items-center gap-2">
+              <Check className="w-5 h-5 text-green-400" />
+              <span className="text-white/80 text-sm">30-day money-back guarantee</span>
+            </div>
+            <div className="hidden md:block w-px h-8 bg-white/20"></div>
+            <div className="flex items-center gap-2">
+              <Heart className="w-5 h-5 text-red-400" />
+              <span className="text-white/80 text-sm">Made with love by parents</span>
+            </div>
+            <div className="hidden md:block w-px h-8 bg-white/20"></div>
+            <div className="flex items-center gap-2">
+              <Zap className="w-5 h-5 text-yellow-400" />
+              <span className="text-white/80 text-sm">Instant download</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
