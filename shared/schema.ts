@@ -129,6 +129,45 @@ export const insertVoiceCloneSchema = createInsertSchema(voiceClones).omit({
   voiceModelId: true,
 });
 
+// Achievement badges system
+export const badges = pgTable("badges", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name").notNull(),
+  description: varchar("description").notNull(),
+  icon: varchar("icon").notNull(), // emoji or icon identifier
+  category: varchar("category").notNull(), // "reading", "creativity", "milestone", "special"
+  requirement: integer("requirement").notNull(), // number needed to unlock
+  requirementType: varchar("requirement_type").notNull(), // "stories_read", "days_streak", "characters_created", etc.
+  rarity: varchar("rarity").notNull().default("common"), // "common", "rare", "epic", "legendary"
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// User achievements tracking
+export const userAchievements = pgTable("user_achievements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  badgeId: varchar("badge_id").references(() => badges.id).notNull(),
+  unlockedAt: timestamp("unlocked_at").defaultNow(),
+  progress: integer("progress").default(0), // current progress toward badge
+  isCompleted: boolean("is_completed").default(false),
+});
+
+// User reading stats for badge calculations
+export const userStats = pgTable("user_stats", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull().unique(),
+  storiesRead: integer("stories_read").default(0),
+  totalReadingTime: integer("total_reading_time").default(0), // minutes
+  readingStreak: integer("reading_streak").default(0), // consecutive days
+  lastReadDate: timestamp("last_read_date"),
+  charactersCreated: integer("characters_created").default(0),
+  voiceClonesCreated: integer("voice_clones_created").default(0),
+  favoriteGenre: varchar("favorite_genre"),
+  joinedAt: timestamp("joined_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type StoryOrder = typeof storyOrders.$inferSelect;
@@ -139,3 +178,11 @@ export type CharacterCustomization = z.infer<typeof characterCustomizationSchema
 export type VoiceClone = typeof voiceClones.$inferSelect;
 export type InsertVoiceClone = z.infer<typeof insertVoiceCloneSchema>;
 export type VoiceCloneData = z.infer<typeof voiceCloneSchema>;
+
+// Achievement system types
+export type Badge = typeof badges.$inferSelect;
+export type InsertBadge = typeof badges.$inferInsert;
+export type UserAchievement = typeof userAchievements.$inferSelect;
+export type InsertUserAchievement = typeof userAchievements.$inferInsert;
+export type UserStats = typeof userStats.$inferSelect;
+export type InsertUserStats = typeof userStats.$inferInsert;
