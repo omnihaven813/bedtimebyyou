@@ -4,9 +4,10 @@ import Stripe from "stripe";
 import OpenAI from "openai";
 import PDFDocument from "pdfkit";
 import { storage } from "./storage";
-import { storyFormSchema, freeTrialSchema } from "@shared/schema";
-import fs from "fs";
+import { storyFormSchema, freeTrialSchema, voiceCloneSchema } from "@shared/schema";
+import fs from "fs/promises";
 import path from "path";
+import multer from "multer";
 import { randomUUID } from "crypto";
 
 if (!process.env.STRIPE_SECRET_KEY) {
@@ -27,8 +28,162 @@ const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 // Simple in-memory storage for free trials
 const freeTrials = new Map<string, any>();
 
+// Configure multer for file uploads
+const upload = multer({
+  dest: 'uploads/',
+  limits: {
+    fileSize: 50 * 1024 * 1024, // 50MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith('audio/')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only audio files are allowed'));
+    }
+  },
+});
+
 export async function registerRoutes(app: Express): Promise<Server> {
   
+  // Voice cloning endpoints
+  app.post("/api/voice-clone/create", upload.single('audioFile'), async (req, res) => {
+    try {
+      const { voiceName, voiceDescription, parentName, email } = req.body;
+      const audioFile = req.file;
+
+      if (!audioFile) {
+        return res.status(400).json({ error: "Audio file is required" });
+      }
+
+      // Validate input data
+      const voiceData = voiceCloneSchema.parse({
+        voiceName,
+        voiceDescription,
+        parentName,
+        email,
+      });
+
+      // Generate unique ID for voice clone
+      const voiceCloneId = randomUUID();
+      
+      // For now, we'll store the audio file path and simulate processing
+      // In a real implementation, this would integrate with an AI voice cloning service
+      const audioFilePath = `voice-clones/${voiceCloneId}-${audioFile.filename}`;
+      
+      // Move uploaded file to permanent location
+      const uploadsDir = path.join(process.cwd(), 'uploads', 'voice-clones');
+      
+      try {
+        await fs.mkdir(uploadsDir, { recursive: true });
+      } catch (error) {
+        // Directory might already exist, ignore
+      }
+      
+      const permanentPath = path.join(uploadsDir, `${voiceCloneId}-${audioFile.filename}`);
+      
+      try {
+        await fs.rename(audioFile.path, permanentPath);
+      } catch (error) {
+        // Fallback to copy if rename fails
+        await fs.copyFile(audioFile.path, permanentPath);
+        await fs.unlink(audioFile.path);
+      }
+
+      // Store voice clone in storage
+      const voiceClone = await storage.createVoiceClone({
+        voiceName: voiceData.voiceName,
+        voiceDescription: voiceData.voiceDescription,
+        parentName: voiceData.parentName,
+        email: voiceData.email,
+        audioFileUrl: audioFilePath,
+      });
+
+      // In production, trigger voice model training here
+      // For now, simulate processing by updating status after delay
+      setTimeout(async () => {
+        try {
+          await storage.updateVoiceClone(voiceCloneId, {
+            status: "ready",
+            voiceModelId: `voice_model_${voiceCloneId}`
+          });
+          
+          // Send email notification to parent (implement email service)
+          console.log(`Voice clone ${voiceCloneId} ready for ${email}`);
+        } catch (error) {
+          console.error(`Error updating voice clone ${voiceCloneId}:`, error);
+        }
+      }, 5000); // Simulate 5 second processing
+
+      res.json({
+        success: true,
+        voiceCloneId,
+        status: "processing",
+        message: "Voice clone created successfully! You'll receive an email when it's ready."
+      });
+
+    } catch (error: any) {
+      console.error("Voice clone creation error:", error);
+      
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ 
+          error: "Validation error", 
+          details: error.errors 
+        });
+      }
+      
+      res.status(500).json({ 
+        error: "Failed to create voice clone", 
+        message: error.message 
+      });
+    }
+  });
+
+  app.get("/api/voice-clones/:email", async (req, res) => {
+    try {
+      const { email } = req.params;
+      const voiceClones = await storage.getVoiceClonesByEmail(email);
+      res.json(voiceClones);
+    } catch (error: any) {
+      console.error("Error fetching voice clones:", error);
+      res.status(500).json({ error: "Failed to fetch voice clones" });
+    }
+  });
+
+  app.post("/api/create-voice-clone-checkout", async (req, res) => {
+    try {
+      const { voiceName } = req.body;
+      
+      const session = await stripe.checkout.sessions.create({
+        line_items: [
+          {
+            price_data: {
+              currency: 'usd',
+              product_data: {
+                name: 'AI Voice Cloning',
+                description: `Create personalized voice clone: ${voiceName}`,
+                images: [],
+              },
+              unit_amount: 1900, // $19.00 in cents
+            },
+            quantity: 1,
+          },
+        ],
+        mode: 'payment',
+        success_url: `${req.headers.origin}/voice-cloning?success=true&session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${req.headers.origin}/voice-cloning?canceled=true`,
+        metadata: {
+          type: 'voice_clone',
+          voiceName: voiceName || 'Custom Voice Clone'
+        }
+      });
+
+      res.json({ url: session.url });
+    } catch (error: any) {
+      console.error("Stripe voice clone checkout error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Create Stripe checkout session
   app.post("/api/create-checkout-session", async (req, res) => {
     try {

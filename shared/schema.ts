@@ -39,10 +39,24 @@ export const storyOrders = pgTable("story_orders", {
   seriesId: text("series_id"), // For story series/collections
   audioUrl: text("audio_url"), // AI-generated narration
   voiceType: text("voice_type"), // parent, professional, character
+  voiceCloneId: text("voice_clone_id"), // Reference to custom voice clone
   isInteractive: boolean("is_interactive").default(false),
   educationalTheme: text("educational_theme"), // math, science, social-emotional, language
   familyMembers: json("family_members").$type<string[]>(), // siblings, pets, relatives
   culturalElements: text("cultural_elements"), // traditions, holidays, customs
+  createdAt: timestamp("created_at").default(sql`now()`).notNull(),
+});
+
+export const voiceClones = pgTable("voice_clones", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  voiceName: text("voice_name").notNull(),
+  voiceDescription: text("voice_description"),
+  parentName: text("parent_name").notNull(),
+  email: text("email").notNull(),
+  audioFileUrl: text("audio_file_url").notNull(),
+  voiceModelId: text("voice_model_id"), // External AI service voice ID
+  status: text("status").notNull().default("processing"), // processing, ready, failed
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
 });
 
@@ -101,6 +115,20 @@ export const freeTrialSchema = z.object({
   characterImage: z.string().optional(),
 });
 
+export const voiceCloneSchema = z.object({
+  voiceName: z.string().min(1, "Voice name is required"),
+  voiceDescription: z.string().optional(),
+  parentName: z.string().min(1, "Parent name is required"),
+  email: z.string().email("Valid email required"),
+});
+
+export const insertVoiceCloneSchema = createInsertSchema(voiceClones).omit({
+  id: true,
+  createdAt: true,
+  status: true,
+  voiceModelId: true,
+});
+
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type StoryOrder = typeof storyOrders.$inferSelect;
@@ -108,3 +136,6 @@ export type InsertStoryOrder = z.infer<typeof insertStoryOrderSchema>;
 export type StoryFormData = z.infer<typeof storyFormSchema>;
 export type FreeTrialData = z.infer<typeof freeTrialSchema>;
 export type CharacterCustomization = z.infer<typeof characterCustomizationSchema>;
+export type VoiceClone = typeof voiceClones.$inferSelect;
+export type InsertVoiceClone = z.infer<typeof insertVoiceCloneSchema>;
+export type VoiceCloneData = z.infer<typeof voiceCloneSchema>;

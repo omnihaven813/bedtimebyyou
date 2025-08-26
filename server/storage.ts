@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type StoryOrder, type InsertStoryOrder } from "@shared/schema";
+import { type User, type InsertUser, type StoryOrder, type InsertStoryOrder, type VoiceClone, type InsertVoiceClone } from "@shared/schema";
 import { randomUUID } from "crypto";
 
 export interface IStorage {
@@ -10,15 +10,23 @@ export interface IStorage {
   getStoryOrderBySessionId(sessionId: string): Promise<StoryOrder | undefined>;
   createStoryOrder(order: InsertStoryOrder): Promise<StoryOrder>;
   updateStoryOrder(id: string, updates: Partial<StoryOrder>): Promise<StoryOrder>;
+  
+  // Voice clone methods
+  createVoiceClone(voiceClone: InsertVoiceClone): Promise<VoiceClone>;
+  getVoiceClone(id: string): Promise<VoiceClone | undefined>;
+  getVoiceClonesByEmail(email: string): Promise<VoiceClone[]>;
+  updateVoiceClone(id: string, updates: Partial<VoiceClone>): Promise<VoiceClone>;
 }
 
 export class MemStorage implements IStorage {
   private users: Map<string, User>;
   private storyOrders: Map<string, StoryOrder>;
+  private voiceClones: Map<string, VoiceClone>;
 
   constructor() {
     this.users = new Map();
     this.storyOrders = new Map();
+    this.voiceClones = new Map();
   }
 
   async getUser(id: string): Promise<User | undefined> {
@@ -69,6 +77,17 @@ export class MemStorage implements IStorage {
       hairColor: insertOrder.hairColor || null,
       eyeColor: insertOrder.eyeColor || null,
       characterImage: insertOrder.characterImage || null,
+      // Advanced features
+      storyType: insertOrder.storyType || "single",
+      seriesId: insertOrder.seriesId || null,
+      audioUrl: insertOrder.audioUrl || null,
+      voiceType: insertOrder.voiceType || null,
+      voiceCloneId: insertOrder.voiceCloneId || null,
+      isInteractive: insertOrder.isInteractive || false,
+      educationalTheme: insertOrder.educationalTheme || null,
+      familyMembers: insertOrder.familyMembers || null,
+      culturalElements: insertOrder.culturalElements || null,
+      storyLength: insertOrder.storyLength || "medium",
     };
     this.storyOrders.set(id, order);
     return order;
@@ -82,6 +101,41 @@ export class MemStorage implements IStorage {
     
     const updated = { ...existing, ...updates };
     this.storyOrders.set(id, updated);
+    return updated;
+  }
+
+  // Voice clone methods
+  async createVoiceClone(insertVoiceClone: InsertVoiceClone): Promise<VoiceClone> {
+    const id = randomUUID();
+    const voiceClone: VoiceClone = {
+      ...insertVoiceClone,
+      id,
+      voiceDescription: insertVoiceClone.voiceDescription || null,
+      voiceModelId: null,
+      status: "processing",
+      stripePaymentIntentId: null,
+      createdAt: new Date(),
+    };
+    this.voiceClones.set(id, voiceClone);
+    return voiceClone;
+  }
+
+  async getVoiceClone(id: string): Promise<VoiceClone | undefined> {
+    return this.voiceClones.get(id);
+  }
+
+  async getVoiceClonesByEmail(email: string): Promise<VoiceClone[]> {
+    return Array.from(this.voiceClones.values()).filter(clone => clone.email === email);
+  }
+
+  async updateVoiceClone(id: string, updates: Partial<VoiceClone>): Promise<VoiceClone> {
+    const existing = this.voiceClones.get(id);
+    if (!existing) {
+      throw new Error("Voice clone not found");
+    }
+    
+    const updated = { ...existing, ...updates };
+    this.voiceClones.set(id, updated);
     return updated;
   }
 }
