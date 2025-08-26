@@ -74,10 +74,10 @@ export default function TrialPreview() {
           <div className="container mx-auto px-4 max-w-2xl text-center">
             <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-12 card-glow">
               <h2 className="text-2xl font-bold mb-4 text-destructive" data-testid="error-title">
-                Something Went Wrong
+                Story Generation Temporarily Unavailable
               </h2>
               <p className="text-white/80 mb-8" data-testid="error-message">
-                We had trouble generating your free trial story. Please try again.
+                We're experiencing high demand right now! Our AI storytellers are working hard to create magical stories for everyone. Please try again in a few minutes, or contact us for immediate assistance.
               </p>
               <Button 
                 onClick={() => setLocation("/free-trial")} 

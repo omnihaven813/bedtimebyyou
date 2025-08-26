@@ -243,20 +243,25 @@ ${order.occasion ? `- Incorporate the special occasion: ${order.occasion}` : ''}
       
       let illustrationUrl = null;
       
-      // Generate illustration if requested
+      // Generate illustration if requested (skip if quota exceeded)
       if (order.hasIllustration) {
-        console.log(`Generating illustration for order ${order.id}`);
-        const illustrationPrompt = `Children's storybook cover illustration of ${order.childName} with ${order.interests}. Whimsical, kid-friendly, Pixar style, no text.`;
-        
-        const imageResponse = await openai.images.generate({
-          model: "dall-e-3",
-          prompt: illustrationPrompt,
-          n: 1,
-          size: "1024x1024",
-          quality: "standard",
-        });
+        try {
+          console.log(`Generating illustration for order ${order.id}`);
+          const illustrationPrompt = `Children's storybook cover illustration of ${order.childName} with ${order.interests}. Whimsical, kid-friendly, Pixar style, no text.`;
+          
+          const imageResponse = await openai.images.generate({
+            model: "dall-e-3",
+            prompt: illustrationPrompt,
+            n: 1,
+            size: "1024x1024",
+            quality: "standard",
+          });
 
-        illustrationUrl = imageResponse.data?.[0]?.url || null;
+          illustrationUrl = imageResponse.data?.[0]?.url || null;
+        } catch (illustrationError: any) {
+          console.log(`Illustration generation failed for ${order.id}, proceeding with story only:`, illustrationError.message);
+          // Continue without illustration rather than failing the entire order
+        }
       }
 
       // Update order with generated content
@@ -269,7 +274,16 @@ ${order.occasion ? `- Incorporate the special occasion: ${order.occasion}` : ''}
       console.log(`Story generation completed for order ${order.id}`);
     } catch (error: any) {
       console.error(`Error generating story for order ${order.id}:`, error);
-      await storage.updateStoryOrder(order.id, { status: "failed" });
+      
+      // Check if this is a quota/rate limit error and provide helpful message
+      if (error.code === 'insufficient_quota' || error.status === 429) {
+        await storage.updateStoryOrder(order.id, { 
+          status: "failed",
+          storyContent: "We're experiencing high demand! Please contact support for assistance with your story generation." 
+        });
+      } else {
+        await storage.updateStoryOrder(order.id, { status: "failed" });
+      }
     }
   }
 
@@ -308,9 +322,62 @@ RULES:
       console.log(`Free trial story generation completed for ${trial.id}`);
     } catch (error: any) {
       console.error(`Error generating free trial story for ${trial.id}:`, error);
-      trial.status = "failed";
+      
+      // If OpenAI is unavailable (quota exceeded, etc), provide a fallback story
+      if (error.code === 'insufficient_quota' || error.status === 429 || error.code === 'rate_limit_exceeded') {
+        console.log(`Using fallback story for ${trial.id} due to API quota limit`);
+        trial.storyContent = generateFallbackStory(trial);
+        trial.status = "completed";
+      } else {
+        trial.status = "failed";
+      }
       freeTrials.set(trial.id, trial);
     }
+  }
+
+  // Fallback story generator for when OpenAI API is unavailable
+  function generateFallbackStory(trial: any): string {
+    const interests = trial.interests.toLowerCase();
+    const name = trial.childName;
+    const age = trial.age;
+    
+    // Create a personalized story template based on common interests
+    let storyTemplate = "";
+    
+    if (interests.includes('unicorn') || interests.includes('magic') || interests.includes('fairy')) {
+      storyTemplate = `${name}'s Magical Adventure
+
+Once upon a time, ${name} discovered a shimmering portal in their backyard. With a brave heart, ${name} stepped through and found themselves in an enchanted forest filled with ${interests}!
+
+A friendly creature approached and said, "Welcome, ${name}! We've been waiting for someone special like you." Together, they explored magical meadows and helped other forest friends solve their problems with kindness.
+
+${name} learned that being helpful and kind makes every adventure more wonderful. As the sun began to set, ${name} knew it was time to return home, but the magical friends promised more adventures were waiting.
+
+To be continued...`;
+    } else if (interests.includes('dinosaur') || interests.includes('adventure') || interests.includes('exploration')) {
+      storyTemplate = `${name} the Brave Explorer
+
+${name} put on their explorer hat and ventured into the mysterious land where ${interests} lived! With each step, ${name} discovered amazing new things and made friends with gentle creatures.
+
+When ${name} found a lost baby dinosaur, they knew exactly what to do. "${name} will help you find your family," they said kindly. Together, they searched high and low until they reunited the little one with its parents.
+
+The dinosaur family was so grateful to ${name} for their kindness and bravery. ${name} learned that helping others makes you feel wonderful inside, and true adventures come from caring about others.
+
+To be continued...`;
+    } else {
+      // Generic template that works with any interest
+      storyTemplate = `${name}'s Special Day
+
+${name} woke up excited because today was going to be different! Outside, they discovered a world full of ${interests} and wonderful surprises waiting to be explored.
+
+As ${name} explored, they met a new friend who was feeling sad. "${name} knows just how to help," they thought. By sharing and being kind, ${name} turned the friend's frown into the biggest smile.
+
+Together, ${name} and their new friend had the most amazing day playing with ${interests} and learning that friendship makes everything better. ${name} felt so happy knowing that kindness creates the best adventures of all.
+
+To be continued...`;
+    }
+    
+    return storyTemplate;
   }
 
   // PDF generation function
