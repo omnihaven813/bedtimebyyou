@@ -213,6 +213,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Helper functions for advanced story features
+  function getStoryTypeDescription(storyType: string): string {
+    switch (storyType) {
+      case 'series': return 'episodic series-style';
+      case 'educational': return 'educational learning';
+      case 'interactive': return 'interactive choice-driven';
+      default: return 'heartwarming single adventure';
+    }
+  }
+
+  function getStoryLength(storyLength: string): string {
+    switch (storyLength) {
+      case 'short': return '600-800';
+      case 'medium': return '1200-1800';
+      case 'long': return '2000-3000';
+      default: return '1200-1800';
+    }
+  }
+
+  function getStoryTheme(data: any): string {
+    if (data.educationalTheme && data.educationalTheme !== 'none') {
+      return `${data.educationalTheme} learning and growth`;
+    }
+    switch (data.tone) {
+      case 'educational': return 'learning and growth';
+      case 'adventurous': return 'courage and exploration';
+      case 'funny': return 'joy and laughter';
+      default: return 'kindness and peace';
+    }
+  }
+
   // Generate consistent character description from attributes or image
   function generateCharacterDescription(order: any): string {
     if (order.characterImage) {
@@ -228,6 +259,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
     return `${order.childName} as a charming, age-appropriate Pixar-style animated character`;
   }
 
+  // Generate audio narration using OpenAI TTS
+  async function generateStoryAudio(storyContent: string, voiceType: string, childName: string): Promise<string | null> {
+    try {
+      // Select voice based on voice type preference
+      let voice: "alloy" | "echo" | "fable" | "onyx" | "nova" | "shimmer" = "alloy";
+      
+      switch (voiceType) {
+        case 'parent':
+          voice = "nova"; // Warm, parental voice
+          break;
+        case 'character':
+          voice = "shimmer"; // Playful, character-like voice
+          break;
+        case 'professional':
+        default:
+          voice = "alloy"; // Professional, clear narrator voice
+          break;
+      }
+
+      // Clean story content for audio (remove formatting and illustration tags)
+      const cleanedContent = storyContent
+        .replace(/\[ILLUSTRATION:.*?\]/g, '') // Remove illustration tags
+        .replace(/\[CHOICE:.*?\]/g, '') // Remove interactive choice tags
+        .replace(/--- PAGE BREAK ---/g, '') // Remove page breaks
+        .replace(/\*\*(.*?)\*\*/g, '$1') // Remove bold formatting
+        .replace(/\*(.*?)\*/g, '$1') // Remove italic formatting
+        .trim();
+
+      // Generate TTS audio
+      const mp3Response = await openai.audio.speech.create({
+        model: "tts-1",
+        voice: voice,
+        input: cleanedContent,
+        speed: 0.9, // Slightly slower for bedtime stories
+      });
+
+      // Convert response to buffer and return as base64 URL
+      const buffer = Buffer.from(await mp3Response.arrayBuffer());
+      const base64Audio = buffer.toString('base64');
+      return `data:audio/mpeg;base64,${base64Audio}`;
+      
+    } catch (error: any) {
+      console.error('Error generating audio:', error);
+      return null;
+    }
+  }
+
   // Async story generation function with multi-page illustrations
   async function generateStoryAsync(order: any) {
     try {
@@ -236,25 +314,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Generate consistent character description
       const characterDescription = generateCharacterDescription(order);
       
-      // Generate story using OpenAI with enhanced prompt for illustrations
+      // Generate story using OpenAI with enhanced prompt for advanced features
       const storyPrompt = `
-SYSTEM: You are a professional children's author. Write a heartwarming, original, age-appropriate bedtime story.
+SYSTEM: You are a master storyteller creating ${getStoryTypeDescription(order.storyType)} personalized bedtime stories.
 
 CHARACTER: ${characterDescription}
+${order.familyMembers && order.familyMembers.length > 0 ? `FAMILY: Include ${order.familyMembers.join(', ')} as supporting characters` : ''}
+${order.culturalElements ? `CULTURAL ELEMENTS: Respectfully incorporate ${order.culturalElements}` : ''}
+
+STORY TYPE: ${order.storyType}
+${order.storyType === 'educational' && order.educationalTheme ? `EDUCATIONAL FOCUS: ${order.educationalTheme} - weave learning naturally into the adventure` : ''}
+${order.storyType === 'interactive' ? `INTERACTIVE: Include 2-3 choice points where ${order.childName} makes decisions` : ''}
+${order.storyType === 'series' ? `SERIES: This is an ongoing adventure featuring ${order.childName} as the recurring hero` : ''}
 
 RULES:
-- 600–800 words, simple sentences, ${order.tone} tone
+- ${getStoryLength(order.storyLength)} words, simple sentences, ${order.tone} tone
 - Use the child's name "${order.childName}" at least 4 times throughout the story
 - Include interests: ${order.interests}
 - Age-appropriate for ${order.age} years old
 - Gently teach one lesson (kindness, patience, courage, or gratitude)
 - No scary content, keep it magical and positive
-- Structure the story with clear scenes for illustrations
-- End with a calm bedtime closure: "The End."
+- Structure with clear scenes for illustrations
+- End with a calm bedtime closure
 - Start with a short, charming TITLE line, then the story
 ${order.occasion ? `- Incorporate the special occasion: ${order.occasion}` : ''}
+${order.includeAudio ? `- AUDIO READY: Structure for ${order.voiceType} narration with clear dialogue` : ''}
+${order.storyType === 'interactive' ? `- Add choice points: [CHOICE: Option A / Option B]` : ''}
 
-IMPORTANT: Write the story with 4-5 distinct scenes/moments that would make beautiful illustrations. Think of this as a picture book where each scene flows naturally but has visual potential.
+IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think picture book quality.
       `.trim();
 
       // Use GPT-4o for reliable story generation
@@ -326,12 +413,32 @@ IMPORTANT: Write the story with 4-5 distinct scenes/moments that would make beau
         }
       }
 
+      // Generate audio narration if requested
+      let audioUrl = null;
+      if (order.includeAudio) {
+        try {
+          console.log(`Generating audio narration for order ${order.id}`);
+          audioUrl = await generateStoryAudio(storyContent, order.voiceType, order.childName);
+          console.log(`Audio narration generated for order ${order.id}`);
+        } catch (audioError: any) {
+          console.log(`Audio generation failed for ${order.id}:`, audioError.message);
+          // Continue without audio rather than failing the entire order
+        }
+      }
+
       // Update order with generated content
       await storage.updateStoryOrder(order.id, {
         storyContent,
         illustrationUrl,
         illustrationPages,
         characterDescription,
+        audioUrl,
+        storyType: order.storyType,
+        educationalTheme: order.educationalTheme,
+        familyMembers: order.familyMembers,
+        culturalElements: order.culturalElements,
+        isInteractive: order.storyType === 'interactive',
+        voiceType: order.voiceType,
         status: "completed"
       });
 

@@ -33,6 +33,16 @@ export const storyOrders = pgTable("story_orders", {
   storyLength: text("story_length").default("medium"), // short, medium, long
   illustrationPages: json("illustration_pages").$type<string[]>(), // Array of illustration URLs
   characterDescription: text("character_description"), // Generated consistent character description
+  
+  // Advanced features
+  storyType: text("story_type").default("single"), // single, series, educational, interactive
+  seriesId: text("series_id"), // For story series/collections
+  audioUrl: text("audio_url"), // AI-generated narration
+  voiceType: text("voice_type"), // parent, professional, character
+  isInteractive: boolean("is_interactive").default(false),
+  educationalTheme: text("educational_theme"), // math, science, social-emotional, language
+  familyMembers: json("family_members").$type<string[]>(), // siblings, pets, relatives
+  culturalElements: text("cultural_elements"), // traditions, holidays, customs
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
 });
 
@@ -63,12 +73,21 @@ export const storyFormSchema = z.object({
   interests: z.string().min(1, "Please enter at least one interest"),
   occasion: z.string().optional(),
   tone: z.enum(["gentle", "adventurous", "funny", "educational"]),
-  storyLength: z.enum(["short", "medium", "long"]).default("medium"), // short=2-4 pages, medium=6-12 pages, long=15-20 pages
-  // Character customization
+  storyLength: z.enum(["short", "medium", "long"]).default("medium"),
+  
+  // Advanced story options
+  storyType: z.enum(["single", "series", "educational", "interactive"]).default("single"),
+  educationalTheme: z.enum(["math", "science", "social-emotional", "language", "none"]).default("none"),
+  includeAudio: z.boolean().default(false),
+  voiceType: z.enum(["parent", "professional", "character"]).default("professional"),
+  
+  // Family & Character customization
   skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
   hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white"]).optional(),
   eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
   characterImage: z.string().optional(),
+  familyMembers: z.array(z.string()).default([]), // siblings, pets, relatives
+  culturalElements: z.string().optional(), // traditions, holidays, customs
 });
 
 export const freeTrialSchema = z.object({

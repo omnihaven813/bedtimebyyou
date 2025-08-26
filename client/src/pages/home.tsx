@@ -31,14 +31,21 @@ export default function Home() {
               Try Free Sample Now
               <SparklesIcon className="w-5 h-5 ml-2" />
             </button>
-            <div className="text-white/60 text-sm">
-              Or{" "}
+            <div className="text-white/60 text-sm space-x-4">
               <button
                 onClick={() => setLocation("/checkout")}
                 className="text-primary hover:text-secondary underline font-semibold"
                 data-testid="button-final-cta"
               >
                 Get Full Story - $7
+              </button>
+              <span>•</span>
+              <button
+                onClick={() => setLocation("/collections")}
+                className="text-purple-300 hover:text-purple-200 underline font-semibold"
+                data-testid="button-collections-link"
+              >
+                📚 Browse Collections
               </button>
             </div>
           </div>

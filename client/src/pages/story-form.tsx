@@ -5,13 +5,14 @@ import { storyFormSchema, type StoryFormData } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { useLocation } from "wouter";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import CharacterCustomizationComponent from "@/components/character-customization";
-import { SparklesIcon, BookOpen, Heart } from "lucide-react";
+import { SparklesIcon, BookOpen, Heart, Mic, Users, GraduationCap, Zap } from "lucide-react";
 
 export default function StoryForm() {
   const [, setLocation] = useLocation();
@@ -27,10 +28,16 @@ export default function StoryForm() {
       occasion: "",
       tone: "gentle",
       storyLength: "medium",
+      storyType: "single",
+      educationalTheme: "none",
+      includeAudio: false,
+      voiceType: "professional",
       skinTone: undefined,
       hairColor: undefined,
       eyeColor: undefined,
       characterImage: undefined,
+      familyMembers: [],
+      culturalElements: "",
     },
   });
 
@@ -250,6 +257,180 @@ export default function StoryForm() {
                             <SelectItem value="long">Long (15-20 pages) - Epic adventure</SelectItem>
                           </SelectContent>
                         </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              {/* Advanced Story Options */}
+              <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-8 card-glow">
+                <h3 className="text-2xl font-semibold mb-6 flex items-center gap-2 text-white">
+                  <Zap className="w-6 h-6" />
+                  Premium Features
+                </h3>
+                
+                <div className="grid gap-6 md:grid-cols-2">
+                  <FormField
+                    control={form.control}
+                    name="storyType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel data-testid="label-story-type">Story Type</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger className="bg-white/10 border-white/20 text-white" data-testid="select-story-type">
+                              <SelectValue placeholder="Choose story type" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="single">📖 Single Adventure</SelectItem>
+                            <SelectItem value="series">📚 Story Series</SelectItem>
+                            <SelectItem value="educational">🎓 Educational Story</SelectItem>
+                            <SelectItem value="interactive">🎮 Interactive Adventure</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormDescription className="text-white/60">
+                          Choose your story experience type
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="educationalTheme"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel data-testid="label-educational-theme">Educational Theme</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger className="bg-white/10 border-white/20 text-white" data-testid="select-educational-theme">
+                              <SelectValue placeholder="Choose learning focus" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="none">✨ Pure Adventure</SelectItem>
+                            <SelectItem value="math">🔢 Math & Numbers</SelectItem>
+                            <SelectItem value="science">🔬 Science & Nature</SelectItem>
+                            <SelectItem value="social-emotional">❤️ Emotions & Friendship</SelectItem>
+                            <SelectItem value="language">🗣️ Language Learning</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormDescription className="text-white/60">
+                          Add educational elements to your story
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid gap-6 md:grid-cols-2 mt-6">
+                  <FormField
+                    control={form.control}
+                    name="includeAudio"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                        <FormControl>
+                          <Checkbox
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                            data-testid="checkbox-include-audio"
+                          />
+                        </FormControl>
+                        <div className="space-y-1 leading-none">
+                          <FormLabel className="flex items-center gap-2">
+                            <Mic className="w-4 h-4" />
+                            Include Audio Narration
+                          </FormLabel>
+                          <FormDescription className="text-white/60">
+                            AI-generated voice narration for your story
+                          </FormDescription>
+                        </div>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="voiceType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel data-testid="label-voice-type">Narrator Voice</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger className="bg-white/10 border-white/20 text-white" data-testid="select-voice-type">
+                              <SelectValue placeholder="Choose narrator" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="professional">🎭 Professional Narrator</SelectItem>
+                            <SelectItem value="parent">👪 Parent Voice Clone</SelectItem>
+                            <SelectItem value="character">🎪 Story Character Voice</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormDescription className="text-white/60">
+                          Who tells the story?
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              {/* Family & Cultural Elements */}
+              <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-8 card-glow">
+                <h3 className="text-2xl font-semibold mb-6 flex items-center gap-2 text-white">
+                  <Users className="w-6 h-6" />
+                  Family & Culture
+                </h3>
+                
+                <div className="grid gap-6">
+                  <FormField
+                    control={form.control}
+                    name="familyMembers"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel data-testid="label-family-members">Family Members & Pets</FormLabel>
+                        <FormControl>
+                          <Textarea
+                            placeholder="e.g., little sister Emma, dog Buddy, grandma Sarah"
+                            className="bg-white/10 border-white/20 text-white placeholder-white/50 min-h-[80px]"
+                            data-testid="input-family-members"
+                            value={field.value?.join(', ') || ''}
+                            onChange={(e) => field.onChange(e.target.value ? e.target.value.split(', ').map(s => s.trim()) : [])}
+                          />
+                        </FormControl>
+                        <FormDescription className="text-white/60">
+                          Include siblings, pets, or relatives in the story
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="culturalElements"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel data-testid="label-cultural-elements">Cultural Elements & Traditions</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="e.g., Christmas, Diwali, family traditions, heritage"
+                            className="bg-white/10 border-white/20 text-white placeholder-white/50"
+                            data-testid="input-cultural-elements"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormDescription className="text-white/60">
+                          Include holidays, traditions, or cultural background
+                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}

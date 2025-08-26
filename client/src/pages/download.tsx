@@ -10,6 +10,14 @@ interface StoryStatus {
   storyContent?: string;
   illustrationUrl?: string;
   pdfUrl?: string;
+  audioUrl?: string;
+  voiceType?: string;
+  storyType?: string;
+  educationalTheme?: string;
+  familyMembers?: string[];
+  culturalElements?: string;
+  isInteractive?: boolean;
+  characterDescription?: string;
 }
 
 export default function Download() {
@@ -163,17 +171,128 @@ export default function Download() {
                 Your personalized bedtime story is ready for download. Click the button below to get your beautiful PDF.
               </p>
 
-              {/* Story Preview */}
+              {/* Premium Features Showcase */}
+              {(storyStatus.audioUrl || storyStatus.storyType !== 'single' || storyStatus.familyMembers?.length > 0 || storyStatus.culturalElements) && (
+                <div className="mb-8 space-y-4">
+                  {/* Story Type Badge */}
+                  {storyStatus.storyType && storyStatus.storyType !== 'single' && (
+                    <div className="flex justify-center">
+                      <div className="bg-gradient-to-r from-purple-500/20 to-pink-500/20 px-4 py-2 rounded-full border border-purple-500/30">
+                        <span className="text-purple-300 font-semibold">
+                          {storyStatus.storyType === 'series' && '📚 Series Adventure'}
+                          {storyStatus.storyType === 'educational' && `🎓 Educational: ${storyStatus.educationalTheme}`}
+                          {storyStatus.storyType === 'interactive' && '🎮 Interactive Adventure'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Audio Player */}
+                  {storyStatus.audioUrl && (
+                    <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 card-glow">
+                      <div className="flex items-center gap-4 mb-4">
+                        <div className="w-12 h-12 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
+                          🎧
+                        </div>
+                        <div>
+                          <h3 className="text-lg font-semibold text-white">Audio Narration</h3>
+                          <p className="text-white/60 text-sm">
+                            {storyStatus.voiceType === 'parent' && 'Warm Parent Voice'}
+                            {storyStatus.voiceType === 'character' && 'Playful Character Voice'}
+                            {storyStatus.voiceType === 'professional' && 'Professional Narrator'}
+                          </p>
+                        </div>
+                      </div>
+                      <audio controls className="w-full bg-white/5 rounded-lg" data-testid="audio-player">
+                        <source src={storyStatus.audioUrl} type="audio/mpeg" />
+                        Your browser does not support the audio element.
+                      </audio>
+                    </div>
+                  )}
+
+                  {/* Family & Cultural Features */}
+                  {(storyStatus.familyMembers?.length > 0 || storyStatus.culturalElements) && (
+                    <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 card-glow">
+                      <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+                        👨‍👩‍👧‍👦 Story Features
+                      </h3>
+                      <div className="grid gap-3">
+                        {storyStatus.familyMembers?.length > 0 && (
+                          <div className="flex items-center gap-2">
+                            <span className="text-purple-300">Family Members:</span>
+                            <span className="text-white/80">{storyStatus.familyMembers.join(', ')}</span>
+                          </div>
+                        )}
+                        {storyStatus.culturalElements && (
+                          <div className="flex items-center gap-2">
+                            <span className="text-purple-300">Cultural Elements:</span>
+                            <span className="text-white/80">{storyStatus.culturalElements}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Enhanced Story Preview with Interactive Elements */}
               <div className="bg-white/5 rounded-xl p-6 mb-8 text-left" data-testid="story-preview">
                 <h3 className="font-semibold mb-3 text-center gradient-text" data-testid="story-title">
                   {title}
                 </h3>
-                <p className="text-white/80 text-sm" data-testid="story-preview-text">
-                  {preview}
-                </p>
-                <div className="text-center mt-4">
+                
+                {/* Interactive Story Content */}
+                <div className="story-content max-h-96 overflow-y-auto space-y-3">
+                  {storyStatus.storyContent.split('\n').slice(1, 10).map((line, index) => {
+                    // Handle interactive choice points
+                    if (line.includes('[CHOICE:')) {
+                      const choices = line.replace(/\[CHOICE:\s*/, '').replace(/\]/, '').split(' / ');
+                      return (
+                        <div key={index} className="my-4 p-4 bg-gradient-to-r from-blue-500/20 to-purple-500/20 rounded-lg border border-blue-500/30">
+                          <p className="text-blue-300 font-semibold mb-3">🎮 Interactive Choice:</p>
+                          <div className="space-y-2">
+                            {choices.map((choice, choiceIndex) => (
+                              <div
+                                key={choiceIndex}
+                                className="p-2 bg-white/10 rounded text-white/80 text-sm"
+                              >
+                                {String.fromCharCode(65 + choiceIndex)}) {choice.trim()}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    }
+                    
+                    // Handle illustration tags
+                    if (line.includes('[ILLUSTRATION:')) {
+                      return (
+                        <div key={index} className="my-3 p-2 bg-gradient-to-r from-green-500/20 to-teal-500/20 rounded border border-green-500/30 text-center">
+                          <p className="text-green-300 text-sm">🎨 {line}</p>
+                        </div>
+                      );
+                    }
+                    
+                    // Regular story text
+                    return (
+                      <p key={index} className="text-white/80 text-sm leading-relaxed">
+                        {line}
+                      </p>
+                    );
+                  })}
+                  
+                  {storyStatus.storyContent.split('\n').length > 10 && (
+                    <div className="text-center py-4">
+                      <p className="text-white/60 text-xs">... and much more in your full story!</p>
+                    </div>
+                  )}
+                </div>
+                
+                <div className="text-center mt-4 pt-4 border-t border-white/20">
                   <span className="text-xs text-white/60">
                     Preview • Full story: {Math.round(storyStatus.storyContent.length / 4)} words
+                    {storyStatus.isInteractive && ' • Interactive Choices'}
+                    {storyStatus.audioUrl && ' • Audio Narration'}
                   </span>
                 </div>
               </div>
