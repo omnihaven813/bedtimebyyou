@@ -218,8 +218,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           },
         ],
         mode: 'payment',
-        success_url: `${process.env.FRONTEND_URL || 'http://localhost:5000'}/story-form?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5000'}/cancel`,
+        success_url: `http://localhost:5000/story-form?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `http://localhost:5000/cancel`,
         metadata: {
           hasIllustration: hasIllustration.toString(),
           storyCount: storyCount.toString(),

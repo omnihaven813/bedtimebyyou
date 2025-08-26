@@ -48,6 +48,32 @@ export default function Navigation() {
               <SparklesIcon className="w-6 h-6 text-purple-400" />
               Starlight Stories
             </Link>
+
+            {/* Navigation Menu for main pages */}
+            {location === "/" && (
+              <div className="hidden md:flex items-center gap-4 ml-8">
+                <Link href="/voice-cloning">
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    className="text-white hover:bg-white/10 transition-all duration-200"
+                    data-testid="nav-voice-cloning"
+                  >
+                    Voice Cloning
+                  </Button>
+                </Link>
+                <Link href="/collections">
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    className="text-white hover:bg-white/10 transition-all duration-200"
+                    data-testid="nav-collections"
+                  >
+                    Collections
+                  </Button>
+                </Link>
+              </div>
+            )}
           </div>
 
           {showHomeButton && (

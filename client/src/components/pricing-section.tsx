@@ -118,6 +118,10 @@ export default function PricingSection() {
                   <span className="text-white/80 font-semibold">+$3 Voice Narration</span>
                 </div>
                 <div className="flex items-center gap-3">
+                  <Mic className="w-5 h-5 text-pink-400" />
+                  <span className="text-white/80 font-semibold">+$19 Custom Voice Clone</span>
+                </div>
+                <div className="flex items-center gap-3">
                   <Users className="w-5 h-5 text-blue-400" />
                   <span className="text-white/80 font-semibold">Family member integration</span>
                 </div>
@@ -189,6 +193,57 @@ export default function PricingSection() {
                 <Crown className="w-5 h-5 mr-2" />
                 Explore Collections
               </Button>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Voice Cloning Premium Add-On */}
+        <div className="mt-16">
+          <Card className="bg-gradient-to-r from-pink-500/10 to-purple-500/10 backdrop-blur-sm border-pink-500/30 max-w-4xl mx-auto">
+            <CardHeader className="text-center">
+              <div className="w-20 h-20 bg-gradient-to-r from-pink-500 to-purple-500 rounded-full mx-auto mb-6 flex items-center justify-center">
+                <Mic className="w-10 h-10 text-white" />
+              </div>
+              <CardTitle className="text-3xl text-white mb-4">
+                <span className="gradient-text">AI Voice Cloning</span> Premium Add-On
+              </CardTitle>
+              <CardDescription className="text-white/80 text-lg">
+                Transform any story into a magical experience with your own voice narrating every adventure
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid md:grid-cols-2 gap-8 items-center">
+                <div className="space-y-4">
+                  <div className="flex items-center gap-3">
+                    <Check className="w-5 h-5 text-pink-400" />
+                    <span className="text-white/90">Record your voice once, use forever</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Check className="w-5 h-5 text-pink-400" />
+                    <span className="text-white/90">Professional AI voice cloning</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Check className="w-5 h-5 text-pink-400" />
+                    <span className="text-white/90">Works with all future stories</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Check className="w-5 h-5 text-pink-400" />
+                    <span className="text-white/90">Perfect parent-child bonding</span>
+                  </div>
+                </div>
+                <div className="text-center">
+                  <div className="text-5xl font-bold text-pink-400 mb-2">$19</div>
+                  <div className="text-white/60 mb-6">One-time setup</div>
+                  <Button 
+                    onClick={() => setLocation("/voice-cloning")}
+                    className="w-full bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600 text-white font-semibold text-lg py-4"
+                    data-testid="pricing-voice-cloning"
+                  >
+                    <Mic className="w-5 h-5 mr-2" />
+                    Create Voice Clone
+                  </Button>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </div>

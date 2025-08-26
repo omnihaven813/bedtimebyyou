@@ -34,6 +34,7 @@ function Router() {
           <Route path="/cancel" component={Cancel} />
           <Route path="/free-trial" component={FreeTrial} />
           <Route path="/trial-preview" component={TrialPreview} />
+          <Route path="/story-collections" component={StoryCollections} />
           <Route path="/collections" component={StoryCollections} />
           <Route path="/voice-cloning" component={VoiceCloning} />
           <Route component={NotFound} />
