@@ -2,9 +2,9 @@
 
 ## Overview
 
-Starlight Stories is a full-stack web application that generates personalized bedtime stories for children using AI. Parents can purchase custom stories that feature their child's name, interests, and preferred tone. The application integrates Stripe for payments and OpenAI for story generation, delivering PDF stories that can be downloaded instantly.
+Starlight Stories is a premium full-stack web application that generates personalized bedtime stories for children using AI. Parents can purchase custom stories that feature their child's name, interests, preferred tone, and customizable story length (2-20 pages). The application integrates Stripe for payments and OpenAI for story generation, delivering illustrated PDF stories that can be downloaded instantly or printed at home.
 
-The app follows a three-step user journey: Stripe checkout → story customization form → story generation and download. Stories are personalized using GPT-4 and can optionally include AI-generated illustrations.
+The app follows a three-step user journey: Free illustrated trial → Stripe checkout → story customization form → multi-page story generation with illustrations. Stories are personalized using GPT-4o and include beautiful AI-generated illustrations every 2 pages, creating a true picture book experience that rivals traditional children's books.
 
 ## User Preferences
 
