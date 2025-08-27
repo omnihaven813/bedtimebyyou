@@ -9,14 +9,17 @@ The app offers multiple story formats: single illustrated stories ($7), 3-story 
 Key features include enhanced story collections system with detailed previews, story rewriting capabilities, subscription integration, and comprehensive story creation flows. The collections section showcases story variety with rich previews and enables direct story creation for paid users and subscribers. The app follows a user journey: Free trial → collections preview → subscription/purchase → story customization → generation → viewing/rewriting.
 
 ### Recent Status Update (August 27, 2025)
-**FREE SAMPLE FLOW WITH UPSELL SYSTEM COMPLETED**
-- ✅ **Free Sample Integration**: Stripe promotion codes (100% off) enable frictionless trial experiences
-- ✅ **Upsell Modal System**: Post-purchase conversion modal appears after free sample completion
-- ✅ **Subscription Checkout**: One-click upgrade path to $19.99/month unlimited subscription
-- ✅ **Duplicate Prevention**: System checks for existing subscriptions before upsell attempts
-- ✅ **Admin Debug Tools**: Free sample detection and upsell eligibility verification endpoints
-- ✅ **Test Documentation**: Comprehensive test plan for free sample flow and conversion optimization
-- ✅ **Environment Configuration**: ALLOW_PROMO toggle controls promo code hint visibility
+**ANALYTICS & CONVERSION TRACKING COMPLETED**
+- ✅ **GA4 + Meta Pixel Integration**: Comprehensive funnel tracking with page views, leads, and purchases
+- ✅ **Analytics Library**: Event tracking infrastructure with client-side initialization and server-side sync
+- ✅ **Admin Debug Tools**: /admin/gtm-dump endpoint with ring buffer for last 20 analytics events
+- ✅ **Purchase Tracking**: Server-side purchase events fired on webhook processing (non-free orders)
+- ✅ **Lead Tracking**: Generate_lead events fired on story form submission with order details
+- ✅ **Environment Controls**: GA4_ID and META_PIXEL_ID variables control analytics activation
+- ✅ **Test Documentation**: Complete analytics verification guide with GA4 DebugView and Meta Pixel Helper
+
+**Previous functionality maintained:**
+- ✅ **Free Sample Flow**: Stripe promotion codes with post-purchase upsell system
 
 **Previous functionality maintained:**
 - ✅ **Comprehensive Authentication & Email System**: Guest access, magic links, SendGrid integration
@@ -110,6 +113,12 @@ Preferred communication style: Simple, everyday language.
 - **TanStack Query**: Server state management and caching
 - **Wouter**: Lightweight client-side routing
 - **PDFKit**: PDF generation for story downloads
+
+### Analytics & Marketing Tools
+- **Google Analytics 4**: Conversion funnel tracking with page views, leads, and purchases
+- **Meta Pixel**: Facebook/Instagram advertising optimization and audience building
+- **Event Tracking**: Client-side event firing with server-side webhook integration
+- **Admin Debug**: Ring buffer analytics dump for marketing team verification
 
 ### Build and Development
 - **Vite**: Frontend build tool and development server

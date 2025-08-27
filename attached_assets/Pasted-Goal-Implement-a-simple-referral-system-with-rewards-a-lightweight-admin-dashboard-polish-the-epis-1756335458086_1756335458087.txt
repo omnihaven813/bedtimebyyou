@@ -1,0 +1,40 @@
+Goal
+Implement a simple referral system with rewards, a lightweight admin dashboard, polish the episode cron, and add basic legal pages.
+
+Part A — Referrals
+1) Support ?ref=CODE on landing pages. Store CODE in session/localStorage. Attach to the order record when checkout.session.completed webhook fires.
+2) Add a referrals table: referrals(id, ref_code, referrer_user_id, referred_order_id, created_at).
+3) On new paid order with a ref_code:
+   - Create a referral row.
+   - If the referrer hits threshold (e.g. 1 successful referral), issue a reward:
+     * Create a Stripe Promotion Code (for PRICE_ILLUSTRATIONS) or set an internal flag to comp the illustrated cover on their next story.
+   - Send referrer an email: “Your reward is ready 🎉” with instructions.
+4) Add /admin/referrals (guarded by x-admin-token) listing last 100 referrals, top 10 referrers, and a “Resend reward email” button.
+
+Part B — Admin Overview
+5) Add /admin/overview (guarded) summarizing:
+   - Orders in last 24h (#, revenue).
+   - Active subscriptions + approximate MRR.
+   - Free sample redemptions vs paid conversions.
+   - Email deliverability stats (if events stored: deliveries, bounces, spamreports).
+   - Top 5 referral codes with conversions.
+   (Simple HTML tables are fine.)
+
+Part C — Cron Polish (Episodes)
+6) Ensure /cron/tick returns JSON summary: counts of episodes generated, skipped, errors, with timestamps.
+7) Add logging to /admin/events so last 50 cron actions can be reviewed.
+8) Add env SERIES_DEV_MINUTES (for dev acceleration); in prod, generate only when >=24h elapsed.
+
+Part D — Legal Pages
+9) Add routes /privacy, /terms, /refund with simple plain HTML including:
+   - Company: Bedtime By You.
+   - Address (same as in SendGrid sender identity).
+   - Policy basics: privacy, terms of use, refund/return.
+10) Link these pages in the site footer and in all email footers.
+
+Docs & Tests
+11) Update TESTPLAN.md:
+   - Visit site with ?ref=ALBIE → complete paid order → referral row created + reward issued.
+   - Admin overview shows accurate counts and referral stats.
+   - /cron/tick returns JSON summary and logs appear in /admin/events.
+   - Legal pages render and footer links work correctly.

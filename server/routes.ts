@@ -189,6 +189,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     console.log(`Order created for user ${user.email} (${user.id}) - Free Sample: ${isFreeStample}`);
 
+    // Track purchase event for analytics (if not a free sample)
+    if (!isFreeStample && session.amount_total && session.amount_total > 0) {
+      addAnalyticsEvent('purchase', 'Server', {
+        orderId: order.id,
+        sessionId: session.id,
+        totalAmount: session.amount_total,
+        currency: session.currency || 'usd',
+        customerEmail: customerEmail,
+        priceIds: priceIds,
+        userId: user.id
+      });
+      console.log(`Purchase event tracked for order ${order.id}: $${session.amount_total/100} ${session.currency}`);
+    }
+
     // Send story ready email
     try {
       const parentName = session.customer_details?.name || "";
@@ -2389,6 +2403,54 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       console.error('Error checking upsell eligibility:', error);
       res.status(500).json({ error: 'Failed to check upsell eligibility' });
     }
+  });
+
+  // **ANALYTICS ENDPOINTS**
+
+  // In-memory analytics event buffer for admin debug
+  const analyticsEvents: Array<{
+    timestamp: string;
+    eventName: string;
+    platform: 'GA4' | 'Meta' | 'Server';
+    payload: any;
+  }> = [];
+
+  const addAnalyticsEvent = (eventName: string, platform: 'GA4' | 'Meta' | 'Server', payload: any) => {
+    analyticsEvents.unshift({
+      timestamp: new Date().toISOString(),
+      eventName,
+      platform,
+      payload
+    });
+    // Keep only last 20 events
+    if (analyticsEvents.length > 20) {
+      analyticsEvents.pop();
+    }
+  };
+
+  // Sync client-side analytics events to server buffer
+  app.post('/api/analytics-sync', (req, res) => {
+    try {
+      const { events } = req.body;
+      if (Array.isArray(events)) {
+        events.forEach(event => {
+          addAnalyticsEvent(event.eventName, event.platform, event.payload);
+        });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error('Analytics sync error:', error);
+      res.status(500).json({ error: 'Analytics sync failed' });
+    }
+  });
+
+  // Admin endpoint for GTM/Analytics debug dump
+  app.get('/admin/gtm-dump', adminGuard, (req, res) => {
+    res.json({
+      events: analyticsEvents,
+      totalEvents: analyticsEvents.length,
+      timestamp: new Date().toISOString()
+    });
   });
 
   // **ADMIN EMAIL ENDPOINTS**

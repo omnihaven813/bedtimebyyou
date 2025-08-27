@@ -5,6 +5,7 @@ import { storyFormSchema, type StoryFormData } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { useLocation } from "wouter";
+import { trackLead } from "@/lib/analytics";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -89,6 +90,14 @@ export default function StoryForm() {
       const result = await response.json();
       
       if (result.success) {
+        // Track lead conversion - story form submitted
+        trackLead({
+          childName: data.childName,
+          age: data.age,
+          storyType: data.storyType,
+          orderId: result.orderId
+        });
+        
         setLocation(`/download?orderId=${result.orderId}`);
       } else {
         throw new Error("Failed to submit story form");

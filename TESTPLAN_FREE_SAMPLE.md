@@ -118,8 +118,47 @@ curl -H "x-admin-token: $ADMIN_TOKEN" \
 3. **Subscription Growth:** Seamless upgrade path to monthly recurring revenue
 4. **Email Engagement:** Follow-up nurtures free users toward subscription
 
+## Analytics Testing
+
+### GA4 Event Verification
+**Steps:**
+1. Enable GA4 DebugView in Google Analytics
+2. Navigate through funnel with GA4_ID configured
+3. Submit story form and complete checkout
+
+**Expected GA4 Events:**
+- ✅ `page_view` events on /checkout, /story-form, /download
+- ✅ `generate_lead` event after story form submission
+- ✅ `purchase` event after payment webhook processing
+
+### Meta Pixel Event Verification
+**Steps:**
+1. Install Meta Pixel Helper Chrome extension
+2. Navigate through funnel with META_PIXEL_ID configured
+3. Check extension icon for event confirmations
+
+**Expected Meta Events:**
+- ✅ `PageView` events on all pages
+- ✅ `Lead` event after story form submission
+- ✅ `Purchase` event after payment completion
+
+### Admin Analytics Debug
+**Steps:**
+```bash
+# Check last 20 analytics events
+curl -H "x-admin-token: $ADMIN_TOKEN" \
+     "https://your-domain.com/admin/gtm-dump"
+```
+
+**Expected Response:**
+- ✅ Mix of GA4, Meta, and Server platform events
+- ✅ Recent timestamps and event payloads
+- ✅ Purchase events with order IDs and amounts
+
 ## Common Issues & Solutions
 - **Upsell not showing:** Check session_id in URL, verify free sample detection
 - **Subscription errors:** Verify PRICE_SUB_MONTHLY environment variable
 - **Email delays:** Follow-up emails send after 5-minute delay
 - **Duplicate subscriptions:** System checks existing subscriptions before upsell
+- **Analytics not firing:** Check VITE_GA4_ID and VITE_META_PIXEL_ID environment variables
+- **Debug endpoint empty:** Verify analytics events are being synced from client to server

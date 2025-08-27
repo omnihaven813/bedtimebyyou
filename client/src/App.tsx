@@ -3,6 +3,9 @@ import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useEffect } from "react";
+import { initGA4, initMetaPixel } from "./lib/analytics";
+import { useAnalytics } from "./hooks/use-analytics";
 import Home from "@/pages/home";
 import Checkout from "@/pages/checkout";
 import StoryForm from "@/pages/story-form";
@@ -28,6 +31,9 @@ import { useLocation } from "wouter";
 function Router() {
   const [location] = useLocation();
   const showStepper = ["/checkout", "/payment-confirmation", "/story-form", "/download"].some(path => location.startsWith(path));
+  
+  // Track page views for analytics
+  useAnalytics();
 
   return (
     <div className="min-h-screen magic-bg">
@@ -60,6 +66,16 @@ function Router() {
 }
 
 function App() {
+  // Initialize analytics when app loads
+  useEffect(() => {
+    if (import.meta.env.VITE_GA4_ID || import.meta.env.VITE_META_PIXEL_ID) {
+      initGA4();
+      initMetaPixel();
+    } else {
+      console.log('Analytics not configured - set VITE_GA4_ID and VITE_META_PIXEL_ID to enable tracking');
+    }
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
