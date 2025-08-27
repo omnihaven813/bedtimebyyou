@@ -254,6 +254,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Create Stripe checkout session (primary endpoint)
   app.post("/api/create-checkout", async (req, res) => {
+      // Set explicit JSON response headers to prevent Vite interference
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Cache-Control', 'no-cache');
+    
     try {
       console.log('Checkout request received:', req.body);
       const { 
@@ -300,7 +304,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             },
             unit_amount: 1999, // $19.99
             recurring: {
-              interval: 'month',
+              interval: 'month' as const,
             },
           },
           quantity: 1,
@@ -339,12 +343,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      // Build proper URLs with fallback
+      const origin = req.headers.origin || `http://localhost:5000`;
+      
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ['card'],
         line_items: lineItems,
         mode: packageType === 'unlimited' ? 'subscription' : 'payment',
-        success_url: `${req.headers.origin}/story-form?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${req.headers.origin}/cancel`,
+        success_url: `${origin}/story-form?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${origin}/cancel`,
         metadata: {
           hasExtraImages: hasExtraImages.toString(),
           hasVoiceCloning: hasVoiceCloning.toString(),
@@ -471,6 +478,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Check free trial status
   app.get("/api/trial-status/:storyId", async (req, res) => {
+    // Set explicit JSON response headers to prevent Vite interference
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Cache-Control', 'no-cache');
+    
     try {
       const { storyId } = req.params;
       const trial = freeTrials.get(storyId);
