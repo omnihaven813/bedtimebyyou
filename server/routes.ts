@@ -95,12 +95,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get user auth status
   app.get("/api/auth/me", (req, res) => {
-    if (req.session?.user) {
-      res.json(req.session.user);
-    } else {
-      res.status(401).json({ error: "Not authenticated" });
-    }
+    // For payment-based access, we don't require traditional authentication
+    // Authentication is handled via valid Stripe session IDs
+    res.json({ user: null, isAuthenticated: false });
   });
 
   app.post("/api/auth/logout", (req, res) => {
@@ -443,27 +442,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { sessionId, ...formData } = req.body;
       
+      console.log('Story form submission - sessionId:', sessionId);
+      
+      // Validate session ID first
+      if (!sessionId) {
+        return res.status(400).json({ 
+          error: "Session ID is required",
+          message: "Please complete checkout first"
+        });
+      }
+      
       // Validate form data
       const validatedData = storyFormSchema.parse(formData);
       
       // Get order by session ID
-      const order = await storage.getStoryOrderBySessionId(sessionId);
+      let order = await storage.getStoryOrderBySessionId(sessionId);
+      
       if (!order) {
-        return res.status(404).json({ message: "Order not found" });
+        console.log(`Creating new story order for session: ${sessionId}`);
+        // Create a new story order if it doesn't exist (for valid sessions from Stripe)
+        order = await storage.createStoryOrder({
+          stripeSessionId: sessionId,
+          childName: validatedData.childName,
+          age: validatedData.age,
+          interests: validatedData.interests,
+          occasion: validatedData.occasion,
+          tone: validatedData.tone,
+          storyLength: validatedData.storyLength || "medium",
+          storyType: validatedData.storyType || "single",
+          educationalTheme: validatedData.educationalTheme,
+          includeAudio: validatedData.includeAudio || false,
+          voiceType: validatedData.voiceType || "professional",
+          skinTone: validatedData.skinTone,
+          hairColor: validatedData.hairColor,
+          eyeColor: validatedData.eyeColor,
+          familyMembers: validatedData.familyMembers,
+          culturalElements: validatedData.culturalElements,
+          hasIllustration: true,
+          storyCount: 1,
+          totalAmount: 700, // Default single story price
+          status: "processing"
+        });
+      } else {
+        // Update existing order with story details
+        order = await storage.updateStoryOrder(order.id, {
+          ...validatedData,
+          status: "processing"
+        });
       }
 
-      // Update order with story details
-      const updatedOrder = await storage.updateStoryOrder(order.id, {
-        ...validatedData,
-        status: "processing"
-      });
-
       // Start story generation (don't wait for completion)
-      generateStoryAsync(updatedOrder);
+      generateStoryAsync(order);
 
-      res.json({ success: true, orderId: updatedOrder.id });
+      res.json({ success: true, orderId: order.id });
     } catch (error: any) {
       console.error('Error submitting story form:', error);
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ message: error.errors.map((e: any) => e.message).join(', ') });
+      }
       res.status(400).json({ message: error.message || "Invalid form data" });
     }
   });

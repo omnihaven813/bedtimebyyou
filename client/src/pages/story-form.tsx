@@ -53,11 +53,15 @@ export default function StoryForm() {
   // Get session ID from URL parameters
   const sessionId = new URLSearchParams(window.location.search).get("session_id");
 
+  // Debug log the session ID
+  console.log("Story form sessionId:", sessionId);
+
   useEffect(() => {
     if (!sessionId) {
       // Don't redirect immediately, just show the missing session state
       return;
     }
+    console.log("Story form loaded with valid session:", sessionId);
   }, [sessionId, setLocation, toast]);
 
   const handleCharacterCustomizationChange = (newCustomization: any) => {
