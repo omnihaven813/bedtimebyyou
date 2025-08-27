@@ -29,21 +29,21 @@ export default function Testimonials() {
           {testimonials.map((testimonial, index) => (
             <div
               key={index}
-              className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 card-glow"
+              className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 card-glow text-center"
               data-testid={`testimonial-${index}`}
             >
-              <div className="flex items-center mb-4">
+              <div className="flex flex-col items-center mb-4">
                 <img
                   src={testimonial.avatar}
                   alt={`${testimonial.name} testimonial`}
-                  className="w-12 h-12 rounded-full object-cover"
+                  className="w-12 h-12 rounded-full object-cover mb-3"
                   data-testid={`testimonial-avatar-${index}`}
                 />
-                <div className="ml-3">
-                  <h4 className="font-semibold" data-testid={`testimonial-name-${index}`}>
+                <div>
+                  <h4 className="font-semibold mb-1" data-testid={`testimonial-name-${index}`}>
                     {testimonial.name}
                   </h4>
-                  <div className="flex text-accent">
+                  <div className="flex justify-center text-accent">
                     {[...Array(5)].map((_, i) => (
                       <StarIcon key={i} className="w-4 h-4 fill-current" />
                     ))}
