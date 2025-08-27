@@ -1,236 +1,228 @@
-import { useState, useRef } from "react";
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Upload, Camera, Palette, User } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
-import type { CharacterCustomization } from "@shared/schema";
+import { Badge } from "@/components/ui/badge";
+import { User, Palette, Eye } from "lucide-react";
 
-interface CharacterCustomizationProps {
-  value: CharacterCustomization;
-  onChange: (value: CharacterCustomization) => void;
-  childName: string;
+interface CharacterCustomization {
+  skinTone?: string;
+  hairColor?: string;
+  eyeColor?: string;
+  characterImage?: string;
 }
 
-export default function CharacterCustomizationComponent({ value, onChange, childName }: CharacterCustomizationProps) {
-  const [previewImage, setPreviewImage] = useState<string | null>(value.characterImage || null);
-  const [customizationMethod, setCustomizationMethod] = useState<'attributes' | 'image'>('attributes');
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const { toast } = useToast();
+interface CharacterCustomizationProps {
+  onCustomizationChange: (customization: CharacterCustomization) => void;
+  initialCustomization?: CharacterCustomization;
+}
 
-  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+const SKIN_TONES = [
+  { value: "light", label: "Light", preview: "#FDBCB4" },
+  { value: "medium-light", label: "Medium Light", preview: "#E1A95F" },
+  { value: "medium", label: "Medium", preview: "#C68642" },
+  { value: "medium-dark", label: "Medium Dark", preview: "#8D5524" },
+  { value: "dark", label: "Dark", preview: "#5C4033" }
+];
 
-    // Check file size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      toast({
-        title: "File Too Large",
-        description: "Please choose an image smaller than 5MB",
-        variant: "destructive",
-      });
-      return;
-    }
+const HAIR_COLORS = [
+  { value: "blonde", label: "Blonde", preview: "#F5DEB3" },
+  { value: "brown", label: "Brown", preview: "#8B4513" },
+  { value: "black", label: "Black", preview: "#2C2C2C" },
+  { value: "red", label: "Red", preview: "#CC4125" },
+  { value: "auburn", label: "Auburn", preview: "#A52A2A" },
+  { value: "gray", label: "Gray", preview: "#808080" },
+  { value: "white", label: "White", preview: "#F5F5F5" }
+];
 
-    // Check file type
-    if (!file.type.startsWith('image/')) {
-      toast({
-        title: "Invalid File Type",
-        description: "Please choose a valid image file",
-        variant: "destructive",
-      });
-      return;
-    }
+const EYE_COLORS = [
+  { value: "brown", label: "Brown", preview: "#654321" },
+  { value: "blue", label: "Blue", preview: "#4169E1" },
+  { value: "green", label: "Green", preview: "#228B22" },
+  { value: "hazel", label: "Hazel", preview: "#8E7618" },
+  { value: "gray", label: "Gray", preview: "#708090" },
+  { value: "amber", label: "Amber", preview: "#FFBF00" }
+];
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const base64 = e.target?.result as string;
-      setPreviewImage(base64);
-      onChange({ ...value, characterImage: base64 });
-    };
-    reader.readAsDataURL(file);
+export default function CharacterCustomizationComponent({
+  onCustomizationChange,
+  initialCustomization = {}
+}: CharacterCustomizationProps) {
+  const [customization, setCustomization] = useState<CharacterCustomization>(initialCustomization);
+  const [previewGenerated, setPreviewGenerated] = useState(false);
+
+  useEffect(() => {
+    onCustomizationChange(customization);
+  }, [customization, onCustomizationChange]);
+
+  const updateCustomization = (field: keyof CharacterCustomization, value: string) => {
+    setCustomization(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleAttributeChange = (attribute: keyof CharacterCustomization, newValue: string) => {
-    onChange({ ...value, [attribute]: newValue });
+  const generatePreview = () => {
+    // In a real implementation, this would generate an AI preview image
+    // For now, we'll simulate it
+    setPreviewGenerated(true);
+    setCustomization(prev => ({ 
+      ...prev, 
+      characterImage: `generated-character-${Date.now()}` 
+    }));
   };
 
-  const resetCustomization = () => {
-    setPreviewImage(null);
-    onChange({});
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
+  const getSelectedOption = (options: any[], value?: string) => {
+    return options.find(option => option.value === value);
   };
 
   return (
-    <Card className="bg-white/5 border-white/10">
-      <CardHeader>
-        <CardTitle className="text-white flex items-center gap-2">
-          <User className="w-5 h-5" />
-          Character Appearance
-        </CardTitle>
-        <CardDescription className="text-white/70">
-          Help us create {childName ? `${childName}'s` : "your child's"} character for the story
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {/* Method Selection */}
-        <div className="flex gap-4">
-          <Button
-            type="button"
-            variant={customizationMethod === 'attributes' ? 'default' : 'outline'}
-            onClick={() => setCustomizationMethod('attributes')}
-            className="flex-1"
-            data-testid="method-attributes"
+    <div className="space-y-6" data-testid="character-customization">
+      {/* Appearance Selections */}
+      <div className="grid md:grid-cols-3 gap-4">
+        {/* Skin Tone */}
+        <div className="space-y-2">
+          <label className="text-white text-sm font-medium flex items-center gap-2">
+            <User className="h-4 w-4" />
+            Skin Tone
+          </label>
+          <Select 
+            value={customization.skinTone} 
+            onValueChange={(value) => updateCustomization('skinTone', value)}
           >
-            <Palette className="w-4 h-4 mr-2" />
-            Choose Attributes
-          </Button>
-          <Button
-            type="button"
-            variant={customizationMethod === 'image' ? 'default' : 'outline'}
-            onClick={() => setCustomizationMethod('image')}
-            className="flex-1"
-            data-testid="method-image"
-          >
-            <Camera className="w-4 h-4 mr-2" />
-            Upload Photo
-          </Button>
-        </div>
-
-        {customizationMethod === 'image' && (
-          <div className="space-y-4">
-            <div className="text-center">
-              {previewImage ? (
-                <div className="space-y-4">
-                  <div className="w-32 h-32 mx-auto rounded-full overflow-hidden border-4 border-purple-400">
-                    <img
-                      src={previewImage}
-                      alt="Character preview"
-                      className="w-full h-full object-cover"
-                      data-testid="character-preview"
+            <SelectTrigger className="bg-gray-800 border-gray-600 text-white" data-testid="select-skin-tone">
+              <SelectValue placeholder="Choose skin tone" />
+            </SelectTrigger>
+            <SelectContent className="bg-gray-800 border-gray-600">
+              {SKIN_TONES.map(tone => (
+                <SelectItem key={tone.value} value={tone.value} className="text-white">
+                  <div className="flex items-center gap-2">
+                    <div 
+                      className="w-4 h-4 rounded-full border border-gray-400" 
+                      style={{ backgroundColor: tone.preview }}
                     />
+                    {tone.label}
                   </div>
-                  <p className="text-white/80 text-sm">
-                    We'll create a Pixar-style character based on this photo!
-                  </p>
-                </div>
-              ) : (
-                <div className="w-32 h-32 mx-auto rounded-full bg-white/10 flex items-center justify-center border-2 border-dashed border-white/30">
-                  <Camera className="w-8 h-8 text-white/50" />
-                </div>
-              )}
-            </div>
-
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="flex-1"
-                data-testid="upload-photo-button"
-              >
-                <Upload className="w-4 h-4 mr-2" />
-                {previewImage ? 'Change Photo' : 'Upload Photo'}
-              </Button>
-              {previewImage && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={resetCustomization}
-                  data-testid="reset-character-button"
-                >
-                  Reset
-                </Button>
-              )}
-            </div>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleImageUpload}
-              className="hidden"
-              data-testid="file-input"
-            />
-
-            <p className="text-white/60 text-xs text-center">
-              Upload a clear photo of your child's face. We'll transform it into a magical character while keeping it safe and age-appropriate.
-            </p>
-          </div>
-        )}
-
-        {customizationMethod === 'attributes' && (
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="space-y-2">
-              <Label className="text-white">Skin Tone</Label>
-              <Select
-                value={value.skinTone}
-                onValueChange={(val) => handleAttributeChange('skinTone', val)}
-              >
-                <SelectTrigger className="bg-white/10 border-white/20 text-white" data-testid="select-skin-tone">
-                  <SelectValue placeholder="Choose skin tone" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="light">Light</SelectItem>
-                  <SelectItem value="medium-light">Medium Light</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="medium-dark">Medium Dark</SelectItem>
-                  <SelectItem value="dark">Dark</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label className="text-white">Hair Color</Label>
-              <Select
-                value={value.hairColor}
-                onValueChange={(val) => handleAttributeChange('hairColor', val)}
-              >
-                <SelectTrigger className="bg-white/10 border-white/20 text-white" data-testid="select-hair-color">
-                  <SelectValue placeholder="Choose hair color" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="blonde">Blonde</SelectItem>
-                  <SelectItem value="brown">Brown</SelectItem>
-                  <SelectItem value="black">Black</SelectItem>
-                  <SelectItem value="red">Red</SelectItem>
-                  <SelectItem value="auburn">Auburn</SelectItem>
-                  <SelectItem value="gray">Gray</SelectItem>
-                  <SelectItem value="white">White</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label className="text-white">Eye Color</Label>
-              <Select
-                value={value.eyeColor}
-                onValueChange={(val) => handleAttributeChange('eyeColor', val)}
-              >
-                <SelectTrigger className="bg-white/10 border-white/20 text-white" data-testid="select-eye-color">
-                  <SelectValue placeholder="Choose eye color" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="brown">Brown</SelectItem>
-                  <SelectItem value="blue">Blue</SelectItem>
-                  <SelectItem value="green">Green</SelectItem>
-                  <SelectItem value="hazel">Hazel</SelectItem>
-                  <SelectItem value="gray">Gray</SelectItem>
-                  <SelectItem value="amber">Amber</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        )}
-
-        <div className="text-center p-4 bg-purple-500/10 rounded-lg border border-purple-500/20">
-          <p className="text-white/90 text-sm">
-            ✨ <strong>Premium Illustrations:</strong> Every story now includes beautiful illustrations on every other page, featuring your customized character throughout their magical adventure!
-          </p>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-      </CardContent>
-    </Card>
+
+        {/* Hair Color */}
+        <div className="space-y-2">
+          <label className="text-white text-sm font-medium flex items-center gap-2">
+            <Palette className="h-4 w-4" />
+            Hair Color
+          </label>
+          <Select 
+            value={customization.hairColor} 
+            onValueChange={(value) => updateCustomization('hairColor', value)}
+          >
+            <SelectTrigger className="bg-gray-800 border-gray-600 text-white" data-testid="select-hair-color">
+              <SelectValue placeholder="Choose hair color" />
+            </SelectTrigger>
+            <SelectContent className="bg-gray-800 border-gray-600">
+              {HAIR_COLORS.map(color => (
+                <SelectItem key={color.value} value={color.value} className="text-white">
+                  <div className="flex items-center gap-2">
+                    <div 
+                      className="w-4 h-4 rounded-full border border-gray-400" 
+                      style={{ backgroundColor: color.preview }}
+                    />
+                    {color.label}
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Eye Color */}
+        <div className="space-y-2">
+          <label className="text-white text-sm font-medium flex items-center gap-2">
+            <Eye className="h-4 w-4" />
+            Eye Color
+          </label>
+          <Select 
+            value={customization.eyeColor} 
+            onValueChange={(value) => updateCustomization('eyeColor', value)}
+          >
+            <SelectTrigger className="bg-gray-800 border-gray-600 text-white" data-testid="select-eye-color">
+              <SelectValue placeholder="Choose eye color" />
+            </SelectTrigger>
+            <SelectContent className="bg-gray-800 border-gray-600">
+              {EYE_COLORS.map(color => (
+                <SelectItem key={color.value} value={color.value} className="text-white">
+                  <div className="flex items-center gap-2">
+                    <div 
+                      className="w-4 h-4 rounded-full border border-gray-400" 
+                      style={{ backgroundColor: color.preview }}
+                    />
+                    {color.label}
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* Character Preview Card */}
+      <Card className="bg-gray-800 border-gray-600" data-testid="character-preview-card">
+        <CardHeader>
+          <CardTitle className="text-white flex items-center gap-2">
+            <Palette className="h-5 w-5" />
+            Character Preview
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* Selected Traits Display */}
+          <div className="flex flex-wrap gap-2">
+            {customization.skinTone && (
+              <Badge variant="secondary" className="bg-blue-600 text-white">
+                {getSelectedOption(SKIN_TONES, customization.skinTone)?.label} Skin
+              </Badge>
+            )}
+            {customization.hairColor && (
+              <Badge variant="secondary" className="bg-green-600 text-white">
+                {getSelectedOption(HAIR_COLORS, customization.hairColor)?.label} Hair
+              </Badge>
+            )}
+            {customization.eyeColor && (
+              <Badge variant="secondary" className="bg-purple-600 text-white">
+                {getSelectedOption(EYE_COLORS, customization.eyeColor)?.label} Eyes
+              </Badge>
+            )}
+          </div>
+
+          {/* Preview Generation */}
+          <div className="text-center">
+            {previewGenerated ? (
+              <div className="space-y-2">
+                <div className="w-32 h-32 mx-auto bg-gradient-to-br from-purple-400 to-pink-400 rounded-full flex items-center justify-center">
+                  <User className="h-16 w-16 text-white" />
+                </div>
+                <p className="text-gray-300 text-sm">Character preview generated!</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="w-32 h-32 mx-auto bg-gray-700 rounded-full border-2 border-dashed border-gray-500 flex items-center justify-center">
+                  <User className="h-16 w-16 text-gray-400" />
+                </div>
+                <Button
+                  onClick={generatePreview}
+                  disabled={!customization.skinTone || !customization.hairColor || !customization.eyeColor}
+                  className="bg-purple-600 hover:bg-purple-700 text-white"
+                  data-testid="button-generate-preview"
+                >
+                  Generate Character Preview
+                </Button>
+                <p className="text-gray-400 text-xs">
+                  Select appearance traits to generate preview
+                </p>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

@@ -1,206 +1,255 @@
 import { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
-import { Play, Pause, Volume2 } from "lucide-react";
-import { useMutation } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
-
-interface VoiceOption {
-  id: string;
-  name: string;
-  description: string;
-  features?: string[];
-}
+import { Volume2, Mic, Play, Pause, Star } from "lucide-react";
 
 interface VoiceSelectionProps {
-  selectedVoice: string;
-  onVoiceChange: (voiceId: string) => void;
-  childName?: string;
-  className?: string;
+  selectedVoice?: string;
+  includeAudio?: boolean;
+  onVoiceChange: (voice: string) => void;
+  onIncludeAudioChange: (include: boolean) => void;
 }
 
-const voiceOptions: VoiceOption[] = [
+const VOICE_OPTIONS = [
   {
     id: "professional",
     name: "Professional Narrator",
-    description: "Clear, warm storytelling voice perfect for bedtime",
-    features: ["Consistent pacing", "Soothing tone", "Clear pronunciation"]
+    description: "Clear, warm storytelling voice",
+    gender: "neutral",
+    accent: "american",
+    premium: false
   },
   {
-    id: "parent",
-    name: "Parent Voice",
-    description: "Gentle, nurturing voice like a loving parent",
-    features: ["Slower pace", "Extra gentle", "Comforting tone"]
+    id: "gentle-female",
+    name: "Gentle Mother",
+    description: "Soft, nurturing female voice",
+    gender: "female",
+    accent: "american", 
+    premium: false
   },
   {
-    id: "character",
-    name: "Character Voices",
-    description: "Expressive voices with different characters",
-    features: ["Multiple characters", "Voice variations", "Engaging dialogue"]
+    id: "adventure-male",
+    name: "Adventure Guide",
+    description: "Exciting, energetic male voice",
+    gender: "male",
+    accent: "american",
+    premium: false
+  },
+  {
+    id: "british-female",
+    name: "British Storyteller",
+    description: "Elegant British female narrator",
+    gender: "female", 
+    accent: "british",
+    premium: true
+  },
+  {
+    id: "child-friendly",
+    name: "Playful Friend",
+    description: "Young, cheerful storytelling voice",
+    gender: "neutral",
+    accent: "american",
+    premium: true
   }
 ];
 
-export default function VoiceSelection({ selectedVoice, onVoiceChange, childName = "Alex", className = "" }: VoiceSelectionProps) {
-  const [playingPreview, setPlayingPreview] = useState<string | null>(null);
-  const [audioElements, setAudioElements] = useState<Record<string, HTMLAudioElement>>({});
-  const { toast } = useToast();
+export default function VoiceSelection({
+  selectedVoice = "professional",
+  includeAudio = false,
+  onVoiceChange,
+  onIncludeAudioChange
+}: VoiceSelectionProps) {
+  const [playingVoice, setPlayingVoice] = useState<string | null>(null);
 
-  const previewMutation = useMutation({
-    mutationFn: async (voiceId: string) => {
-      const response = await apiRequest("POST", "/api/voice/preview", {
-        voiceId,
-        childName
-      });
-      return response.json();
-    },
-    onSuccess: (data, voiceId) => {
-      playPreview(data.audioUrl, voiceId);
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Preview Error",
-        description: error.message || "Failed to generate voice preview",
-        variant: "destructive",
-      });
-    },
-  });
+  const selectedVoiceData = VOICE_OPTIONS.find(voice => voice.id === selectedVoice);
 
-  const playPreview = (audioUrl: string, voiceId: string) => {
-    // Stop any currently playing audio
-    Object.values(audioElements).forEach(audio => {
-      audio.pause();
-      audio.currentTime = 0;
-    });
-    setPlayingPreview(null);
-
-    // Create or get audio element
-    let audio = audioElements[voiceId];
-    if (!audio) {
-      audio = new Audio(audioUrl);
-      setAudioElements(prev => ({ ...prev, [voiceId]: audio }));
-    }
-
-    audio.onended = () => setPlayingPreview(null);
-    audio.onerror = () => {
-      setPlayingPreview(null);
-      toast({
-        title: "Playback Error",
-        description: "Failed to play audio preview",
-        variant: "destructive",
-      });
-    };
-
-    audio.play()
-      .then(() => setPlayingPreview(voiceId))
-      .catch(error => {
-        console.error("Audio play error:", error);
-        setPlayingPreview(null);
-      });
-  };
-
-  const stopPreview = (voiceId: string) => {
-    const audio = audioElements[voiceId];
-    if (audio) {
-      audio.pause();
-      audio.currentTime = 0;
-    }
-    setPlayingPreview(null);
-  };
-
-  const handlePreviewClick = (voiceId: string) => {
-    if (playingPreview === voiceId) {
-      stopPreview(voiceId);
+  const playVoicePreview = (voiceId: string) => {
+    if (playingVoice === voiceId) {
+      setPlayingVoice(null);
     } else {
-      previewMutation.mutate(voiceId);
+      setPlayingVoice(voiceId);
+      // In a real implementation, this would play an actual voice sample
+      setTimeout(() => setPlayingVoice(null), 3000); // Simulate 3-second preview
     }
   };
 
   return (
-    <div className={`space-y-6 ${className}`} data-testid="voice-selection">
-      <div className="text-center">
-        <h3 className="text-xl font-bold mb-2">Choose Your Narrator Voice</h3>
-        <p className="text-white/70">
-          Select the perfect voice to bring {childName}'s story to life
-        </p>
-      </div>
+    <div className="space-y-6" data-testid="voice-selection">
+      {/* Audio Toggle */}
+      <Card className="bg-gray-800 border-gray-600">
+        <CardHeader>
+          <CardTitle className="text-white flex items-center gap-2">
+            <Volume2 className="h-5 w-5" />
+            Audio Narration
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between">
+            <div className="space-y-1">
+              <Label htmlFor="include-audio" className="text-white font-medium">
+                Include Audio Narration
+              </Label>
+              <p className="text-gray-300 text-sm">
+                Add professional voice narration to bring the story to life
+              </p>
+            </div>
+            <Switch
+              id="include-audio"
+              checked={includeAudio}
+              onCheckedChange={onIncludeAudioChange}
+              data-testid="switch-include-audio"
+            />
+          </div>
+        </CardContent>
+      </Card>
 
-      <RadioGroup value={selectedVoice} onValueChange={onVoiceChange} className="space-y-4">
-        {voiceOptions.map((voice) => (
-          <Card 
-            key={voice.id} 
-            className={`cursor-pointer transition-all hover:bg-white/5 ${
-              selectedVoice === voice.id ? 'ring-2 ring-primary bg-primary/10' : 'bg-white/5'
-            }`}
-            onClick={() => onVoiceChange(voice.id)}
-            data-testid={`voice-option-${voice.id}`}
-          >
-            <CardHeader className="pb-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-3">
-                  <RadioGroupItem value={voice.id} id={voice.id} />
-                  <Label htmlFor={voice.id} className="cursor-pointer">
-                    <CardTitle className="text-lg">{voice.name}</CardTitle>
-                  </Label>
-                </div>
-                
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handlePreviewClick(voice.id);
-                  }}
-                  disabled={previewMutation.isPending && previewMutation.variables === voice.id}
-                  className="gap-2"
-                  data-testid={`preview-${voice.id}`}
-                >
-                  {previewMutation.isPending && previewMutation.variables === voice.id ? (
-                    <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                  ) : playingPreview === voice.id ? (
-                    <Pause className="w-4 h-4" />
-                  ) : (
-                    <Play className="w-4 h-4" />
-                  )}
-                  {playingPreview === voice.id ? "Stop" : "Preview"}
-                </Button>
-              </div>
-              
-              <CardDescription className="ml-7">
-                {voice.description}
-              </CardDescription>
-            </CardHeader>
-            
-            {voice.features && (
-              <CardContent className="pt-0 ml-7">
-                <div className="flex flex-wrap gap-2">
-                  {voice.features.map((feature, index) => (
-                    <span
-                      key={index}
-                      className="text-xs bg-white/10 text-white/80 px-2 py-1 rounded-full"
-                      data-testid={`feature-${voice.id}-${index}`}
-                    >
-                      {feature}
-                    </span>
+      {/* Voice Selection */}
+      {includeAudio && (
+        <Card className="bg-gray-800 border-gray-600">
+          <CardHeader>
+            <CardTitle className="text-white flex items-center gap-2">
+              <Mic className="h-5 w-5" />
+              Choose Voice
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Voice Selector */}
+            <div className="space-y-2">
+              <Label className="text-white text-sm font-medium">
+                Narrator Voice
+              </Label>
+              <Select value={selectedVoice} onValueChange={onVoiceChange}>
+                <SelectTrigger className="bg-gray-700 border-gray-600 text-white" data-testid="select-voice">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="bg-gray-800 border-gray-600">
+                  {VOICE_OPTIONS.map(voice => (
+                    <SelectItem key={voice.id} value={voice.id} className="text-white">
+                      <div className="flex items-center gap-2">
+                        <span>{voice.name}</span>
+                        {voice.premium && (
+                          <Star className="h-3 w-3 text-yellow-400" />
+                        )}
+                      </div>
+                    </SelectItem>
                   ))}
-                </div>
-              </CardContent>
-            )}
-          </Card>
-        ))}
-      </RadioGroup>
+                </SelectContent>
+              </Select>
+            </div>
 
-      <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4 text-center">
-        <div className="flex items-center justify-center gap-2 mb-2">
-          <Volume2 className="w-5 h-5 text-blue-400" />
-          <span className="font-semibold text-blue-400">Audio Feature</span>
-        </div>
-        <p className="text-sm text-white/80">
-          Your story will include character voice variations, making each character unique and engaging for {childName}.
-        </p>
-      </div>
+            {/* Selected Voice Details */}
+            {selectedVoiceData && (
+              <Card className="bg-gray-700 border-gray-600">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <h4 className="text-white font-medium">
+                          {selectedVoiceData.name}
+                        </h4>
+                        {selectedVoiceData.premium && (
+                          <Badge className="bg-yellow-600 text-white text-xs">
+                            Premium
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-gray-300 text-sm">
+                        {selectedVoiceData.description}
+                      </p>
+                      <div className="flex gap-2 mt-2">
+                        <Badge variant="outline" className="text-gray-300 border-gray-500 text-xs">
+                          {selectedVoiceData.gender}
+                        </Badge>
+                        <Badge variant="outline" className="text-gray-300 border-gray-500 text-xs">
+                          {selectedVoiceData.accent}
+                        </Badge>
+                      </div>
+                    </div>
+                    
+                    <Button
+                      onClick={() => playVoicePreview(selectedVoiceData.id)}
+                      variant="outline"
+                      size="sm"
+                      className="border-gray-500 text-gray-300 hover:bg-gray-600"
+                      data-testid={`button-play-${selectedVoiceData.id}`}
+                    >
+                      {playingVoice === selectedVoiceData.id ? (
+                        <>
+                          <Pause className="h-4 w-4 mr-1" />
+                          Playing...
+                        </>
+                      ) : (
+                        <>
+                          <Play className="h-4 w-4 mr-1" />
+                          Preview
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Voice Preview Grid */}
+            <div className="space-y-2">
+              <Label className="text-white text-sm font-medium">
+                All Available Voices
+              </Label>
+              <div className="grid grid-cols-1 gap-2 max-h-64 overflow-y-auto">
+                {VOICE_OPTIONS.map(voice => (
+                  <div
+                    key={voice.id}
+                    className={`p-3 rounded border cursor-pointer transition-colors ${
+                      selectedVoice === voice.id 
+                        ? 'bg-purple-600/30 border-purple-500' 
+                        : 'bg-gray-700 border-gray-600 hover:bg-gray-600'
+                    }`}
+                    onClick={() => onVoiceChange(voice.id)}
+                    data-testid={`voice-option-${voice.id}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-white text-sm font-medium">
+                            {voice.name}
+                          </span>
+                          {voice.premium && (
+                            <Star className="h-3 w-3 text-yellow-400" />
+                          )}
+                        </div>
+                        <p className="text-gray-300 text-xs mt-1">
+                          {voice.description}
+                        </p>
+                      </div>
+                      
+                      <Button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          playVoicePreview(voice.id);
+                        }}
+                        variant="ghost"
+                        size="sm"
+                        className="text-gray-400 hover:text-white p-1 h-8 w-8"
+                        data-testid={`preview-${voice.id}`}
+                      >
+                        {playingVoice === voice.id ? (
+                          <Pause className="h-3 w-3" />
+                        ) : (
+                          <Play className="h-3 w-3" />
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

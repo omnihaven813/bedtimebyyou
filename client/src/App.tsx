@@ -15,6 +15,7 @@ import VoiceCloning from "@/pages/voice-cloning";
 import Achievements from "@/pages/achievements";
 import UnlimitedStories from "@/pages/unlimited-stories";
 import StoryOutput from "@/pages/story-output";
+import StoryWizard from "@/pages/story-wizard";
 import NotFound from "@/pages/not-found";
 import ProgressStepper from "@/components/progress-stepper";
 import Navigation from "@/components/navigation";
@@ -44,6 +45,7 @@ function Router() {
           <Route path="/achievements" component={Achievements} />
           <Route path="/unlimited-stories" component={UnlimitedStories} />
           <Route path="/story-output/:orderId" component={StoryOutput} />
+          <Route path="/story-wizard" component={StoryWizard} />
           <Route component={NotFound} />
         </Switch>
       </div>

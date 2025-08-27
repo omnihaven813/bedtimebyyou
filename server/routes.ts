@@ -391,6 +391,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Generate story preview for wizard
+  app.post("/api/generate-story-preview", async (req, res) => {
+    // Set explicit JSON response headers to prevent Vite interference
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Cache-Control', 'no-cache');
+    
+    try {
+      const { childName, age, interests, tone, skinTone, hairColor, eyeColor, culturalElements, educationalTheme } = req.body;
+
+      // Generate preview using OpenAI
+      const prompt = `Generate a story preview for a ${age}-year-old child named ${childName} who loves ${interests}. 
+      Tone: ${tone}. Educational theme: ${educationalTheme || 'none'}.
+      Character appearance: ${skinTone} skin, ${hairColor} hair, ${eyeColor} eyes.
+      ${culturalElements ? `Cultural elements: ${culturalElements}` : ''}
+      
+      Return JSON with:
+      - storyTitle: A catchy title
+      - storyPreview: 2-3 sentences showing the story beginning
+      - characterDescription: How the character looks and acts
+      - settingDescription: The magical world and mood
+      - mood: Overall feeling of the story`;
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "system",
+            content: "You are a children's story writer. Create engaging, age-appropriate previews that capture parents' imagination. Respond only with valid JSON."
+          },
+          {
+            role: "user",
+            content: prompt
+          }
+        ],
+        response_format: { type: "json_object" },
+        max_tokens: 500
+      });
+
+      const previewData = JSON.parse(response.choices[0].message.content);
+      res.json(previewData);
+
+    } catch (error: any) {
+      console.error('Error generating story preview:', error);
+      res.status(500).json({ message: "Error generating preview: " + error.message });
+    }
+  });
+
   // Submit story details and generate story
   app.post("/api/submit-story-form", async (req, res) => {
     try {
