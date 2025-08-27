@@ -148,6 +148,7 @@ export const storyOrders = pgTable("story_orders", {
   lastSharedAt: timestamp("last_shared_at"), // Last sharing timestamp
   subscriptionId: text("subscription_id"), // Stripe subscription ID for monthly plans
   isUnlimitedSubscriber: boolean("is_unlimited_subscriber").default(false), // Track unlimited subscribers
+  refCode: varchar("ref_code", { length: 50 }), // Referral code used for this order
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
 });
 
@@ -364,3 +365,24 @@ export type UserAchievement = typeof userAchievements.$inferSelect;
 export type InsertUserAchievement = typeof userAchievements.$inferInsert;
 export type UserStats = typeof userStats.$inferSelect;
 export type InsertUserStats = typeof userStats.$inferInsert;
+
+// Referrals table for tracking referral codes and rewards
+export const referrals = pgTable("referrals", {
+  id: text("id").primaryKey().default(sql`gen_random_uuid()`),
+  refCode: varchar("ref_code", { length: 50 }).notNull(),
+  referrerUserId: text("referrer_user_id").references(() => users.id),
+  referredOrderId: text("referred_order_id").references(() => storyOrders.id),
+  rewardIssued: boolean("reward_issued").default(false),
+  rewardType: varchar("reward_type", { length: 50 }), // "stripe_promo", "free_illustration"
+  rewardValue: varchar("reward_value", { length: 100 }), // Promo code ID or description
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const referralsRelations = relations(referrals, ({ one }) => ({
+  referrerUser: one(users, { fields: [referrals.referrerUserId], references: [users.id] }),
+  referredOrder: one(storyOrders, { fields: [referrals.referredOrderId], references: [storyOrders.id] }),
+}));
+
+export type Referral = typeof referrals.$inferSelect;
+export type InsertReferral = typeof referrals.$inferInsert;

@@ -203,6 +203,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`Purchase event tracked for order ${order.id}: $${session.amount_total/100} ${session.currency}`);
     }
 
+    // Handle referral tracking for paid orders
+    if (!isFreeStample && session.amount_total && session.amount_total > 0) {
+      const refCode = session.metadata?.ref_code;
+      console.log('Checking for referral code in session metadata:', refCode);
+      if (refCode) {
+        await handleReferralReward(refCode, order.id, user.id, customerEmail);
+      }
+    }
+
     // Send story ready email
     try {
       const parentName = session.customer_details?.name || "";
@@ -2405,6 +2414,145 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
+  // **REFERRAL SYSTEM FUNCTIONS**
+  
+  async function handleReferralReward(refCode: string, orderId: string, referredUserId: string, referredEmail: string) {
+    try {
+      console.log(`Processing referral for code: ${refCode}, order: ${orderId}`);
+      
+      // First, find if this ref code belongs to an existing user
+      const referrerUser = await storage.getUserByRefCode(refCode);
+      
+      if (!referrerUser) {
+        console.log(`No referrer found for code: ${refCode}`);
+        return;
+      }
+
+      // Create referral record
+      const referral = await storage.createReferral({
+        refCode,
+        referrerUserId: referrerUser.id,
+        referredOrderId: orderId,
+        rewardIssued: false,
+        rewardType: null,
+        rewardValue: null,
+      });
+
+      console.log(`Referral record created: ${referral.id}`);
+
+      // Check if referrer has reached reward threshold (1 successful referral)
+      const referrerReferralCount = await storage.getReferralCountForUser(referrerUser.id);
+      
+      if (referrerReferralCount >= 1 && !referral.rewardIssued) {
+        // Issue reward - create Stripe promotion code for free illustration
+        const rewardPromoCode = await createIllustrationPromoCode(referrerUser.email || referrerUser.id);
+        
+        if (rewardPromoCode) {
+          // Update referral with reward info
+          await storage.updateReferral(referral.id, {
+            rewardIssued: true,
+            rewardType: 'stripe_promo',
+            rewardValue: rewardPromoCode.id,
+          });
+
+          // Send reward email to referrer
+          await sendReferralRewardEmail(referrerUser.email, rewardPromoCode.code, refCode);
+          
+          console.log(`Reward issued to referrer ${referrerUser.email}: ${rewardPromoCode.code}`);
+        }
+      }
+    } catch (error) {
+      console.error('Error handling referral reward:', error);
+    }
+  }
+
+  async function createIllustrationPromoCode(referrerIdentifier: string): Promise<any> {
+    try {
+      if (!process.env.STRIPE_SECRET_KEY || !process.env.PRICE_ILLUSTRATIONS) {
+        console.log('Stripe or illustration price not configured for referral rewards');
+        return null;
+      }
+
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+      
+      // Create a 100% discount coupon for illustrations
+      const coupon = await stripe.coupons.create({
+        percent_off: 100,
+        duration: 'once',
+        max_redemptions: 1,
+        name: `Referral Reward - ${referrerIdentifier}`,
+      });
+
+      // Create promotion code
+      const promoCode = await stripe.promotionCodes.create({
+        coupon: coupon.id,
+        code: `REF${Date.now()}`, // Generate unique code
+        max_redemptions: 1,
+        restrictions: {
+          first_time_transaction: false,
+        },
+      });
+
+      return promoCode;
+    } catch (error) {
+      console.error('Error creating illustration promo code:', error);
+      return null;
+    }
+  }
+
+  async function sendReferralRewardEmail(email: string, promoCode: string, refCode: string) {
+    try {
+      const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: #6366F1;">🎉 Your referral reward is ready!</h2>
+          <p>Congratulations! Someone used your referral code <strong>${refCode}</strong> to create their first magical bedtime story.</p>
+          
+          <p>As a thank you, here's your free illustration upgrade code:</p>
+          <div style="background: #F3F4F6; padding: 20px; text-align: center; margin: 20px 0; border-radius: 8px;">
+            <h3 style="color: #1F2937; margin: 0; font-size: 24px;">${promoCode}</h3>
+          </div>
+          
+          <p>Use this code at checkout to get a <strong>free illustrated cover</strong> on your next story!</p>
+          
+          <p style="color: #6B7280; font-size: 14px; margin-top: 30px;">
+            Keep sharing your referral code to help more families discover the magic of personalized bedtime stories.
+          </p>
+          
+          <p>Happy storytelling!</p>
+          <p>The Bedtime by You Team</p>
+        </div>
+      `;
+
+      await sendEmail({
+        to: email,
+        subject: 'Your referral reward is ready 🎉',
+        html
+      });
+    } catch (error) {
+      console.error('Error sending referral reward email:', error);
+    }
+  }
+
+  // **USER REFERRAL ENDPOINTS**
+  
+  app.get("/api/user/referrals", async (req, res) => {
+    try {
+      // For now, return stub data since we're using MemStorage
+      const stubReferralData = {
+        refCode: "DEMO123", // In real implementation, this would be user-specific
+        totalReferrals: 0,
+        pendingRewards: 0,
+        issuedRewards: 0,
+        recentReferrals: []
+      };
+      
+      res.json(stubReferralData);
+    } catch (error) {
+      console.error("Error retrieving user referrals:", error);
+      res.status(500).json({ error: "Failed to retrieve referral data" });
+    }
+  });
+  
   // **ANALYTICS ENDPOINTS**
 
   // In-memory analytics event buffer for admin debug

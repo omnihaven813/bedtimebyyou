@@ -9,6 +9,14 @@ The app offers multiple story formats: single illustrated stories ($7), 3-story 
 Key features include enhanced story collections system with detailed previews, story rewriting capabilities, subscription integration, and comprehensive story creation flows. The collections section showcases story variety with rich previews and enables direct story creation for paid users and subscribers. The app follows a user journey: Free trial → collections preview → subscription/purchase → story customization → generation → viewing/rewriting.
 
 ### Recent Status Update (August 27, 2025)
+**REFERRAL SYSTEM & ADMIN DASHBOARD IMPLEMENTATION IN PROGRESS**
+- 🔄 **Database Schema**: Added referrals table and refCode field to story orders
+- 🔄 **Referral Tracking**: Client-side URL parameter capture and localStorage persistence
+- 🔄 **Webhook Integration**: Referral reward processing on successful purchases
+- 🔄 **Admin Dashboard**: Comprehensive admin panel for referral management and analytics debug
+- 🔄 **Legal Pages**: Terms of service and privacy policy completed
+- 🔄 **Reward System**: Stripe promotion code generation for referral rewards
+
 **ANALYTICS & CONVERSION TRACKING COMPLETED**
 - ✅ **GA4 + Meta Pixel Integration**: Comprehensive funnel tracking with page views, leads, and purchases
 - ✅ **Analytics Library**: Event tracking infrastructure with client-side initialization and server-side sync

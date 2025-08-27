@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useEffect } from "react";
 import { initGA4, initMetaPixel } from "./lib/analytics";
 import { useAnalytics } from "./hooks/use-analytics";
+import { checkAndStoreReferralFromURL } from "./lib/referrals";
 import Home from "@/pages/home";
 import Checkout from "@/pages/checkout";
 import StoryForm from "@/pages/story-form";
@@ -23,6 +24,10 @@ import NotFound from "@/pages/not-found";
 import Account from "@/pages/account";
 import EpisodesToday from "@/pages/episodes-today";
 import PaymentConfirmation from "@/pages/payment-confirmation";
+import Referrals from "@/pages/referrals";
+import AdminPanel from "@/pages/admin-panel";
+import TermsOfService from "@/pages/terms-of-service";
+import PrivacyPolicy from "@/pages/privacy-policy";
 import ProgressStepper from "@/components/progress-stepper";
 import Navigation from "@/components/navigation";
 import { AuthProvider } from "@/components/auth-provider";
@@ -58,6 +63,10 @@ function Router() {
           <Route path="/payment-confirmation" component={PaymentConfirmation} />
           <Route path="/account" component={Account} />
           <Route path="/episodes/today" component={EpisodesToday} />
+          <Route path="/referrals" component={Referrals} />
+          <Route path="/admin" component={AdminPanel} />
+          <Route path="/terms" component={TermsOfService} />
+          <Route path="/privacy" component={PrivacyPolicy} />
           <Route component={NotFound} />
         </Switch>
       </div>
@@ -66,14 +75,18 @@ function Router() {
 }
 
 function App() {
-  // Initialize analytics when app loads
+  // Initialize analytics and check for referral codes
   useEffect(() => {
+    // Initialize analytics
     if (import.meta.env.VITE_GA4_ID || import.meta.env.VITE_META_PIXEL_ID) {
       initGA4();
       initMetaPixel();
     } else {
       console.log('Analytics not configured - set VITE_GA4_ID and VITE_META_PIXEL_ID to enable tracking');
     }
+    
+    // Check for referral code in URL
+    checkAndStoreReferralFromURL();
   }, []);
 
   return (
