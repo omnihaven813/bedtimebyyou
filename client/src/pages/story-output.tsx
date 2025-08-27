@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { Link } from "wouter";
 import { ShareStoryDialog } from "@/components/share-story-dialog";
+import AudioPlayer from "@/components/audio-player";
 
 interface StoryOrder {
   id: string;
@@ -84,6 +85,32 @@ export default function StoryOutput() {
       toast({
         title: "Rewrite Failed",
         description: "Failed to start story rewrite. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Audio generation mutation
+  const audioMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", `/api/story/generate-audio`, {
+        storyId: orderId,
+        voiceType: "professional",
+        childGender: "child"
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Audio Generated",
+        description: "Your story narration is ready to play!",
+      });
+      queryClient.invalidateQueries({ queryKey: ['/api/story-orders', orderId] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Audio Generation Failed",
+        description: "Failed to generate audio narration. Please try again.",
         variant: "destructive",
       });
     },
@@ -235,7 +262,7 @@ export default function StoryOutput() {
                   </Button>
 
                   <ShareStoryDialog 
-                    orderId={orderId}
+                    orderId={orderId || ""}
                     storyTitle={storyTitle}
                     childName={order.childName}
                   />
@@ -249,6 +276,22 @@ export default function StoryOutput() {
                     <Download className="w-4 h-4 mr-2" />
                     Print Story
                   </Button>
+
+                  {!order.audioUrl && (
+                    <Button 
+                      onClick={() => audioMutation.mutate()}
+                      disabled={audioMutation.isPending}
+                      className="bg-purple-600 hover:bg-purple-700"
+                      data-testid="generate-audio-button"
+                    >
+                      {audioMutation.isPending ? (
+                        <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                      ) : (
+                        <Volume2 className="w-4 h-4 mr-2" />
+                      )}
+                      {audioMutation.isPending ? "Generating..." : "Generate Audio"}
+                    </Button>
+                  )}
 
                   {order.canRewrite && (
                     <Dialog open={rewriteDialogOpen} onOpenChange={setRewriteDialogOpen}>
@@ -306,20 +349,18 @@ export default function StoryOutput() {
                     </Dialog>
                   )}
 
-                  {order.audioUrl && (
-                    <Button 
-                      variant="outline"
-                      className="bg-white/10 border-white/20 text-white hover:bg-white/20"
-                      onClick={() => {
-                        const audio = new Audio(order.audioUrl);
-                        audio.play();
-                      }}
-                      data-testid="play-audio-button"
-                    >
-                      <Volume2 className="w-4 h-4 mr-2" />
-                      Play Audio
-                    </Button>
-                  )}
+                </div>
+
+                {/* Audio Player */}
+                {order.audioUrl && (
+                  <div className="mt-8">
+                    <AudioPlayer 
+                      audioUrl={order.audioUrl}
+                      title={`${storyTitle} - Audio Narration`}
+                      className="bg-gradient-to-br from-purple-500/20 to-blue-500/20"
+                    />
+                  </div>
+                )}
                 </div>
               </div>
 
@@ -424,7 +465,6 @@ export default function StoryOutput() {
             </div>
           </div>
         </div>
-      </div>
-    </>
-  );
-}
+      </>
+    );
+  }

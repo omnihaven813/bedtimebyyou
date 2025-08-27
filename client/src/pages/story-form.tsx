@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import CharacterCustomizationComponent from "@/components/character-customization";
+import VoiceSelection from "@/components/voice-selection";
 import { SparklesIcon, BookOpen, Heart, Mic, Users, GraduationCap, Zap } from "lucide-react";
 
 export default function StoryForm() {
@@ -328,12 +329,12 @@ export default function StoryForm() {
                   />
                 </div>
 
-                <div className="grid gap-6 md:grid-cols-2 mt-6">
+                <div className="mt-6">
                   <FormField
                     control={form.control}
                     name="includeAudio"
                     render={({ field }) => (
-                      <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                      <FormItem className="flex flex-row items-center space-x-3 space-y-0 mb-6">
                         <FormControl>
                           <Checkbox
                             checked={field.value}
@@ -347,7 +348,7 @@ export default function StoryForm() {
                             Include Audio Narration
                           </FormLabel>
                           <FormDescription className="text-white/60">
-                            AI-generated voice narration for your story
+                            AI-generated voice narration with character variations
                           </FormDescription>
                         </div>
                         <FormMessage />
@@ -355,31 +356,22 @@ export default function StoryForm() {
                     )}
                   />
 
-                  <FormField
-                    control={form.control}
-                    name="voiceType"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel data-testid="label-voice-type">Narrator Voice</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                          <FormControl>
-                            <SelectTrigger className="bg-white/10 border-white/20 text-white" data-testid="select-voice-type">
-                              <SelectValue placeholder="Choose narrator" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="professional">🎭 Professional Narrator</SelectItem>
-                            <SelectItem value="parent">👪 Parent Voice Clone</SelectItem>
-                            <SelectItem value="character">🎪 Story Character Voice</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormDescription className="text-white/60">
-                          Who tells the story?
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  {form.watch('includeAudio') && (
+                    <FormField
+                      control={form.control}
+                      name="voiceType"
+                      render={({ field }) => (
+                        <FormItem>
+                          <VoiceSelection
+                            selectedVoice={field.value}
+                            onVoiceChange={field.onChange}
+                            childName={form.watch('childName') || 'Alex'}
+                            className="mt-4"
+                          />
+                        </FormItem>
+                      )}
+                    />
+                  )}
                 </div>
               </div>
 

@@ -1,4 +1,5 @@
 import type { Express } from "express";
+import express from "express";
 import { createServer, type Server } from "http";
 import Stripe from "stripe";
 import OpenAI from "openai";
@@ -1503,6 +1504,74 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       res.status(500).json({ error: "Failed to create story" });
     }
   });
+
+  // Audio narration routes
+  app.post("/api/voice/preview", async (req, res) => {
+    try {
+      const { voiceId, childName = "Alex" } = req.body;
+      
+      const { audioService } = await import("./audioService");
+      const audioUrl = await audioService.generateVoicePreview(voiceId, childName);
+      
+      res.json({ audioUrl });
+    } catch (error: any) {
+      console.error("Voice preview error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/voice/options", async (req, res) => {
+    try {
+      const { audioService } = await import("./audioService");
+      const voices = audioService.getAvailableVoices();
+      
+      res.json(voices);
+    } catch (error: any) {
+      console.error("Error fetching voice options:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/story/generate-audio", async (req, res) => {
+    try {
+      const { storyId, voiceType = "professional", childGender } = req.body;
+      
+      // Get story from storage
+      const story = await storage.getStoryOrder(storyId);
+      if (!story) {
+        return res.status(404).json({ error: "Story not found" });
+      }
+
+      if (!story.storyContent) {
+        return res.status(400).json({ error: "Story content not available" });
+      }
+
+      const { audioService } = await import("./audioService");
+      
+      // Generate audio narration with character voices
+      const audioUrl = await audioService.generateStoryNarration(
+        story.storyContent,
+        story.childName,
+        voiceType,
+        childGender
+      );
+
+      // Update story with audio URL
+      await storage.updateStoryOrder(storyId, { audioUrl });
+
+      res.json({ 
+        audioUrl,
+        message: "Audio narration generated successfully"
+      });
+
+    } catch (error: any) {
+      console.error("Story audio generation error:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Serve static audio files
+  app.use('/uploads/audio', express.static(path.join(process.cwd(), 'uploads', 'audio')));
 
   const httpServer = createServer(app);
   return httpServer;
