@@ -18,6 +18,8 @@ import {
   generatePendingEpisodes, 
   getSeriesStatus 
 } from './episodicEngine';
+import { sendEmail } from "../lib/email.js";
+import { compile, templates } from "../lib/template.js";
 import { 
   sendPaymentConfirmedEmail, 
   sendMagicLinkEmail 
@@ -65,6 +67,15 @@ const upload = multer({
 // Add STRIPE_WEBHOOK_SECRET to required env vars
 if (!process.env.STRIPE_WEBHOOK_SECRET) {
   console.warn('Warning: STRIPE_WEBHOOK_SECRET not set - webhook signature verification disabled');
+}
+
+// Admin guard middleware
+function adminGuard(req: any, res: any, next: any) {
+  const adminToken = req.headers['x-admin-token'];
+  if (!process.env.ADMIN_TOKEN || adminToken !== process.env.ADMIN_TOKEN) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  next();
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -161,7 +172,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
 
     // Create order record with 'paid' status
-    await webhookStorage.createOrder({
+    const order = await webhookStorage.createOrder({
       userId: user.id,
       stripeSessionId: session.id,
       stripeCustomerId: session.customer as string,
@@ -171,6 +182,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
 
     console.log(`Order created for user ${user.email} (${user.id})`);
+
+    // Send story ready email
+    try {
+      const parentName = session.customer_details?.name || "";
+      const childName = session.metadata?.childName || "your child";
+      const downloadUrl = `${process.env.APP_URL}/download?orderId=${order.id}`;
+      const accountUrl = `${process.env.APP_URL}/account`;
+      
+      const html = compile(templates.storyReady, { 
+        parentName, 
+        childName, 
+        downloadUrl, 
+        accountUrl 
+      });
+      
+      await sendEmail({ 
+        to: customerEmail, 
+        subject: "Your bedtime story is ready ✨", 
+        html 
+      });
+      
+      console.log(`Story ready email sent to ${customerEmail}`);
+    } catch (emailError) {
+      console.error('Failed to send story ready email:', emailError);
+      // Don't fail the webhook for email errors
+    }
   }
 
   async function handleInvoicePaymentSucceeded(invoice: Stripe.Invoice) {
@@ -199,6 +236,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
 
     console.log(`Subscription activated for user ${user.email}`);
+
+    // Send Episode 1 email for subscription first payment
+    try {
+      const childName = subscriptionObject.metadata?.childName || "your child";
+      const episodeUrl = `${process.env.APP_URL}/episodes/today`;
+      const seriesStatusUrl = `${process.env.APP_URL}/series/status`;
+      
+      const html = compile(templates.episode1, { 
+        childName, 
+        episodeUrl, 
+        seriesStatusUrl 
+      });
+      
+      await sendEmail({ 
+        to: invoice.customer_email, 
+        subject: "Episode 1 is ready for tonight 🌙", 
+        html 
+      });
+      
+      console.log(`Episode 1 email sent to ${invoice.customer_email}`);
+    } catch (emailError) {
+      console.error('Failed to send episode 1 email:', emailError);
+      // Don't fail the webhook for email errors
+    }
   }
 
   async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
@@ -2187,6 +2248,85 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     } catch (error) {
       console.error('Cron tick error:', error);
       res.status(500).json({ error: 'Cron execution failed' });
+    }
+  });
+
+  // **ADMIN EMAIL ENDPOINTS**
+  
+  // Admin email preview
+  app.get('/admin/email-preview', adminGuard, (req, res) => {
+    try {
+      const { type, demo } = req.query;
+      
+      if (!type || !templates[type as keyof typeof templates]) {
+        return res.status(400).json({ error: 'Invalid or missing template type' });
+      }
+      
+      // Sample data for demo previews
+      const sampleData = {
+        storyReady: {
+          parentName: "Sarah",
+          childName: "Emma",
+          downloadUrl: `${process.env.APP_URL}/download?orderId=demo123`,
+          accountUrl: `${process.env.APP_URL}/account`
+        },
+        episode1: {
+          childName: "Emma",
+          episodeUrl: `${process.env.APP_URL}/episodes/today`,
+          seriesStatusUrl: `${process.env.APP_URL}/series/status`
+        },
+        magicLink: {
+          magicLinkUrl: `${process.env.APP_URL}/auth/callback?token=demo-magic-link-token`
+        },
+        finale: {
+          childName: "Emma",
+          finalePdfUrl: `${process.env.APP_URL}/download/finale?seriesId=demo`,
+          lessonsUrl: `${process.env.APP_URL}/lessons/series-demo`,
+          subscribeUrl: `${process.env.APP_URL}/subscribe`
+        }
+      };
+      
+      const template = templates[type as keyof typeof templates];
+      const data = demo === '1' ? sampleData[type as keyof typeof sampleData] : {};
+      const html = compile(template, data);
+      
+      res.setHeader('Content-Type', 'text/html');
+      res.send(html);
+    } catch (error) {
+      console.error('Email preview error:', error);
+      res.status(500).json({ error: 'Preview generation failed' });
+    }
+  });
+  
+  // Admin email send
+  app.post('/admin/email-send', adminGuard, async (req, res) => {
+    try {
+      const { to, type, data } = req.body;
+      
+      if (!to || !type || !templates[type as keyof typeof templates]) {
+        return res.status(400).json({ error: 'Missing required fields: to, type' });
+      }
+      
+      const template = templates[type as keyof typeof templates];
+      const html = compile(template, data || {});
+      
+      const subjects = {
+        storyReady: "Your bedtime story is ready ✨",
+        episode1: "Episode 1 is ready for tonight 🌙", 
+        magicLink: "One tap to sign in to Bedtime By You",
+        finale: "Your grand finale is here 🎉 + Lessons to keep"
+      };
+      
+      await sendEmail({ 
+        to, 
+        subject: subjects[type as keyof typeof subjects] || "Test Email",
+        html 
+      });
+      
+      res.json({ ok: true, message: `Email sent to ${to}` });
+    } catch (error) {
+      console.error('Admin email send error:', error);
+      res.status(500).json({ error: 'Email send failed' });
     }
   });
 

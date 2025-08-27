@@ -1,0 +1,139 @@
+Goal
+If the email template system doesn’t exist, create it. If it does, keep existing files. Then integrate SendGrid emails at the right events and add safe admin preview/send endpoints.
+
+Pre-reqs (assume already configured)
+- SENDGRID_API_KEY, FROM_EMAIL, FROM_NAME, (optional) REPLY_TO_EMAIL, APP_URL envs set
+- /lib/email.js exists with initEmail() and sendEmail() (no-op allowed if missing API key)
+- Stripe webhooks & entitlement already implemented
+
+Part A — Minimal template renderer + HTML templates (idempotent)
+1) Create file /lib/template.js IF NOT PRESENT with EXACT content:
+------------------------------------------------
+import { readFileSync, existsSync } from "fs";
+
+export function compile(tpl, data = {}) {
+  return tpl.replace(/{{\s*([\w.]+)\s*}}/g, (_, key) => {
+    const v = data[key];
+    return (v === undefined || v === null) ? "" : String(v);
+  });
+}
+
+export const templates = {
+  storyReady: existsSync("emails/storyReady.html") ? readFileSync("emails/storyReady.html", "utf8") : "",
+  episode1:   existsSync("emails/episode1.html")  ? readFileSync("emails/episode1.html", "utf8")  : "",
+  magicLink:  existsSync("emails/magicLink.html") ? readFileSync("emails/magicLink.html", "utf8") : "",
+  finale:     existsSync("emails/finale.html")    ? readFileSync("emails/finale.html", "utf8")    : "",
+};
+------------------------------------------------
+
+2) Create folder /emails if missing. For each file below, ONLY create it if it does not exist yet. If it exists, leave it unchanged.
+
+Create /emails/storyReady.html IF MISSING with EXACT content:
+------------------------------------------------
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><meta charset="UTF-8"><title>Story Ready</title></head>
+<body style="margin:0;padding:0;background:#0f1226;font-family:Arial,Helvetica,sans-serif;color:#eaeaff;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#0f1226;">
+<tr><td align="center" style="padding:24px;">
+<table role="presentation" width="100%" style="max-width:640px;background:#161a3a;border-radius:12px;border:1px solid #2b2f66;">
+<tr><td style="padding:24px 24px 8px 24px;"><h1 style="margin:0;color:#fff;font-size:22px;">Your bedtime story is ready ✨</h1>
+<p style="margin:12px 0 0 0;color:#cfd3ff;">{{parentName}}, your personalized story starring <strong>{{childName}}</strong> is ready to read tonight.</p></td></tr>
+<tr><td align="center" style="padding:20px;"><a href="{{downloadUrl}}" style="display:inline-block;background:linear-gradient(135deg,#7c5cff,#3fd0c9);color:#0b0b1a;text-decoration:none;font-weight:bold;padding:12px 18px;border-radius:10px;">Download Story PDF</a></td></tr>
+<tr><td style="padding:0 24px 16px 24px;"><p style="color:#aeb0d9;margin:0;">Tip: Save it to your phone or tablet. You can always find it again in your <a href="{{accountUrl}}" style="color:#3fd0c9;">account</a>.</p></td></tr>
+<tr><td style="padding:0 24px 24px 24px;color:#9ea1c8;font-size:12px;border-top:1px solid #2b2f66;"><p style="margin:12px 0 0 0;">If you didn’t make this purchase, reply to this email and we’ll help right away.</p></td></tr>
+</table><p style="color:#8d90c2;font-size:12px;margin:12px;">© Bedtime By You</p></td></tr></table></body></html>
+------------------------------------------------
+
+Create /emails/episode1.html IF MISSING with EXACT content:
+------------------------------------------------
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><meta charset="UTF-8"><title>Episode 1</title></head>
+<body style="margin:0;padding:0;background:#0f1226;font-family:Arial,Helvetica,sans-serif;color:#eaeaff;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#0f1226;">
+<tr><td align="center" style="padding:24px;">
+<table role="presentation" width="100%" style="max-width:640px;background:#161a3a;border-radius:12px;border:1px solid #2b2f66;">
+<tr><td style="padding:24px 24px 8px 24px;"><h1 style="margin:0;color:#fff;font-size:22px;">Episode 1 is ready for tonight 🌙</h1>
+<p style="margin:12px 0 0 0;color:#cfd3ff;">The adventure starring <strong>{{childName}}</strong> begins now. Each night ends with a cozy cliffhanger—tomorrow brings the next chapter.</p></td></tr>
+<tr><td align="center" style="padding:20px;"><a href="{{episodeUrl}}" style="display:inline-block;background:linear-gradient(135deg,#7c5cff,#3fd0c9);color:#0b0b1a;text-decoration:none;font-weight:bold;padding:12px 18px;border-radius:10px;">Read Episode 1</a></td></tr>
+<tr><td style="padding:0 24px 16px 24px;"><p style="color:#aeb0d9;margin:0;">Track progress & next drop time on your <a href="{{seriesStatusUrl}}" style="color:#3fd0c9;">Series Status</a> page.</p></td></tr>
+<tr><td style="padding:0 24px 24px 24px;color:#9ea1c8;font-size:12px;border-top:1px solid #2b2f66;"><p style="margin:12px 0 0 0;">Missed an email? Episodes live in your account anytime.</p></td></tr>
+</table><p style="color:#8d90c2;font-size:12px;margin:12px;">© Bedtime By You</p></td></tr></table></body></html>
+------------------------------------------------
+
+Create /emails/magicLink.html IF MISSING with EXACT content:
+------------------------------------------------
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><meta charset="UTF-8"><title>Magic Link</title></head>
+<body style="margin:0;padding:0;background:#0f1226;font-family:Arial,Helvetica,sans-serif;color:#eaeaff;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#0f1226;">
+<tr><td align="center" style="padding:24px;">
+<table role="presentation" width="100%" style="max-width:640px;background:#161a3a;border-radius:12px;border:1px solid #2b2f66;">
+<tr><td style="padding:24px 24px 8px 24px;"><h1 style="margin:0;color:#fff;font-size:22px;">Sign in with one tap</h1>
+<p style="margin:12px 0 0 0;color:#cfd3ff;">Tap the button below to sign in instantly. No password needed.</p></td></tr>
+<tr><td align="center" style="padding:20px;"><a href="{{magicLinkUrl}}" style="display:inline-block;background:linear-gradient(135deg,#7c5cff,#3fd0c9);color:#0b0b1a;text-decoration:none;font-weight:bold;padding:12px 18px;border-radius:10px;">Sign me in</a></td></tr>
+<tr><td style="padding:0 24px 24px 24px;color:#9ea1c8;font-size:12px;border-top:1px solid #2b2f66;"><p style="margin:12px 0 0 0;">If you didn’t request this, ignore this email.</p></td></tr>
+</table><p style="color:#8d90c2;font-size:12px;margin:12px;">© Bedtime By You</p></td></tr></table></body></html>
+------------------------------------------------
+
+Create /emails/finale.html IF MISSING with EXACT content:
+------------------------------------------------
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"/><meta charset="UTF-8"><title>Finale</title></head>
+<body style="margin:0;padding:0;background:#0f1226;font-family:Arial,Helvetica,sans-serif;color:#eaeaff;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#0f1226;">
+<tr><td align="center" style="padding:24px;">
+<table role="presentation" width="100%" style="max-width:640px;background:#161a3a;border-radius:12px;border:1px solid #2b2f66;">
+<tr><td style="padding:24px 24px 8px 24px;"><h1 style="margin:0;color:#fff;font-size:22px;">Your grand finale is here 🎉</h1>
+<p style="margin:12px 0 0 0;color:#cfd3ff;">The 30-day adventure starring <strong>{{childName}}</strong> is complete. We bundled all episodes into a keepsake PDF and added gentle “Lessons Learned” prompts.</p></td></tr>
+<tr><td align="center" style="padding:18px;"><a href="{{finalePdfUrl}}" style="display:inline-block;background:linear-gradient(135deg,#7c5cff,#3fd0c9);color:#0b0b1a;text-decoration:none;font-weight:bold;padding:12px 18px;border-radius:10px;">Download the Full Adventure</a></td></tr>
+<tr><td align="center" style="padding:0 24px 16px 24px;"><a href="{{lessonsUrl}}" style="display:inline-block;color:#3fd0c9;text-decoration:none;font-weight:bold;padding:8px 0;">Open Lessons Learned</a></td></tr>
+<tr><td style="padding:0 24px 24px 24px;color:#aeb0d9;"><p style="margin:0;">Want a new 30-day arc? Keep the magic going below.</p></td></tr>
+<tr><td align="center" style="padding:0 24px 24px 24px;"><a href="{{subscribeUrl}}" style="display:inline-block;background:#fff;color:#0b0b1a;text-decoration:none;font-weight:bold;padding:10px 16px;border-radius:10px;">Start a New Adventure</a></td></tr>
+</table><p style="color:#8d90c2;font-size:12px;margin:12px;">© Bedtime By You</p></td></tr></table></body></html>
+------------------------------------------------
+
+Part B — Integrate templates into events (idempotent, no hard fail on email)
+3) In webhook handlers and relevant flows, import:
+   import { sendEmail } from "./lib/email.js";
+   import { compile, templates } from "./lib/template.js";
+
+4) Trigger sends at these points (if not already present):
+- checkout.session.completed (one-time purchase → order paid):
+  - Build parentName (optional), childName, downloadUrl = `${process.env.APP_URL}/download?orderId=<id>`, accountUrl = `${process.env.APP_URL}/account`
+  - const html = compile(templates.storyReady, { parentName, childName, downloadUrl, accountUrl });
+  - await sendEmail({ to: email, subject: "Your bedtime story is ready ✨", html });
+
+- invoice.payment_succeeded (subscription first payment → Episode 1 available):
+  - Ensure Episode 1 exists/ready
+  - const html = compile(templates.episode1, { childName, episodeUrl: `${process.env.APP_URL}/episodes/today`, seriesStatusUrl: `${process.env.APP_URL}/series/status` });
+  - await sendEmail({ to: email, subject: "Episode 1 is ready for tonight 🌙", html });
+
+- Series completion (Day 30):
+  - const html = compile(templates.finale, { childName, finalePdfUrl, lessonsUrl, subscribeUrl: `${process.env.APP_URL}/subscribe` });
+  - await sendEmail({ to: email, subject: "Your grand finale is here 🎉 + Lessons to keep", html });
+
+- Magic link fallback (ONLY if auth provider doesn’t send its own):
+  - const html = compile(templates.magicLink, { magicLinkUrl });
+  - await sendEmail({ to: email, subject: "One tap to sign in to Bedtime By You", html });
+
+5) Do not fail webhooks if email fails. Catch/log and continue.
+
+Part C — Admin preview + test send (guarded)
+6) Add env ADMIN_TOKEN and a small guard middleware that checks header x-admin-token === ADMIN_TOKEN.
+
+7) Add routes:
+- GET /admin/email-preview?type=storyReady|episode1|magicLink|finale&demo=1
+  * Compile with sample data and return HTML (content-type text/html)
+- POST /admin/email-send
+  * body: { to, type, data }
+  * Compile template[type] with data, send via sendEmail(), return { ok:true }
+  * Guard with x-admin-token
+
+Part D — Tiny test plan file
+8) Create TESTPLAN_EMAILS.md with:
+- Preview endpoint works for all four types
+- Admin send works to my inbox
+- Stripe CLI triggers send Story Ready & Episode 1 emails
+- Finale email fires when a demo series completes
+- APP_URL present; links open to correct pages
+- Webhook continues if SendGrid errors (logged)
+
+Output
+- Summary of created/updated files and how to run a manual preview: 
+  curl -H "x-admin-token: $ADMIN_TOKEN" https://<APP_URL>/admin/email-preview?type=storyReady
