@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import CharacterCustomizationComponent from "@/components/character-customization";
 import VoiceSelection from "@/components/voice-selection";
+import SEOHead from "@/components/seo-head";
 import { SparklesIcon, BookOpen, Heart, Mic, Users, GraduationCap, Zap } from "lucide-react";
 
 export default function StoryForm() {
@@ -54,12 +55,8 @@ export default function StoryForm() {
 
   useEffect(() => {
     if (!sessionId) {
-      toast({
-        title: "Missing Session",
-        description: "Please complete checkout first",
-        variant: "destructive",
-      });
-      setLocation("/checkout");
+      // Don't redirect immediately, just show the missing session state
+      return;
     }
   }, [sessionId, setLocation, toast]);
 
@@ -100,7 +97,62 @@ export default function StoryForm() {
   };
 
   if (!sessionId) {
-    return null;
+    return (
+      <>
+        <SEOHead 
+          title="Create Your Story - Bedtime by You"
+          description="Design a personalized bedtime story for your child"
+        />
+        <div className="min-h-screen pt-20 pb-12" data-testid="story-form-missing-session">
+          <div className="container mx-auto px-4">
+            <div className="max-w-2xl mx-auto text-center">
+              <div className="bg-white/10 backdrop-blur-sm rounded-3xl p-8 md:p-12 border border-white/20">
+                <div className="w-20 h-20 bg-gradient-to-r from-orange-500 to-red-500 rounded-full mx-auto mb-6 flex items-center justify-center">
+                  <SparklesIcon className="w-10 h-10 text-white" />
+                </div>
+                
+                <h1 className="text-3xl font-bold mb-4 text-white">
+                  Missing Session
+                </h1>
+                
+                <p className="text-white/80 text-lg mb-8">
+                  Please complete checkout first to create your personalized story.
+                </p>
+                
+                <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                  <Button 
+                    onClick={() => setLocation("/free-trial")}
+                    className="bg-gradient-to-r from-green-500 to-teal-500 hover:from-green-600 hover:to-teal-600 text-white font-semibold"
+                    data-testid="try-free-sample-button"
+                  >
+                    <SparklesIcon className="w-4 h-4 mr-2" />
+                    Try Free Sample
+                  </Button>
+                  
+                  <Button 
+                    onClick={() => setLocation("/checkout")}
+                    className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-semibold"
+                    data-testid="go-to-checkout-button"
+                  >
+                    <BookOpen className="w-4 h-4 mr-2" />
+                    Get Full Story
+                  </Button>
+                  
+                  <Button 
+                    onClick={() => setLocation("/")}
+                    variant="outline"
+                    className="bg-white/10 border-white/20 text-white hover:bg-white/20"
+                    data-testid="back-to-home-button"
+                  >
+                    Back to Home
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </>
+    );
   }
 
   return (

@@ -38,10 +38,10 @@ export default function Home() {
       {
         "@type": "Offer",
         "name": "AI Voice Cloning",
-        "price": "19.00",
+        "price": "4.99",
         "priceCurrency": "USD",
         "availability": "https://schema.org/InStock",
-        "description": "Custom voice cloning for story narration"
+        "description": "Premium AI voice cloning add-on for personalized narration"
       },
       {
         "@type": "Offer",

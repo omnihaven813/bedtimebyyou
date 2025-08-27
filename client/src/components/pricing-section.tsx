@@ -293,7 +293,7 @@ export default function PricingSection() {
                   </div>
                 </div>
                 <div className="text-center">
-                  <div className="text-5xl font-bold text-pink-400 mb-2">$19</div>
+                  <div className="text-5xl font-bold text-pink-400 mb-2">$4.99</div>
                   <div className="text-white/60 mb-6">One-time setup</div>
                   <Button 
                     onClick={() => setLocation("/voice-cloning")}
