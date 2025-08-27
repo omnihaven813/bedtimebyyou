@@ -3,10 +3,45 @@ import { pgTable, text, varchar, integer, boolean, timestamp, json } from "drizz
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Updated users table for webhook-based authentication
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  email: text("email").notNull().unique(),
+  stripeCustomerId: text("stripe_customer_id").unique(),
+  createdAt: timestamp("created_at").default(sql`now()`).notNull(),
+});
+
+// New orders table for webhook-verified purchases  
+export const orders = pgTable("orders", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id),
+  stripeSessionId: text("stripe_session_id").notNull().unique(),
+  stripeCustomerId: text("stripe_customer_id").notNull(),
+  priceIds: json("price_ids").$type<string[]>().notNull(), // Array of Stripe price IDs
+  status: text("status").notNull().default("pending"), // pending, paid, failed
+  payload: json("payload").$type<any>(), // Store full Stripe session data
+  createdAt: timestamp("created_at").default(sql`now()`).notNull(),
+});
+
+// New subscriptions table for recurring payments
+export const subscriptions = pgTable("subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  stripeSubscriptionId: text("stripe_subscription_id").notNull().unique(),
+  status: text("status").notNull(), // active, paused, canceled
+  currentPeriodEnd: timestamp("current_period_end").notNull(),
+  createdAt: timestamp("created_at").default(sql`now()`).notNull(),
+});
+
+// Webhook events log for admin monitoring
+export const webhookEvents = pgTable("webhook_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  stripeEventId: text("stripe_event_id").notNull().unique(),
+  eventType: text("event_type").notNull(),
+  processed: boolean("processed").default(false).notNull(),
+  error: text("error"), // Store any processing errors
+  payload: json("payload").$type<any>().notNull(), // Full webhook payload
+  createdAt: timestamp("created_at").default(sql`now()`).notNull(),
 });
 
 export const storyOrders = pgTable("story_orders", {
@@ -69,10 +104,52 @@ export const voiceClones = pgTable("voice_clones", {
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+// Schema relations for Drizzle
+import { relations } from "drizzle-orm";
+
+export const usersRelations = relations(users, ({ many }) => ({
+  orders: many(orders),
+  subscriptions: many(subscriptions),
+}));
+
+export const ordersRelations = relations(orders, ({ one }) => ({
+  user: one(users, { fields: [orders.userId], references: [users.id] }),
+}));
+
+export const subscriptionsRelations = relations(subscriptions, ({ one }) => ({
+  user: one(users, { fields: [subscriptions.userId], references: [users.id] }),
+}));
+
+// Updated insert schemas for webhook-based auth
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
 });
+
+export const insertOrderSchema = createInsertSchema(orders).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertWebhookEventSchema = createInsertSchema(webhookEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Export types for TypeScript
+export type User = typeof users.$inferSelect;
+export type InsertUser = typeof insertUserSchema._type;
+export type Order = typeof orders.$inferSelect;
+export type InsertOrder = typeof insertOrderSchema._type;
+export type Subscription = typeof subscriptions.$inferSelect;
+export type InsertSubscription = typeof insertSubscriptionSchema._type;
+export type WebhookEvent = typeof webhookEvents.$inferSelect;
+export type InsertWebhookEvent = typeof insertWebhookEventSchema._type;
 
 export const insertStoryOrderSchema = createInsertSchema(storyOrders).omit({
   id: true,

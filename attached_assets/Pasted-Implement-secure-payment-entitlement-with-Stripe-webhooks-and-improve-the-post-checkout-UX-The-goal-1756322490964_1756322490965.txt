@@ -1,0 +1,59 @@
+Implement secure payment entitlement with Stripe webhooks and improve the post-checkout UX. The goal is: success_url is for UX only; webhooks are the source of truth for access.
+
+Scope:
+- Current state (from audit): No Stripe webhooks; app relies on success_url + session_id. Orders keyed by stripeSessionId; no user accounts created; story form gated only by presence of session_id param.
+
+Tasks:
+
+A) Stripe Webhook Endpoint
+1) Add POST /webhook with Stripe signature verification.
+2) Handle events:
+   - checkout.session.completed:
+     * Upsert a user by customer email (from the session).
+     * Create an "orders" record linked to user, store session_id, customer_id, and price ids, set status='paid'.
+   - invoice.payment_succeeded:
+     * If related to a subscription price, create/update a "subscriptions" record with status='active'.
+   - customer.subscription.updated and customer.subscription.deleted:
+     * Keep subscriptions.status in sync (active/paused/canceled).
+3) Persist minimal models (SQLite/Prisma ok):
+   - users(id, email, created_at)
+   - orders(id, user_id, stripe_session_id, stripe_customer_id, price_id(s), status, payload, created_at)
+   - subscriptions(id, user_id, stripe_subscription_id, status, current_period_end, created_at)
+4) Add basic logging and an /admin/events (auth-guarded or temporary token) that lists the last 50 webhook events (type, created, key fields).
+
+B) Post-Checkout UX (Success Page)
+1) On the success page, keep the stepper: 1) Checkout ✔ 2) Add Details (active) 3) Download.
+2) Poll an endpoint like GET /api/order-status?session_id=... every 2s (max 30s) to check if the webhook has marked the order 'paid'.
+3) If 'paid', show the story details form immediately.
+4) If still pending after 30s, allow "Continue as Guest" to proceed with the form; entitlement will be linked when the webhook lands.
+5) On form submit → generate story; ensure idempotency so refreshes don’t double-generate.
+
+C) Frictionless Accounts (Guest → Magic Link)
+1) Add lightweight auth via Supabase Auth or Firebase Auth:
+   - Enable email magic link and Google sign-in.
+2) On checkout.session.completed webhook:
+   - If user doesn’t exist, create by Stripe email and trigger a magic sign-in email.
+3) On the success page, show a “Claim your account” CTA:
+   - Buttons: “Sign in with Google” and “Send me a magic link”.
+4) Add a simple /account page showing past orders/downloads and subscription status.
+
+D) Reliability Upgrades
+1) Wrap OpenAI calls with a 20s timeout and up to 2 retries (exponential backoff).
+2) Add idempotency keys on story generation endpoints; if a PDF already exists for an order, return it instead of regenerating (unless user clicks a one-time “Regenerate”).
+3) On failure, set order status='failed' with error info and show a “Try again” button that safely retries.
+4) Add /health endpoint verifying env vars (Stripe/OpenAI), DB connectivity, and a simple “ok” response.
+
+E) Test Plan + Notes
+1) Provide TESTPLAN.md with steps to verify:
+   - One-time purchase flow (webhook sets paid → form → PDF).
+   - Subscription flow (invoice.payment_succeeded creates sub → Episode 1 ready).
+   - Cancel subscription (customer.subscription.deleted updates status; episodes stop).
+   - Pending webhook polling behavior.
+   - Magic link sign-in “claims” the order; /account shows downloads.
+2) Include Stripe CLI instructions in comments for:
+   - `stripe listen --forward-to localhost:3000/webhook`
+   - `stripe trigger checkout.session.completed`
+   - `stripe trigger invoice.payment_succeeded`
+   - `stripe trigger customer.subscription.deleted`
+
+Keep the UI and existing routes intact where possible. Only change entitlement to rely on webhooks. Provide short inline comments explaining what changed and why.

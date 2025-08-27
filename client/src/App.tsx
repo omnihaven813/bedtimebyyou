@@ -17,6 +17,7 @@ import UnlimitedStories from "@/pages/unlimited-stories";
 import StoryOutput from "@/pages/story-output";
 import StoryWizard from "@/pages/story-wizard";
 import NotFound from "@/pages/not-found";
+import PaymentConfirmation from "@/pages/payment-confirmation";
 import ProgressStepper from "@/components/progress-stepper";
 import Navigation from "@/components/navigation";
 import { AuthProvider } from "@/components/auth-provider";
@@ -24,7 +25,7 @@ import { useLocation } from "wouter";
 
 function Router() {
   const [location] = useLocation();
-  const showStepper = ["/checkout", "/story-form", "/download"].some(path => location.startsWith(path));
+  const showStepper = ["/checkout", "/payment-confirmation", "/story-form", "/download"].some(path => location.startsWith(path));
 
   return (
     <div className="min-h-screen magic-bg">
@@ -46,6 +47,7 @@ function Router() {
           <Route path="/unlimited-stories" component={UnlimitedStories} />
           <Route path="/story-output/:orderId" component={StoryOutput} />
           <Route path="/story-wizard" component={StoryWizard} />
+          <Route path="/payment-confirmation" component={PaymentConfirmation} />
           <Route component={NotFound} />
         </Switch>
       </div>

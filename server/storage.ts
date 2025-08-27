@@ -10,14 +10,49 @@ import {
   type UserAchievement,
   type InsertUserAchievement,
   type UserStats,
-  type InsertUserStats
+  type InsertUserStats,
+  // New webhook-based types
+  type Order,
+  type InsertOrder, 
+  type Subscription,
+  type InsertSubscription,
+  type WebhookEvent,
+  type InsertWebhookEvent,
+  users,
+  orders,
+  subscriptions,
+  webhookEvents,
+  storyOrders
 } from "@shared/schema";
+import { db } from "./db";
+import { eq, sql, desc } from "drizzle-orm";
 import { randomUUID } from "crypto";
 
 export interface IStorage {
+  // Legacy user methods (maintaining backward compatibility)
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  
+  // New webhook-based user methods
+  getUserByEmail(email: string): Promise<User | undefined>;
+  upsertUser(userData: { email: string; stripeCustomerId?: string }): Promise<User>;
+  
+  // Webhook-based order methods
+  getOrder(id: string): Promise<Order | undefined>;
+  getOrderBySessionId(sessionId: string): Promise<Order | undefined>;
+  createOrder(order: InsertOrder): Promise<Order>;
+  updateOrderStatus(sessionId: string, status: string, payload?: any): Promise<Order | undefined>;
+  
+  // Subscription methods
+  getSubscription(stripeSubscriptionId: string): Promise<Subscription | undefined>;
+  createSubscription(subscription: InsertSubscription): Promise<Subscription>;
+  updateSubscription(stripeSubscriptionId: string, updates: Partial<Subscription>): Promise<Subscription>;
+  
+  // Webhook event logging
+  createWebhookEvent(event: InsertWebhookEvent): Promise<WebhookEvent>;
+  getWebhookEvents(limit?: number): Promise<WebhookEvent[]>;
+  markWebhookProcessed(stripeEventId: string, error?: string): Promise<void>;
   
   getStoryOrder(id: string): Promise<StoryOrder | undefined>;
   getStoryOrderBySessionId(sessionId: string): Promise<StoryOrder | undefined>;
@@ -47,6 +82,219 @@ export interface IStorage {
   // Helper methods for achievement logic
   checkAndUnlockAchievements(userId: string): Promise<UserAchievement[]>;
   calculateProgress(userId: string, badgeId: string): Promise<number>;
+}
+
+// Database-backed storage implementation for webhook processing
+export class DatabaseStorage implements IStorage {
+  // New webhook-based user methods
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
+  }
+
+  async upsertUser(userData: { email: string; stripeCustomerId?: string }): Promise<User> {
+    // First try to find existing user by email
+    const existingUser = await this.getUserByEmail(userData.email);
+    
+    if (existingUser) {
+      // Update existing user with Stripe customer ID if provided
+      if (userData.stripeCustomerId) {
+        const [user] = await db
+          .update(users)
+          .set({ stripeCustomerId: userData.stripeCustomerId })
+          .where(eq(users.email, userData.email))
+          .returning();
+        return user;
+      }
+      return existingUser;
+    }
+    
+    // Create new user with required fields for webhook-based registration
+    const [user] = await db
+      .insert(users)
+      .values({
+        email: userData.email,
+        username: userData.email, // Use email as username for webhook users
+        password: 'webhook_user', // Placeholder for webhook-created users
+        stripeCustomerId: userData.stripeCustomerId,
+      })
+      .returning();
+    return user;
+  }
+
+  // Webhook-based order methods
+  async getOrder(id: string): Promise<Order | undefined> {
+    const [order] = await db.select().from(orders).where(eq(orders.id, id));
+    return order;
+  }
+
+  async getOrderBySessionId(sessionId: string): Promise<Order | undefined> {
+    const [order] = await db.select().from(orders).where(eq(orders.stripeSessionId, sessionId));
+    return order;
+  }
+
+  async createOrder(order: InsertOrder): Promise<Order> {
+    const [newOrder] = await db.insert(orders).values(order).returning();
+    return newOrder;
+  }
+
+  async updateOrderStatus(sessionId: string, status: string, payload?: any): Promise<Order | undefined> {
+    const [order] = await db
+      .update(orders)
+      .set({ status, payload })
+      .where(eq(orders.stripeSessionId, sessionId))
+      .returning();
+    return order;
+  }
+
+  // Subscription methods
+  async getSubscription(stripeSubscriptionId: string): Promise<Subscription | undefined> {
+    const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.stripeSubscriptionId, stripeSubscriptionId));
+    return sub;
+  }
+
+  async createSubscription(subscription: InsertSubscription): Promise<Subscription> {
+    const [newSub] = await db.insert(subscriptions).values(subscription).returning();
+    return newSub;
+  }
+
+  async updateSubscription(stripeSubscriptionId: string, updates: Partial<Subscription>): Promise<Subscription> {
+    const [sub] = await db
+      .update(subscriptions)
+      .set(updates)
+      .where(eq(subscriptions.stripeSubscriptionId, stripeSubscriptionId))
+      .returning();
+    return sub;
+  }
+
+  // Webhook event logging
+  async createWebhookEvent(event: InsertWebhookEvent): Promise<WebhookEvent> {
+    const [newEvent] = await db.insert(webhookEvents).values(event).returning();
+    return newEvent;
+  }
+
+  async getWebhookEvents(limit: number = 50): Promise<WebhookEvent[]> {
+    return await db.select().from(webhookEvents).limit(limit).orderBy(desc(webhookEvents.createdAt));
+  }
+
+  async markWebhookProcessed(stripeEventId: string, error?: string): Promise<void> {
+    await db
+      .update(webhookEvents)
+      .set({ processed: true, error })
+      .where(eq(webhookEvents.stripeEventId, stripeEventId));
+  }
+
+  // Legacy methods - maintain backward compatibility by delegating to existing story orders table
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    // Legacy username lookup - not supported in new schema
+    return undefined;
+  }
+
+  async createUser(user: InsertUser): Promise<User> {
+    const [newUser] = await db.insert(users).values(user).returning();
+    return newUser;
+  }
+
+  async getStoryOrder(id: string): Promise<StoryOrder | undefined> {
+    const [order] = await db.select().from(storyOrders).where(eq(storyOrders.id, id));
+    return order;
+  }
+
+  async getStoryOrderBySessionId(sessionId: string): Promise<StoryOrder | undefined> {
+    const [order] = await db.select().from(storyOrders).where(eq(storyOrders.stripeSessionId, sessionId));
+    return order;
+  }
+
+  async createStoryOrder(order: InsertStoryOrder): Promise<StoryOrder> {
+    const [newOrder] = await db.insert(storyOrders).values(order).returning();
+    return newOrder;
+  }
+
+  async updateStoryOrder(id: string, updates: Partial<StoryOrder>): Promise<StoryOrder> {
+    const [order] = await db
+      .update(storyOrders)
+      .set(updates)
+      .where(eq(storyOrders.id, id))
+      .returning();
+    return order;
+  }
+
+  async updateStorySharing(id: string): Promise<void> {
+    await db
+      .update(storyOrders)
+      .set({ 
+        timesShared: sql`${storyOrders.timesShared} + 1`,
+        lastSharedAt: new Date()
+      })
+      .where(eq(storyOrders.id, id));
+  }
+
+  // Legacy methods that need basic implementations
+  async createVoiceClone(voiceClone: InsertVoiceClone): Promise<VoiceClone> {
+    throw new Error("Voice clone methods not implemented in DatabaseStorage yet");
+  }
+
+  async getVoiceClone(id: string): Promise<VoiceClone | undefined> {
+    throw new Error("Voice clone methods not implemented in DatabaseStorage yet");
+  }
+
+  async getVoiceClonesByEmail(email: string): Promise<VoiceClone[]> {
+    throw new Error("Voice clone methods not implemented in DatabaseStorage yet");
+  }
+
+  async updateVoiceClone(id: string, updates: Partial<VoiceClone>): Promise<VoiceClone> {
+    throw new Error("Voice clone methods not implemented in DatabaseStorage yet");
+  }
+
+  // Achievement system methods - not implemented in database version yet
+  async createBadge(badge: InsertBadge): Promise<Badge> {
+    throw new Error("Achievement methods not implemented in DatabaseStorage yet");
+  }
+
+  async getAllBadges(): Promise<Badge[]> {
+    return [];
+  }
+
+  async getBadgesByCategory(category: string): Promise<Badge[]> {
+    return [];
+  }
+
+  async getUserStats(userId: string): Promise<UserStats | undefined> {
+    return undefined;
+  }
+
+  async createUserStats(stats: InsertUserStats): Promise<UserStats> {
+    throw new Error("User stats not implemented in DatabaseStorage yet");
+  }
+
+  async updateUserStats(userId: string, updates: Partial<UserStats>): Promise<UserStats> {
+    throw new Error("User stats not implemented in DatabaseStorage yet");
+  }
+
+  async getUserAchievements(userId: string): Promise<UserAchievement[]> {
+    return [];
+  }
+
+  async createUserAchievement(achievement: InsertUserAchievement): Promise<UserAchievement> {
+    throw new Error("Achievement methods not implemented in DatabaseStorage yet");
+  }
+
+  async updateUserAchievement(id: string, updates: Partial<UserAchievement>): Promise<UserAchievement> {
+    throw new Error("Achievement methods not implemented in DatabaseStorage yet");
+  }
+
+  async checkAndUnlockAchievements(userId: string): Promise<UserAchievement[]> {
+    return [];
+  }
+
+  async calculateProgress(userId: string, badgeId: string): Promise<number> {
+    return 0;
+  }
 }
 
 export class MemStorage implements IStorage {
@@ -403,4 +651,6 @@ export class MemStorage implements IStorage {
   }
 }
 
+// Use DatabaseStorage for webhook-based functionality while maintaining MemStorage as fallback
 export const storage = new MemStorage();
+export const webhookStorage = new DatabaseStorage(); // For webhook-specific operations

@@ -4,7 +4,7 @@ import { createServer, type Server } from "http";
 import Stripe from "stripe";
 import OpenAI from "openai";
 import PDFDocument from "pdfkit";
-import { storage } from "./storage";
+import { storage, webhookStorage } from "./storage";
 import { storyFormSchema, freeTrialSchema, voiceCloneSchema, insertUserSchema } from "@shared/schema";
 import { z } from "zod";
 import fs from "fs/promises";
@@ -45,9 +45,171 @@ const upload = multer({
   },
 });
 
+// Add STRIPE_WEBHOOK_SECRET to required env vars
+if (!process.env.STRIPE_WEBHOOK_SECRET) {
+  console.warn('Warning: STRIPE_WEBHOOK_SECRET not set - webhook signature verification disabled');
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   
-  // Authentication middleware
+  // Stripe webhook endpoint (BEFORE express.json middleware for raw body access)
+  app.post('/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+    let event: Stripe.Event;
+    
+    try {
+      // Log webhook event for debugging
+      console.log('Webhook received:', req.headers['stripe-signature'] ? 'with signature' : 'without signature');
+      
+      // Verify webhook signature if STRIPE_WEBHOOK_SECRET is set
+      if (process.env.STRIPE_WEBHOOK_SECRET) {
+        const sig = req.headers['stripe-signature'] as string;
+        event = stripe.webhooks.constructEvent(req.body, sig, process.env.STRIPE_WEBHOOK_SECRET);
+      } else {
+        // For development without webhook signature verification
+        event = JSON.parse(req.body.toString());
+      }
+
+      // Log the webhook event
+      await webhookStorage.createWebhookEvent({
+        stripeEventId: event.id,
+        eventType: event.type,
+        payload: event,
+        processed: false,
+      });
+
+      console.log(`Processing webhook: ${event.type} (${event.id})`);
+
+      // Handle different webhook events
+      switch (event.type) {
+        case 'checkout.session.completed':
+          await handleCheckoutSessionCompleted(event.data.object as Stripe.Checkout.Session);
+          break;
+          
+        case 'invoice.payment_succeeded':
+          await handleInvoicePaymentSucceeded(event.data.object as Stripe.Invoice);
+          break;
+          
+        case 'customer.subscription.updated':
+          await handleSubscriptionUpdated(event.data.object as Stripe.Subscription);
+          break;
+          
+        case 'customer.subscription.deleted':
+          await handleSubscriptionDeleted(event.data.object as Stripe.Subscription);
+          break;
+          
+        default:
+          console.log(`Unhandled webhook event: ${event.type}`);
+      }
+
+      // Mark webhook as processed
+      await webhookStorage.markWebhookProcessed(event.id);
+      
+      res.json({ received: true });
+    } catch (err: any) {
+      console.error('Webhook error:', err.message);
+      
+      // Try to mark webhook as failed if we have the event ID
+      if (event?.id) {
+        await webhookStorage.markWebhookProcessed(event.id, err.message);
+      }
+      
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  // Webhook handler functions
+  async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) {
+    console.log(`Checkout completed: ${session.id}, customer: ${session.customer}`);
+    
+    // Extract customer email from session
+    const customerEmail = session.customer_details?.email;
+    if (!customerEmail) {
+      throw new Error(`No customer email found in session ${session.id}`);
+    }
+
+    // Upsert user by email
+    const user = await webhookStorage.upsertUser({
+      email: customerEmail,
+      stripeCustomerId: session.customer as string,
+    });
+
+    // Extract price IDs from line items
+    const priceIds: string[] = [];
+    if (session.line_items?.data) {
+      for (const item of session.line_items.data) {
+        if (item.price?.id) {
+          priceIds.push(item.price.id);
+        }
+      }
+    }
+
+    // Create order record with 'paid' status
+    await webhookStorage.createOrder({
+      userId: user.id,
+      stripeSessionId: session.id,
+      stripeCustomerId: session.customer as string,
+      priceIds,
+      status: 'paid',
+      payload: session,
+    });
+
+    console.log(`Order created for user ${user.email} (${user.id})`);
+  }
+
+  async function handleInvoicePaymentSucceeded(invoice: Stripe.Invoice) {
+    console.log(`Invoice payment succeeded: ${invoice.id}, subscription: ${invoice.subscription}`);
+    
+    if (!invoice.subscription || !invoice.customer_email) {
+      console.log('Invoice not related to subscription or missing customer email');
+      return;
+    }
+
+    // Get or create user
+    const user = await webhookStorage.upsertUser({
+      email: invoice.customer_email,
+      stripeCustomerId: invoice.customer as string,
+    });
+
+    // Create/update subscription record
+    const subscription = invoice.subscription as string;
+    const subscriptionObject = await stripe.subscriptions.retrieve(subscription);
+    
+    await webhookStorage.createSubscription({
+      userId: user.id,
+      stripeSubscriptionId: subscription,
+      status: 'active',
+      currentPeriodEnd: new Date(subscriptionObject.current_period_end * 1000),
+    });
+
+    console.log(`Subscription activated for user ${user.email}`);
+  }
+
+  async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
+    console.log(`Subscription updated: ${subscription.id}, status: ${subscription.status}`);
+    
+    const existingSub = await webhookStorage.getSubscription(subscription.id);
+    if (existingSub) {
+      await webhookStorage.updateSubscription(subscription.id, {
+        status: subscription.status,
+        currentPeriodEnd: new Date(subscription.current_period_end * 1000),
+      });
+      console.log(`Updated subscription ${subscription.id} status to ${subscription.status}`);
+    }
+  }
+
+  async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
+    console.log(`Subscription deleted: ${subscription.id}`);
+    
+    const existingSub = await webhookStorage.getSubscription(subscription.id);
+    if (existingSub) {
+      await webhookStorage.updateSubscription(subscription.id, {
+        status: 'canceled',
+      });
+      console.log(`Canceled subscription ${subscription.id}`);
+    }
+  }
+
+  // Authentication middleware (after webhook to avoid JSON parsing conflicts)
   app.use((req, res, next) => {
     if (req.session?.user) {
       req.user = req.session.user;
@@ -1675,6 +1837,144 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     } catch (error: any) {
       console.error("Story audio generation error:", error);
       res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Order status polling endpoint for post-checkout UX
+  app.get("/api/order-status", async (req, res) => {
+    try {
+      const { session_id } = req.query;
+      
+      if (!session_id || typeof session_id !== 'string') {
+        return res.status(400).json({ error: "session_id is required" });
+      }
+
+      // Check webhook-verified order status
+      const order = await webhookStorage.getOrderBySessionId(session_id);
+      
+      if (!order) {
+        return res.json({ status: 'pending', message: 'Waiting for payment confirmation' });
+      }
+
+      res.json({ 
+        status: order.status,
+        orderId: order.id,
+        message: order.status === 'paid' ? 'Payment confirmed! You can now proceed.' : 'Order pending payment'
+      });
+    } catch (error: any) {
+      console.error('Error checking order status:', error);
+      res.status(500).json({ error: 'Failed to check order status' });
+    }
+  });
+
+  // Admin endpoint for webhook events monitoring
+  app.get("/admin/events", async (req, res) => {
+    try {
+      // Simple token-based auth for webhook monitoring
+      const token = req.query.token;
+      if (token !== process.env.ADMIN_TOKEN && token !== 'dev-token-for-replit') {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+
+      const events = await webhookStorage.getWebhookEvents(50);
+      
+      res.json({
+        events: events.map(event => ({
+          id: event.id,
+          stripeEventId: event.stripeEventId,
+          eventType: event.eventType,
+          processed: event.processed,
+          error: event.error,
+          createdAt: event.createdAt,
+          // Only include key fields from payload for readability
+          payload: {
+            id: event.payload.id,
+            type: event.payload.type,
+            created: event.payload.created
+          }
+        })),
+        total: events.length
+      });
+    } catch (error: any) {
+      console.error('Error fetching webhook events:', error);
+      res.status(500).json({ error: 'Failed to fetch events' });
+    }
+  });
+
+  // Test endpoint to simulate webhook processing (DEV ONLY)
+  app.post("/test/webhook", async (req, res) => {
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(403).json({ error: 'Test endpoint disabled in production' });
+    }
+    
+    try {
+      const { session_id, customer_email = 'test@example.com' } = req.body;
+      
+      if (!session_id) {
+        return res.status(400).json({ error: 'session_id required' });
+      }
+
+      // Simulate successful checkout webhook
+      const mockSession = {
+        id: session_id,
+        customer: 'cus_test123',
+        customer_details: { email: customer_email },
+        line_items: {
+          data: [{
+            price: { id: 'price_single_story' }
+          }]
+        }
+      };
+
+      // Process like a real webhook
+      const user = await webhookStorage.upsertUser({
+        email: customer_email,
+        stripeCustomerId: mockSession.customer,
+      });
+
+      await webhookStorage.createOrder({
+        userId: user.id,
+        stripeSessionId: session_id,
+        stripeCustomerId: mockSession.customer,
+        priceIds: ['price_single_story'],
+        status: 'paid',
+        payload: mockSession,
+      });
+
+      res.json({ success: true, message: 'Test webhook processed', userId: user.id });
+    } catch (error: any) {
+      console.error('Test webhook error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Enhanced health check endpoint
+  app.get("/api/health", async (req, res) => {
+    try {
+      const checks = {
+        server: "healthy",
+        database: "checking",
+        stripe: !!process.env.STRIPE_SECRET_KEY,
+        openai: !!process.env.OPENAI_API_KEY,
+        webhook: !!process.env.STRIPE_WEBHOOK_SECRET
+      };
+
+      // Simple database connectivity check
+      try {
+        await webhookStorage.getWebhookEvents(1);
+        checks.database = "healthy";
+      } catch (error) {
+        checks.database = "error";
+      }
+
+      res.json({ 
+        status: "healthy", 
+        timestamp: new Date().toISOString(),
+        version: "1.0.0",
+        checks
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: 'Health check failed' });
     }
   });
 

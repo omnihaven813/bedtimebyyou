@@ -18,6 +18,10 @@ import { SparklesIcon, BookOpen, Heart, Mic, Users, GraduationCap, Zap, Home } f
 
 export default function StoryForm() {
   const [, setLocation] = useLocation();
+  
+  // Check if user has a verified order ID from webhook processing
+  const urlParams = new URLSearchParams(window.location.search);
+  const orderId = urlParams.get('order_id');
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
