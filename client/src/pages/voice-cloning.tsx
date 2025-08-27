@@ -274,7 +274,7 @@ export default function VoiceCloning() {
           "offers": {
             "@type": "Offer",
             "name": "AI Voice Cloning",
-            "price": "19.00",
+            "price": "4.99",
             "priceCurrency": "USD",
             "availability": "https://schema.org/InStock"
           }
@@ -311,7 +311,7 @@ export default function VoiceCloning() {
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-3xl font-bold text-purple-400 mb-1">$19</div>
+                <div className="text-3xl font-bold text-purple-400 mb-1">$4.99</div>
                 <Badge className="bg-purple-500/20 text-purple-300">One-time fee</Badge>
               </div>
             </CardContent>

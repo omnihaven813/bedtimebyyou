@@ -104,7 +104,7 @@ export class MemStorage implements IStorage {
       occasion: insertOrder.occasion || null,
       tone: insertOrder.tone || "gentle",
       storyCount: insertOrder.storyCount || 1,
-      hasIllustration: insertOrder.hasIllustration || false,
+      hasExtraImages: insertOrder.hasExtraImages || false,
       storyContent: null,
       illustrationUrl: null,
       illustrationPages: [],
@@ -125,7 +125,7 @@ export class MemStorage implements IStorage {
       voiceCloneId: insertOrder.voiceCloneId || null,
       isInteractive: insertOrder.isInteractive || false,
       educationalTheme: insertOrder.educationalTheme || null,
-      familyMembers: insertOrder.familyMembers || null,
+      familyMembers: Array.isArray(insertOrder.familyMembers) ? insertOrder.familyMembers : null,
       culturalElements: insertOrder.culturalElements || null,
       storyLength: insertOrder.storyLength || "medium",
       // Subscription fields
@@ -222,9 +222,20 @@ export class MemStorage implements IStorage {
       { name: "Story Collector", description: "Purchase a 3-story pack", icon: "📚", category: "milestone", requirement: 1, requirementType: "story_packs", rarity: "rare" },
     ];
 
-    defaultBadges.forEach(badge => {
+    defaultBadges.forEach(badgeData => {
       const id = randomUUID();
-      const fullBadge: Badge = { ...badge, id, isActive: true, createdAt: new Date() };
+      const fullBadge: Badge = {
+        id,
+        name: badgeData.name,
+        description: badgeData.description,
+        icon: badgeData.icon,
+        createdAt: new Date(),
+        category: badgeData.category,
+        requirement: badgeData.requirement,
+        requirementType: badgeData.requirementType,
+        rarity: badgeData.rarity,
+        isActive: true
+      };
       this.badges.set(id, fullBadge);
     });
   }
@@ -232,7 +243,18 @@ export class MemStorage implements IStorage {
   // Achievement system implementation
   async createBadge(badge: InsertBadge): Promise<Badge> {
     const id = randomUUID();
-    const fullBadge: Badge = { ...badge, id, isActive: true, createdAt: new Date() };
+    const fullBadge: Badge = {
+      id,
+      name: badge.name,
+      description: badge.description,
+      icon: badge.icon,
+      createdAt: new Date(),
+      category: badge.category,
+      requirement: badge.requirement,
+      requirementType: badge.requirementType,
+      rarity: badge.rarity,
+      isActive: true
+    };
     this.badges.set(id, fullBadge);
     return fullBadge;
   }
@@ -254,8 +276,15 @@ export class MemStorage implements IStorage {
   async createUserStats(stats: InsertUserStats): Promise<UserStats> {
     const id = randomUUID();
     const fullStats: UserStats = {
-      ...stats,
       id,
+      userId: stats.userId!,
+      storiesRead: stats.storiesRead ?? null,
+      totalReadingTime: stats.totalReadingTime ?? null,
+      readingStreak: stats.readingStreak ?? null,
+      lastReadDate: stats.lastReadDate ?? null,
+      charactersCreated: stats.charactersCreated ?? null,
+      voiceClonesCreated: stats.voiceClonesCreated ?? null,
+      favoriteGenre: stats.favoriteGenre ?? null,
       joinedAt: new Date(),
       updatedAt: new Date()
     };

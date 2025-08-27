@@ -414,7 +414,7 @@ export default function StoryCollections() {
                       <span className="line-clamp-1">{collection.estimatedDuration}</span>
                     </div>
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                      <Badge className={getDifficultyColor(collection.difficulty)} size="sm">
+                      <Badge className={getDifficultyColor(collection.difficulty)}>
                         {collection.difficulty.charAt(0).toUpperCase() + collection.difficulty.slice(1)}
                       </Badge>
                       <div className="text-xs sm:text-sm text-white/70 font-medium line-clamp-1">{collection.theme}</div>

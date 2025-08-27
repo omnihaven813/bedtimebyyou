@@ -6,24 +6,24 @@ import { Checkbox } from "@/components/ui/checkbox";
 import SEOHead from "@/components/seo-head";
 
 export default function Checkout() {
-  const [hasIllustration, setHasIllustration] = useState(false);
+  const [hasExtraImages, setHasExtraImages] = useState(false);
   const [storyCount, setStoryCount] = useState<1 | 3>(1);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
   const calculateTotal = () => {
     let total = storyCount === 3 ? 12 : 7;
-    if (hasIllustration) total += 3;
+    if (hasExtraImages) total += 1.99;
     return total;
   };
 
   const handleCheckout = async () => {
     setIsLoading(true);
     try {
-      console.log("Starting checkout with:", { hasIllustration, storyCount });
+      console.log("Starting checkout with:", { hasExtraImages, storyCount });
       
       const response = await apiRequest("POST", "/api/create-checkout-session", {
-        hasIllustration,
+        hasExtraImages,
         storyCount
       });
       
@@ -73,6 +73,14 @@ export default function Checkout() {
 
             {/* Main Product */}
             <div className="bg-gradient-to-r from-primary/20 to-secondary/20 rounded-xl p-6 mb-6 border-2 border-primary">
+              <div className="text-center mb-4">
+                <h3 className="text-lg font-bold mb-2" data-testid="base-package-title">
+                  ✨ Personalized Bedtime Story
+                </h3>
+                <p className="text-sm text-white/80">
+                  Includes cover image, custom character, and beautiful PDF
+                </p>
+              </div>
               <div className="flex justify-between items-center">
                 <div>
                   <h3 className="text-xl font-semibold mb-2" data-testid="main-product-title">
@@ -96,22 +104,22 @@ export default function Checkout() {
                 <label className="flex items-center justify-between cursor-pointer">
                   <div className="flex items-center">
                     <Checkbox
-                      checked={hasIllustration}
-                      onCheckedChange={(checked) => setHasIllustration(checked as boolean)}
+                      checked={hasExtraImages}
+                      onCheckedChange={(checked) => setHasExtraImages(checked as boolean)}
                       className="mr-4"
-                      data-testid="checkbox-illustration"
+                      data-testid="checkbox-extra-images"
                     />
                     <div>
-                      <h4 className="font-semibold" data-testid="upsell-illustration-title">
-                        🎨 Add Illustrated Cover
+                      <h4 className="font-semibold" data-testid="upsell-extra-images-title">
+                        🎨 3 Extra Story Images Pack
                       </h4>
-                      <p className="text-white/70 text-sm" data-testid="upsell-illustration-description">
-                        Beautiful custom artwork for your story cover
+                      <p className="text-white/70 text-sm" data-testid="upsell-extra-images-description">
+                        Three additional beautiful illustrations throughout your story
                       </p>
                     </div>
                   </div>
-                  <div className="text-lg font-semibold" data-testid="upsell-illustration-price">
-                    +$3
+                  <div className="text-lg font-semibold" data-testid="upsell-extra-images-price">
+                    +$1.99
                   </div>
                 </label>
               </div>

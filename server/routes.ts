@@ -4,7 +4,7 @@ import Stripe from "stripe";
 import OpenAI from "openai";
 import PDFDocument from "pdfkit";
 import { storage } from "./storage";
-import { storyFormSchema, freeTrialSchema, voiceCloneSchema } from "@shared/schema";
+import { storyFormSchema, freeTrialSchema, voiceCloneSchema, insertUserSchema } from "@shared/schema";
 import fs from "fs/promises";
 import path from "path";
 import multer from "multer";
@@ -44,6 +44,73 @@ const upload = multer({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  
+  // Authentication middleware
+  app.use((req, res, next) => {
+    if (req.session?.user) {
+      req.user = req.session.user;
+    }
+    next();
+  });
+
+  // Authentication endpoints
+  app.post("/api/auth/register", async (req, res) => {
+    try {
+      const { username, password } = insertUserSchema.parse(req.body);
+      
+      // Check if user already exists
+      const existingUser = await storage.getUserByUsername(username);
+      if (existingUser) {
+        return res.status(400).json({ error: "Username already exists" });
+      }
+      
+      // Create new user (password should be hashed in production)
+      const user = await storage.createUser({ username, password });
+      
+      // Set session
+      req.session.user = { id: user.id, username: user.username };
+      
+      res.json({ id: user.id, username: user.username });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Registration failed" });
+    }
+  });
+
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { username, password } = insertUserSchema.parse(req.body);
+      
+      const user = await storage.getUserByUsername(username);
+      if (!user || user.password !== password) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+      
+      // Set session
+      req.session.user = { id: user.id, username: user.username };
+      
+      res.json({ id: user.id, username: user.username });
+    } catch (error: any) {
+      res.status(400).json({ error: error.message || "Login failed" });
+    }
+  });
+
+  app.get("/api/auth/me", (req, res) => {
+    if (req.session?.user) {
+      res.json(req.session.user);
+    } else {
+      res.status(401).json({ error: "Not authenticated" });
+    }
+  });
+
+  app.post("/api/auth/logout", (req, res) => {
+    req.session.destroy((err) => {
+      if (err) {
+        res.status(500).json({ error: "Logout failed" });
+      } else {
+        res.json({ message: "Logged out successfully" });
+      }
+    });
+  });
   
   // Voice cloning endpoints
   app.post("/api/voice-clone/create", upload.single('audioFile'), async (req, res) => {
@@ -243,7 +310,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         interests: "",
         occasion: "",
         tone: "gentle",
-        hasIllustration,
+        hasExtraImages,
         storyCount,
         storyType,
         totalAmount: amount,

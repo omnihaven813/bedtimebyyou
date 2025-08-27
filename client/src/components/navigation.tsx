@@ -1,106 +1,274 @@
+import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { Home, ArrowLeft, SparklesIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { useAuth } from "@/components/auth-provider";
+import { LoginModal } from "@/components/login-modal";
+import { 
+  NavigationMenu,
+  NavigationMenuContent,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+  NavigationMenuTrigger,
+} from "@/components/ui/navigation-menu";
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Menu, User, LogOut, BookOpen, Sparkles, Crown, Trophy } from "lucide-react";
 
 export default function Navigation() {
   const [location] = useLocation();
+  const { user, logout } = useAuth();
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  const getBackPath = () => {
-    switch (location) {
-      case "/free-trial":
-      case "/checkout":
-        return "/";
-      case "/trial-preview":
-        return "/free-trial";
-      case "/story-form":
-        return "/checkout";
-      case "/download":
-        return "/story-form";
-      default:
-        return "/";
+  const handleAuthAction = () => {
+    if (user) {
+      logout();
+    } else {
+      setIsLoginModalOpen(true);
     }
   };
 
-  const showBackButton = location !== "/";
-  const showHomeButton = location !== "/" && !location.startsWith("/download");
+  const isActive = (path: string) => location === path || location.startsWith(path);
 
   return (
-    <div className="fixed top-0 left-0 right-0 z-50 bg-black/20 backdrop-blur-md border-b border-white/10">
-      <div className="container mx-auto px-4 py-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            {showBackButton && (
-              <Link href={getBackPath()}>
-                <Button 
-                  variant="ghost" 
-                  size="sm"
-                  className="text-white hover:bg-white/10 transition-all duration-200"
-                  data-testid="nav-back-button"
-                >
-                  <ArrowLeft className="w-4 h-4 mr-2" />
-                  Back
-                </Button>
-              </Link>
-            )}
-            
-            <Link href="/" className="flex items-center gap-2 text-white font-bold text-xl">
-              <SparklesIcon className="w-6 h-6 text-purple-400" />
-              Bedtime by You
-            </Link>
-
-            {/* Navigation Menu for main pages */}
-            {location === "/" && (
-              <div className="hidden md:flex items-center gap-4 ml-8">
-                <Link href="/voice-cloning">
-                  <Button 
-                    variant="ghost" 
-                    size="sm"
-                    className="text-white hover:bg-white/10 transition-all duration-200"
-                    data-testid="nav-voice-cloning"
-                  >
-                    Voice Cloning
-                  </Button>
-                </Link>
-                <Link href="/collections">
-                  <Button 
-                    variant="ghost" 
-                    size="sm"
-                    className="text-white hover:bg-white/10 transition-all duration-200"
-                    data-testid="nav-collections"
-                  >
-                    Collections
-                  </Button>
-                </Link>
-                <Link href="/achievements">
-                  <Button 
-                    variant="ghost" 
-                    size="sm"
-                    className="text-white hover:bg-white/10 transition-all duration-200"
-                    data-testid="nav-achievements"
-                  >
-                    Achievements
-                  </Button>
-                </Link>
+    <>
+      <nav className="fixed top-0 left-0 right-0 z-50 bg-slate-900/95 backdrop-blur-sm border-b border-white/10">
+        <div className="container mx-auto px-4">
+          <div className="flex items-center justify-between h-16">
+            {/* Logo */}
+            <Link href="/" className="flex items-center space-x-3">
+              <div className="w-8 h-8 bg-gradient-to-r from-purple-500 to-pink-500 rounded-lg flex items-center justify-center">
+                <BookOpen className="w-4 h-4 text-white" />
               </div>
-            )}
-          </div>
-
-          {showHomeButton && (
-            <Link href="/">
-              <Button 
-                variant="outline"
-                size="sm"
-                className="bg-white/10 border-white/20 text-white hover:bg-white/20 transition-all duration-200"
-                data-testid="nav-home-button"
-              >
-                <Home className="w-4 h-4 mr-2" />
-                Home
-              </Button>
+              <span className="text-xl font-bold text-white hidden sm:block">
+                Bedtime by You
+              </span>
             </Link>
-          )}
+
+            {/* Desktop Navigation */}
+            <div className="hidden md:flex items-center space-x-8">
+              <NavigationMenu>
+                <NavigationMenuList>
+                  <NavigationMenuItem>
+                    <NavigationMenuTrigger className="bg-transparent text-white hover:text-purple-300">
+                      Stories
+                    </NavigationMenuTrigger>
+                    <NavigationMenuContent>
+                      <div className="grid w-[400px] gap-3 p-4">
+                        <NavigationMenuLink asChild>
+                          <Link
+                            href="/collections"
+                            className="block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground"
+                          >
+                            <div className="text-sm font-medium leading-none">Story Collections</div>
+                            <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
+                              Browse themed story collections and previews
+                            </p>
+                          </Link>
+                        </NavigationMenuLink>
+                        <NavigationMenuLink asChild>
+                          <Link
+                            href="/story-form"
+                            className="block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground"
+                          >
+                            <div className="text-sm font-medium leading-none">Create Story</div>
+                            <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
+                              Generate a personalized bedtime story
+                            </p>
+                          </Link>
+                        </NavigationMenuLink>
+                        <NavigationMenuLink asChild>
+                          <Link
+                            href="/unlimited-stories"
+                            className="block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground"
+                          >
+                            <div className="text-sm font-medium leading-none">Unlimited Stories</div>
+                            <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
+                              Monthly subscription for unlimited stories
+                            </p>
+                          </Link>
+                        </NavigationMenuLink>
+                      </div>
+                    </NavigationMenuContent>
+                  </NavigationMenuItem>
+
+                  <NavigationMenuItem>
+                    <NavigationMenuTrigger className="bg-transparent text-white hover:text-purple-300">
+                      Premium
+                    </NavigationMenuTrigger>
+                    <NavigationMenuContent>
+                      <div className="grid w-[400px] gap-3 p-4">
+                        <NavigationMenuLink asChild>
+                          <Link
+                            href="/voice-cloning"
+                            className="block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground"
+                          >
+                            <div className="text-sm font-medium leading-none">Voice Cloning</div>
+                            <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
+                              Clone your voice for personalized narration
+                            </p>
+                          </Link>
+                        </NavigationMenuLink>
+                        <NavigationMenuLink asChild>
+                          <Link
+                            href="/achievements"
+                            className="block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground"
+                          >
+                            <div className="text-sm font-medium leading-none">Achievements</div>
+                            <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
+                              Unlock badges and track reading progress
+                            </p>
+                          </Link>
+                        </NavigationMenuLink>
+                      </div>
+                    </NavigationMenuContent>
+                  </NavigationMenuItem>
+                </NavigationMenuList>
+              </NavigationMenu>
+
+              <Link 
+                href="/checkout" 
+                className={`text-sm font-medium transition-colors ${
+                  isActive("/checkout") ? "text-purple-300" : "text-white hover:text-purple-300"
+                }`}
+              >
+                Pricing
+              </Link>
+            </div>
+
+            {/* Auth Button & Mobile Menu */}
+            <div className="flex items-center space-x-4">
+              {/* Desktop Auth Button */}
+              <div className="hidden md:flex items-center space-x-2">
+                {user && (
+                  <span className="text-white/70 text-sm">Hello, {user.username}</span>
+                )}
+                <Button
+                  onClick={handleAuthAction}
+                  variant={user ? "outline" : "default"}
+                  size="sm"
+                  className={user ? "border-white/20 text-white hover:bg-white/10" : "btn-primary"}
+                  data-testid={user ? "button-logout" : "button-login"}
+                >
+                  {user ? (
+                    <>
+                      <LogOut className="w-4 h-4 mr-2" />
+                      Logout
+                    </>
+                  ) : (
+                    <>
+                      <User className="w-4 h-4 mr-2" />
+                      Login
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              {/* Mobile Menu */}
+              <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
+                <SheetTrigger asChild className="md:hidden">
+                  <Button variant="ghost" size="sm" className="text-white">
+                    <Menu className="w-5 h-5" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="right" className="bg-slate-900 border-white/20">
+                  <div className="flex flex-col space-y-6 mt-8">
+                    {user && (
+                      <div className="text-white/70 text-sm border-b border-white/10 pb-4">
+                        Hello, {user.username}
+                      </div>
+                    )}
+                    
+                    <div className="space-y-4">
+                      <h3 className="text-white font-medium">Stories</h3>
+                      <div className="space-y-3 ml-4">
+                        <Link
+                          href="/collections"
+                          className="block text-white/80 hover:text-purple-300 transition-colors"
+                          onClick={() => setIsMobileMenuOpen(false)}
+                        >
+                          Story Collections
+                        </Link>
+                        <Link
+                          href="/story-form"
+                          className="block text-white/80 hover:text-purple-300 transition-colors"
+                          onClick={() => setIsMobileMenuOpen(false)}
+                        >
+                          Create Story
+                        </Link>
+                        <Link
+                          href="/unlimited-stories"
+                          className="block text-white/80 hover:text-purple-300 transition-colors"
+                          onClick={() => setIsMobileMenuOpen(false)}
+                        >
+                          Unlimited Stories
+                        </Link>
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <h3 className="text-white font-medium">Premium</h3>
+                      <div className="space-y-3 ml-4">
+                        <Link
+                          href="/voice-cloning"
+                          className="block text-white/80 hover:text-purple-300 transition-colors"
+                          onClick={() => setIsMobileMenuOpen(false)}
+                        >
+                          Voice Cloning
+                        </Link>
+                        <Link
+                          href="/achievements"
+                          className="block text-white/80 hover:text-purple-300 transition-colors"
+                          onClick={() => setIsMobileMenuOpen(false)}
+                        >
+                          Achievements
+                        </Link>
+                      </div>
+                    </div>
+
+                    <Link
+                      href="/checkout"
+                      className="block text-white/80 hover:text-purple-300 transition-colors"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                    >
+                      Pricing
+                    </Link>
+
+                    <div className="border-t border-white/10 pt-6">
+                      <Button
+                        onClick={() => {
+                          handleAuthAction();
+                          setIsMobileMenuOpen(false);
+                        }}
+                        variant={user ? "outline" : "default"}
+                        className={`w-full ${user ? "border-white/20 text-white hover:bg-white/10" : "btn-primary"}`}
+                        data-testid={user ? "button-logout-mobile" : "button-login-mobile"}
+                      >
+                        {user ? (
+                          <>
+                            <LogOut className="w-4 h-4 mr-2" />
+                            Logout
+                          </>
+                        ) : (
+                          <>
+                            <User className="w-4 h-4 mr-2" />
+                            Login
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                </SheetContent>
+              </Sheet>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      </nav>
+
+      <LoginModal 
+        isOpen={isLoginModalOpen} 
+        onClose={() => setIsLoginModalOpen(false)} 
+      />
+    </>
   );
 }

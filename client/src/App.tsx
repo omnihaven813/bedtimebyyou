@@ -18,6 +18,7 @@ import StoryOutput from "@/pages/story-output";
 import NotFound from "@/pages/not-found";
 import ProgressStepper from "@/components/progress-stepper";
 import Navigation from "@/components/navigation";
+import { AuthProvider } from "@/components/auth-provider";
 import { useLocation } from "wouter";
 
 function Router() {
@@ -53,10 +54,12 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
+      <AuthProvider>
+        <TooltipProvider>
+          <Router />
+          <Toaster />
+        </TooltipProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
