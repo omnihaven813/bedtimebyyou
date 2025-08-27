@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { ShieldCheckIcon, LockIcon } from "lucide-react";
+import { ShieldCheckIcon, LockIcon, Home } from "lucide-react";
+import { Link } from "wouter";
 import { Checkbox } from "@/components/ui/checkbox";
 import SEOHead from "@/components/seo-head";
 
@@ -30,10 +31,15 @@ export default function Checkout() {
     try {
       console.log("Starting checkout with:", { hasExtraImages, hasVoiceCloning, packageType });
       
-      const response = await apiRequest("POST", "/api/create-checkout-session", {
+      // Get collection from URL if present
+      const urlParams = new URLSearchParams(window.location.search);
+      const collection = urlParams.get("collection");
+      
+      const response = await apiRequest("POST", "/api/create-checkout", {
         hasExtraImages,
         hasVoiceCloning,
         packageType,
+        collection,
         storyCount: packageType === "pack" ? 3 : 1
       });
       
@@ -68,6 +74,13 @@ export default function Checkout() {
 
   return (
     <div className="pt-16 md:pt-20 min-h-screen" data-testid="checkout-page">
+      {/* Navigation Header */}
+      <div className="container mx-auto px-4 py-4">
+        <Link href="/" className="inline-flex items-center gap-2 text-white/70 hover:text-white transition-colors">
+          <Home className="w-4 h-4" />
+          Back to Home
+        </Link>
+      </div>
       <SEOHead 
         title="Checkout - Create Your Personalized Bedtime Story | Bedtime by You"
         description="Secure checkout for personalized AI bedtime stories. Choose story count, illustrations, and premium features. Instant PDF download after purchase."
@@ -203,7 +216,7 @@ export default function Checkout() {
                 <div className="bg-green-500/10 border border-green-500/20 rounded-xl p-6">
                   <div className="flex items-center gap-3">
                     <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center">
-                      <Check className="w-4 h-4 text-white" />
+                      <ShieldCheckIcon className="w-4 h-4 text-white" />
                     </div>
                     <div>
                       <h4 className="font-semibold text-green-400">Everything Included!</h4>

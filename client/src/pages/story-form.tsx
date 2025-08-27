@@ -14,7 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import CharacterCustomizationComponent from "@/components/character-customization";
 import VoiceSelection from "@/components/voice-selection";
 import SEOHead from "@/components/seo-head";
-import { SparklesIcon, BookOpen, Heart, Mic, Users, GraduationCap, Zap } from "lucide-react";
+import { SparklesIcon, BookOpen, Heart, Mic, Users, GraduationCap, Zap, Home } from "lucide-react";
 
 export default function StoryForm() {
   const [, setLocation] = useLocation();
@@ -112,14 +112,22 @@ export default function StoryForm() {
                 </div>
                 
                 <h1 className="text-3xl font-bold mb-4 text-white">
-                  Missing Session
+                  Ready to Create Your Story?
                 </h1>
                 
                 <p className="text-white/80 text-lg mb-8">
-                  Please complete checkout first to create your personalized story.
+                  Complete your purchase to unlock story creation, or try our free preview first.
                 </p>
                 
                 <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                  <Button 
+                    onClick={() => setLocation("/")}
+                    className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-semibold"
+                    data-testid="button-back-home"
+                  >
+                    <Home className="w-5 h-5 mr-2" />
+                    Back to Home
+                  </Button>
                   <Button 
                     onClick={() => setLocation("/free-trial")}
                     className="bg-gradient-to-r from-green-500 to-teal-500 hover:from-green-600 hover:to-teal-600 text-white font-semibold"
@@ -162,10 +170,10 @@ export default function StoryForm() {
           <div className="text-center mb-8 md:mb-12">
             <h2 className="text-3xl md:text-4xl font-bold mb-3 md:mb-4 px-2" data-testid="story-form-title">
               <SparklesIcon className="inline w-6 h-6 md:w-8 md:h-8 mr-2 text-purple-400" />
-              Create Your Magical Story
+              Create Your Personalized Story
             </h2>
             <p className="text-white/80 text-base md:text-lg px-2" data-testid="story-form-subtitle">
-              Tell us about your child and we'll craft a personalized adventure with beautiful illustrations!
+              Fill in the details below to generate your personalized story instantly
             </p>
           </div>
 
