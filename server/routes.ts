@@ -252,9 +252,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Create Stripe checkout session
-  app.post("/api/create-checkout-session", async (req, res) => {
+  // Create Stripe checkout session (primary endpoint)
+  app.post("/api/create-checkout", async (req, res) => {
     try {
+      console.log('Checkout request received:', req.body);
       const { 
         hasExtraImages = false, 
         hasVoiceCloning = false,
