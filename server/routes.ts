@@ -155,6 +155,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       throw new Error(`No customer email found in session ${session.id}`);
     }
 
+    // Check if this was a free sample (amount_total = 0 or promotion applied)
+    const isFreeStample = session.amount_total === 0 || (session.total_details?.amount_discount || 0) > 0;
+    const promotionApplied = (session.total_details?.amount_discount || 0) > 0;
+
     // Upsert user by email
     const user = await webhookStorage.upsertUser({
       email: customerEmail,
@@ -171,7 +175,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     }
 
-    // Create order record with 'paid' status
+    // Create order record with 'paid' status and free sample flags
     const order = await webhookStorage.createOrder({
       userId: user.id,
       stripeSessionId: session.id,
@@ -179,9 +183,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       priceIds,
       status: 'paid',
       payload: session,
+      isFreeStample,
+      promotionApplied,
     });
 
-    console.log(`Order created for user ${user.email} (${user.id})`);
+    console.log(`Order created for user ${user.email} (${user.id}) - Free Sample: ${isFreeStample}`);
 
     // Send story ready email
     try {
@@ -207,6 +213,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (emailError) {
       console.error('Failed to send story ready email:', emailError);
       // Don't fail the webhook for email errors
+    }
+
+    // Queue follow-up email for free samples (non-blocking)
+    if (isFreeStample && customerEmail) {
+      setTimeout(async () => {
+        try {
+          const childName = session.metadata?.childName || "your child";
+          const html = compile(templates.episode1, {
+            childName,
+            episodeUrl: `${process.env.APP_URL}/subscribe`,
+            seriesStatusUrl: `${process.env.APP_URL}/subscribe`
+          });
+          
+          await sendEmail({
+            to: customerEmail,
+            subject: "Want a new episode every night? 🌙",
+            html
+          });
+          console.log(`Free sample follow-up email sent to ${customerEmail}`);
+        } catch (emailError: any) {
+          console.error('Failed to send free sample follow-up email:', emailError.message);
+        }
+      }, 5 * 60 * 1000); // Send after 5 minutes
     }
   }
 
@@ -598,7 +627,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Build proper URLs with fallback
       const origin = req.headers.origin || `http://localhost:5000`;
       
-      const session = await stripe.checkout.sessions.create({
+      const sessionConfig: any = {
         payment_method_types: ['card'],
         line_items: lineItems,
         mode: packageType === 'unlimited' ? 'subscription' : 'payment',
@@ -610,7 +639,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           packageType: packageType,
           storyCount: storyCount.toString(),
         }
-      });
+      };
+
+      // Enable promotion codes if ALLOW_PROMO is true
+      if (process.env.ALLOW_PROMO === 'true') {
+        sessionConfig.allow_promotion_codes = true;
+      }
+
+      const session = await stripe.checkout.sessions.create(sessionConfig);
 
       // Calculate total amount for storage
       let totalAmount = 0;
@@ -2251,6 +2287,110 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
+  // **FREE SAMPLE UPSELL ENDPOINTS**
+  
+  // Create subscription checkout for upsell
+  app.post('/api/create-subscription-checkout', async (req, res) => {
+    try {
+      const { customerEmail, sessionId } = req.body;
+      
+      if (!customerEmail) {
+        return res.status(400).json({ error: 'Customer email is required' });
+      }
+
+      // Check if user already has an active subscription
+      if (sessionId) {
+        const existingOrder = await webhookStorage.getOrderBySessionId(sessionId);
+        if (existingOrder?.userId) {
+          const user = await webhookStorage.getUserById(existingOrder.userId);
+          if (user?.stripeCustomerId) {
+            // Check for active subscriptions
+            try {
+              const subscriptions = await stripe.subscriptions.list({
+                customer: user.stripeCustomerId,
+                status: 'active'
+              });
+              
+              if (subscriptions.data.length > 0) {
+                return res.status(409).json({ 
+                  error: 'User already has an active subscription',
+                  hasActiveSubscription: true 
+                });
+              }
+            } catch (stripeError) {
+              console.log('Error checking subscriptions:', stripeError);
+            }
+          }
+        }
+      }
+
+      if (!process.env.PRICE_SUB_MONTHLY) {
+        return res.status(500).json({ error: 'Monthly subscription price not configured' });
+      }
+
+      const origin = req.headers.origin || `http://localhost:5000`;
+      
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ['card'],
+        mode: 'subscription',
+        line_items: [{
+          price: process.env.PRICE_SUB_MONTHLY,
+          quantity: 1,
+        }],
+        success_url: `${origin}/episodes-today?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${origin}/download?orderId=${sessionId}`,
+        customer_email: customerEmail,
+        metadata: {
+          upsellFrom: sessionId || 'direct',
+        }
+      });
+
+      res.json({ sessionId: session.id, url: session.url });
+    } catch (error: any) {
+      console.error('Error creating subscription checkout:', error);
+      res.status(500).json({ error: 'Failed to create subscription checkout' });
+    }
+  });
+
+  // Check upsell eligibility  
+  app.get('/api/upsell-check/:sessionId', async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      
+      if (!sessionId) {
+        return res.status(400).json({ error: 'Session ID is required' });
+      }
+
+      // Get session from Stripe to check if it was a free sample
+      const session = await stripe.checkout.sessions.retrieve(sessionId);
+      const isFreeStample = session.amount_total === 0 || (session.total_details?.amount_discount || 0) > 0;
+      
+      // Check if user already has a subscription
+      let hasActiveSubscription = false;
+      if (session.customer) {
+        try {
+          const subscriptions = await stripe.subscriptions.list({
+            customer: session.customer as string,
+            status: 'active'
+          });
+          hasActiveSubscription = subscriptions.data.length > 0;
+        } catch (stripeError) {
+          console.log('Error checking subscriptions:', stripeError);
+        }
+      }
+
+      res.json({
+        eligible: isFreeStample && !hasActiveSubscription,
+        isFreeStample,
+        hasActiveSubscription,
+        customerEmail: session.customer_details?.email,
+      });
+    } catch (error: any) {
+      console.error('Error checking upsell eligibility:', error);
+      res.status(500).json({ error: 'Failed to check upsell eligibility' });
+    }
+  });
+
   // **ADMIN EMAIL ENDPOINTS**
   
   // Admin email preview
@@ -2327,6 +2467,53 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     } catch (error) {
       console.error('Admin email send error:', error);
       res.status(500).json({ error: 'Email send failed' });
+    }
+  });
+
+  // Admin debug endpoint for free samples
+  app.get('/admin/free-sample-debug', adminGuard, async (req, res) => {
+    try {
+      const { session_id } = req.query;
+      
+      if (!session_id) {
+        return res.status(400).json({ error: 'session_id parameter is required' });
+      }
+
+      // Get session from Stripe
+      const session = await stripe.checkout.sessions.retrieve(session_id as string);
+      const totalAmount = session.amount_total || 0;
+      const discountAmount = session.total_details?.amount_discount || 0;
+      const wasPromoApplied = discountAmount > 0;
+      const eligibleForUpsell = totalAmount === 0 || wasPromoApplied;
+
+      // Check if user has active subscription
+      let hasActiveSubscription = false;
+      if (session.customer) {
+        try {
+          const subscriptions = await stripe.subscriptions.list({
+            customer: session.customer as string,
+            status: 'active'
+          });
+          hasActiveSubscription = subscriptions.data.length > 0;
+        } catch (stripeError) {
+          console.log('Error checking subscriptions:', stripeError);
+        }
+      }
+
+      res.json({
+        sessionId: session.id,
+        totalAmount,
+        discountAmount,
+        wasPromoApplied,
+        eligibleForUpsell,
+        hasActiveSubscription,
+        customerEmail: session.customer_details?.email,
+        paymentStatus: session.payment_status,
+        metadata: session.metadata,
+      });
+    } catch (error: any) {
+      console.error('Admin debug error:', error);
+      res.status(500).json({ error: 'Debug failed: ' + error.message });
     }
   });
 

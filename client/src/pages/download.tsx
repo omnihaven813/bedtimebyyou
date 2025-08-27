@@ -5,6 +5,7 @@ import { useLocation } from "wouter";
 import { CheckIcon, DownloadIcon, PlusIcon, CircleIcon, LoaderIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import SEOHead from "@/components/seo-head";
+import { UpsellModal } from "@/components/upsell-modal";
 
 interface StoryStatus {
   status: "pending" | "processing" | "completed" | "failed";
@@ -24,9 +25,12 @@ interface StoryStatus {
 export default function Download() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const [showUpsell, setShowUpsell] = useState(false);
+  const [upsellData, setUpsellData] = useState<{customerEmail: string, sessionId: string} | null>(null);
   
-  // Get order ID from URL parameters
+  // Get order ID and session ID from URL parameters
   const orderId = new URLSearchParams(window.location.search).get("orderId");
+  const sessionId = new URLSearchParams(window.location.search).get("session_id");
   
   const { data: storyStatus, error } = useQuery<StoryStatus>({
     queryKey: ["/api/story-status", orderId],
@@ -57,6 +61,28 @@ export default function Download() {
       });
     }
   }, [error, toast]);
+
+  // Check for upsell eligibility when story is completed
+  useEffect(() => {
+    if (storyStatus?.status === "completed" && sessionId && !showUpsell) {
+      // Check if this was a free sample and eligible for upsell
+      fetch(`/api/upsell-check/${sessionId}`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.eligible && data.customerEmail) {
+            setUpsellData({
+              customerEmail: data.customerEmail,
+              sessionId: sessionId
+            });
+            // Show upsell modal after a short delay
+            setTimeout(() => {
+              setShowUpsell(true);
+            }, 2000);
+          }
+        })
+        .catch(err => console.log('Upsell check error:', err));
+    }
+  }, [storyStatus, sessionId, showUpsell]);
 
   const handleDownloadPDF = async () => {
     if (!orderId) return;
@@ -375,6 +401,16 @@ export default function Download() {
           </div>
         </section>
         </div>
+
+        {/* Upsell Modal */}
+        {showUpsell && upsellData && (
+          <UpsellModal
+            isOpen={showUpsell}
+            onClose={() => setShowUpsell(false)}
+            customerEmail={upsellData.customerEmail}
+            sessionId={upsellData.sessionId}
+          />
+        )}
       </>
     );
   }

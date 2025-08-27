@@ -9,16 +9,20 @@ The app offers multiple story formats: single illustrated stories ($7), 3-story 
 Key features include enhanced story collections system with detailed previews, story rewriting capabilities, subscription integration, and comprehensive story creation flows. The collections section showcases story variety with rich previews and enables direct story creation for paid users and subscribers. The app follows a user journey: Free trial → collections preview → subscription/purchase → story customization → generation → viewing/rewriting.
 
 ### Recent Status Update (August 27, 2025)
-**COMPREHENSIVE AUTHENTICATION & EMAIL SYSTEM IMPLEMENTED**
-- ✅ **Frictionless Authentication**: Guest access with magic link authentication and optional social login preparation
-- ✅ **SendGrid Integration**: Professional email service configured with Bedtime By You branding (hello@bedtimebyyou.com, support@bedtimebyyou.com)
-- ✅ **Email Template System**: Professional HTML email templates with webhook integration and admin preview/send endpoints
-- ✅ **Episodic Content Engine**: 30-day adventure series framework with daily episode generation
-- ✅ **Enhanced User Experience**: Account dashboard, episode viewing interface, and series progress tracking
-- ✅ **Secure Token System**: Access token authentication replacing session IDs for improved security
-- ✅ **Database Expansion**: User profiles, access tokens, social logins, and episodic content tables added
-- ✅ **Webhook Integration**: Stripe webhook endpoint maintained with proper signature verification
-- ✅ **Payment Verification**: Server-side payment confirmation with webhook-verified status updates
+**FREE SAMPLE FLOW WITH UPSELL SYSTEM COMPLETED**
+- ✅ **Free Sample Integration**: Stripe promotion codes (100% off) enable frictionless trial experiences
+- ✅ **Upsell Modal System**: Post-purchase conversion modal appears after free sample completion
+- ✅ **Subscription Checkout**: One-click upgrade path to $19.99/month unlimited subscription
+- ✅ **Duplicate Prevention**: System checks for existing subscriptions before upsell attempts
+- ✅ **Admin Debug Tools**: Free sample detection and upsell eligibility verification endpoints
+- ✅ **Test Documentation**: Comprehensive test plan for free sample flow and conversion optimization
+- ✅ **Environment Configuration**: ALLOW_PROMO toggle controls promo code hint visibility
+
+**Previous functionality maintained:**
+- ✅ **Comprehensive Authentication & Email System**: Guest access, magic links, SendGrid integration
+- ✅ **Professional Email Templates**: 4 branded templates with webhook integration and admin endpoints
+- ✅ **Episodic Content Engine**: 30-day adventure series with daily episode generation
+- ✅ **Secure Token System**: Access token authentication and database expansion
 
 **Previous functionality maintained:**
 - ✅ OpenAI integration working perfectly - generating personalized stories with DALL-E illustrations

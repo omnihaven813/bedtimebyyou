@@ -94,6 +94,15 @@ export default function Checkout() {
               Choose Your Story Package
             </h2>
 
+            {/* Promo Code Hint */}
+            {import.meta.env.VITE_ALLOW_PROMO === 'true' && (
+              <div className="mb-6 p-4 bg-blue-500/10 border border-blue-500/20 rounded-xl text-center">
+                <p className="text-blue-200 text-sm">
+                  💡 <strong>Have a promo code?</strong> Use code shown in your invite (e.g., BETA100) to claim a Free Sample during checkout.
+                </p>
+              </div>
+            )}
+
             {/* Package Selection */}
             <div className="space-y-4 mb-8">
               <h3 className="text-lg font-semibold mb-4">Select Your Package</h3>

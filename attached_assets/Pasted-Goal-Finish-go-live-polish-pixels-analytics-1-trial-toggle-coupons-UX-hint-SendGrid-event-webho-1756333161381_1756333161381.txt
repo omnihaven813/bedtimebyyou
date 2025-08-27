@@ -1,0 +1,43 @@
+Goal
+Finish go-live polish: pixels/analytics, $1 trial toggle, coupons UX hint, SendGrid event webhook (bounces), referral coupon flow, and a lightweight admin dashboard.
+
+Tasks
+
+A) Analytics & Pixels
+1) Add GA4 basic pageview + purchase event (on successful checkout).
+2) Add Meta Pixel (env PIXEL_ID). Fire “Purchase” on successful checkout and “Lead” when story form is submitted.
+
+B) $1 Trial + Coupons UX
+3) Ensure subscription checkout can enable a $1 trial (or free trial days) via env TRIAL_MODE=true.
+4) Show a small “Have a promo code?” hint on the checkout page when ALLOW_PROMO=true.
+
+C) SendGrid Event Webhook
+5) Add POST /sendgrid/events endpoint to receive SendGrid Event Webhook (JSON array). Persist:
+   - email, event type (delivered, open, click, bounce, spamreport), timestamp, sg_message_id.
+6) If event is “bounce” or “spamreport”, flag the user’s email as email_suppressed=true in DB to avoid future sends.
+7) Guard route with a shared secret in header x-sg-token=SENDGRID_WEBHOOK_TOKEN (env).
+
+D) Referral Coupons (simple loop)
+8) Add referral support:
+   - If a new order has query param ?ref=CODE, store referrer relationship.
+   - Create /admin/referrals to view top referrers and counts.
+   - Add an endpoint /rewards/issue that grants a one-time coupon (illustrated cover free) to referrers who hit threshold (e.g., 1 successful referral). Use Stripe Coupons/Promotion Codes; read coupon ID from env PRICE_ILLUSTRATIONS_COUPON or similar.
+
+E) Admin Dashboard (thin)
+9) Add /admin/overview (guarded by x-admin-token) showing:
+   - Last 24h orders, total sales, active subs, projected MRR.
+   - Email deliverability last 7d (deliveries, bounces, spamreports) from the events table.
+   - Top referral codes and conversions.
+
+F) Config & Health
+10) Add env vars:
+    GA4_ID, META_PIXEL_ID, TRIAL_MODE, ALLOW_PROMO, SENDGRID_WEBHOOK_TOKEN.
+11) Extend /health to show pixels configured, webhook reachability (dummy ok), and latest cron tick.
+
+Test Plan
+- Pixel fires on checkout success (use test mode, verify network calls).
+- Trial on/off works via TRIAL_MODE.
+- Promo hint displays when ALLOW_PROMO=true.
+- SendGrid event webhook stores bounce/spam events and suppresses future sends.
+- Referral flow: visit with ?ref=ALBIE → checkout → admin shows conversion; reward issuance creates promo code.
+- Admin overview shows metrics without errors.

@@ -24,6 +24,8 @@ export const orders = pgTable("orders", {
   priceIds: json("price_ids").$type<string[]>().notNull(), // Array of Stripe price IDs
   status: text("status").notNull().default("pending"), // pending, paid, failed
   payload: json("payload").$type<any>(), // Store full Stripe session data
+  isFreeStample: boolean("is_free_sample").default(false), // Free sample flag
+  promotionApplied: boolean("promotion_applied").default(false), // Promotion code used
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
 });
 
