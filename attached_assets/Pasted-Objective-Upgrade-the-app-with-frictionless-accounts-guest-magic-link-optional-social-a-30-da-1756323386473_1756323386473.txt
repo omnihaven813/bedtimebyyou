@@ -1,0 +1,103 @@
+Objective
+Upgrade the app with frictionless accounts (guest → magic link → optional social), a 30-day episodic “cliffhanger” engine for subscribers, reliability hardening (timeouts, retries, idempotency), short-lived access tokens (no raw session IDs), and transactional emails. Keep all existing routes and the new webhook entitlement model intact.
+
+Auth & Accounts (Guest → Magic Link → Social)
+1) Add authentication using Supabase Auth (preferred) or Firebase Auth if simpler on this stack.
+   - Enable Email Magic Link and Google sign-in (Apple optional if trivial).
+   - ENV needed:
+     SUPABASE_URL=
+     SUPABASE_ANON_KEY=
+     (If Firebase: FIREBASE_API_KEY, FIREBASE_AUTH_DOMAIN, etc.)
+2) Guest after payment:
+   - On `checkout.session.completed` webhook, upsert user by Stripe customer email.
+   - If the user is new and not currently authenticated, send a magic sign-in email automatically (“Claim your account”).
+3) Success page UX (after polling confirms PAID):
+   - Keep stepper.
+   - If not signed in, show:
+     [Continue as Guest] (proceeds to story form immediately)
+     [Sign in with Google]
+     [Send me a magic link]
+   - Guest flow must work immediately; do not block fulfillment.
+4) /account page:
+   - Shows past single-story orders with download links.
+   - Shows subscription status, next episode ETA, a “Resend magic link” and “Sign in with Google”.
+   - Requires authenticated user; if guest, prompt to claim account.
+
+Short-Lived Access Tokens (No raw session_id leaks)
+5) Replace long-lived exposure of `session_id` in URLs with short-lived opaque tokens:
+   - POST /api/exchange-session → takes session_id, verifies in DB, returns a 10-minute access token (JWT or random) scoped to that order/sub entitlement.
+   - Success page JS: on load, exchanges session_id → uses the returned token for form submission and story generation.
+   - Server validates token + entitlement on every protected action.
+
+Episodic Cliffhanger Engine (30-day series)
+6) Data model (use existing DB, e.g., Postgres/Prisma):
+   - series(id, user_id, theme_json, started_at, status enum[active, completed, paused], days_total int default 30, current_day int default 1)
+   - episodes(id, series_id, day_number, text, pdf_url, created_at)
+7) Behavior:
+   - When a subscription first becomes active (webhook: invoice.payment_succeeded), create a series for that user if none active.
+   - Generate Episode 1 immediately and store it.
+   - Provide GET /episodes/today (auth required) to fetch today’s episode if generated; if not generated yet but eligible, generate on demand.
+   - Provide GET /series/status returning current_day, total_days, next_episode_eta, and whether user is active.
+   - Day 30 includes a “lessons learned” section and triggers compile into a single PDF (chaptered).
+8) Scheduling:
+   - Add a /cron/tick endpoint that attempts to generate the next day’s episode for all ACTIVE series where (now – last_episode_time) >= 24h (DEV MODE: allow an ENV `SERIES_DEV_MINUTES=10` to simulate “daily” every 10 minutes).
+   - I will call this /cron/tick via cron-job.org in production; do not rely on in-process setInterval.
+
+Reliability: Timeouts, Retries, Idempotency
+9) OpenAI calls:
+   - Wrap text/image generation in a 20s timeout + up to 2 retries (exponential backoff: 1s, 3s).
+   - If failure after retries, set order/episode status = failed, and return a friendly error with a “Try again” action.
+10) Idempotency:
+   - If a given order_id or (series_id, day_number) already has a PDF, return it; only regenerate if user clicks a one-time “Regenerate” button.
+   - Use idempotency keys for generation endpoints to prevent duplicate work on refresh or double-click.
+11) Logging/Observability:
+   - Extend /admin/events to also show last 50 generation jobs (order_id/series_id, day, status, error message if any, duration ms).
+
+Emails (SendGrid)
+12) Integrate SendGrid for transactional emails:
+   - ENV: SENDGRID_API_KEY, FROM_EMAIL
+   - Emails to implement:
+     a) Payment confirmed (one-time order): subject “Your Bedtime Story is Ready ✨” with a button “Download Now”.
+     b) Subscription started: “Episode 1 is ready” + CTA button to view.
+     c) Magic link email (if Supabase/Firebase doesn’t send for us) with a strong CTA and fallback code.
+     d) Day 30 wrap-up: “Your Adventure Finale + Lessons Learned”.
+   - Use simple, brand-safe HTML (inline CSS). Provide templates in /emails/*.html.
+
+UI/Copy Enhancements (microcopy)
+13) Success pending state:
+   - “🔒 Confirming your payment… This usually takes a few seconds. You can start now as a guest; we’ll link everything to your email automatically.”
+14) Generation failed:
+   - “Our story elves stumbled. We saved your progress — tap ‘Try again’ and we’ll finish your tale.”
+15) Subscription status chip:
+   - ACTIVE / PAUSED / CANCELED with color badges.
+16) Episode page:
+   - Show “Regenerate (1 left today)” if allowed and a countdown to tomorrow’s episode in dev mode (minutes) or prod (hours).
+
+Security
+17) Ensure all protected endpoints check:
+   - (a) Authenticated user owns the order/series OR
+   - (b) Valid short-lived access token scoped to the order/subscription.
+18) Never trust client-passed emails or price IDs; read from DB or webhook-persisted records.
+
+ENV & Config
+19) Document new ENV in README or a CONFIG.md:
+   SUPABASE_URL / SUPABASE_ANON_KEY (or Firebase equivalents)
+   SENDGRID_API_KEY, FROM_EMAIL
+   SERIES_DEV_MINUTES (optional)
+   TOKEN_SECRET (if using JWTs)
+20) Add /health to verify: DB, Stripe, OpenAI, Auth provider, SendGrid, and return a JSON summary.
+
+Test Plan (add TESTPLAN_PHASE2.md)
+21) Write a runnable checklist with success criteria:
+   - One-time order: success_url → exchangeSession → token → form → PDF; email receipt sent.
+   - Subscription: webhook creates series + Episode 1; /episodes/today returns content; email sent.
+   - Cron: call /cron/tick to generate next episode (dev minutes); /series/status updates; countdown correct.
+   - Magic link: after purchase in guest mode, claim account via magic link, /account shows orders and episodes.
+   - Google sign-in: works on /account; ownership enforced.
+   - Failure: simulate OpenAI timeout → “Try again” works; idempotency prevents duplicates.
+   - Security: invalid or expired short-lived token is rejected; raw session_id alone is not sufficient anywhere.
+
+Deliverables
+- Updated server/routes, auth integration, token exchange endpoint, episodic engine, email templates, /account page, admin/event extensions.
+- TESTPLAN_PHASE2.md with instructions and Stripe CLI notes, plus how to simulate daily episodes in DEV.
+- Clear inline comments on what changed and why.

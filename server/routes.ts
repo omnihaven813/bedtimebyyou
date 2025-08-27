@@ -5,6 +5,23 @@ import Stripe from "stripe";
 import OpenAI from "openai";
 import PDFDocument from "pdfkit";
 import { storage, webhookStorage } from "./storage";
+import { 
+  generateAccessToken, 
+  validateAccessToken, 
+  sendMagicLink, 
+  verifySupabaseUser,
+  upsertUserWithAuth 
+} from './supabaseAuth';
+import { 
+  createAdventureSeries, 
+  generateEpisode, 
+  generatePendingEpisodes, 
+  getSeriesStatus 
+} from './episodicEngine';
+import { 
+  sendPaymentConfirmedEmail, 
+  sendMagicLinkEmail 
+} from './emailService';
 import { storyFormSchema, freeTrialSchema, voiceCloneSchema, insertUserSchema } from "@shared/schema";
 import { z } from "zod";
 import fs from "fs/promises";
@@ -1975,6 +1992,201 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       });
     } catch (error: any) {
       res.status(500).json({ error: 'Health check failed' });
+    }
+  });
+
+  // **NEW AUTHENTICATION ENDPOINTS**
+  
+  // Token exchange - replace session_id with short-lived access tokens
+  app.post('/api/exchange-session', async (req, res) => {
+    try {
+      const { session_id } = req.body;
+      
+      if (!session_id) {
+        return res.status(400).json({ error: 'session_id required' });
+      }
+      
+      // Exchange session for secure token
+      const token = await storage.exchangeSessionForToken(session_id);
+      
+      if (!token) {
+        return res.status(401).json({ error: 'Invalid or unpaid session' });
+      }
+      
+      res.json({ 
+        access_token: token,
+        expires_in: 600, // 10 minutes
+        message: 'Token exchange successful'
+      });
+      
+    } catch (error) {
+      console.error('Token exchange error:', error);
+      res.status(500).json({ error: 'Token exchange failed' });
+    }
+  });
+  
+  // Magic link authentication
+  app.post('/api/auth/magic-link', async (req, res) => {
+    try {
+      const { email } = req.body;
+      
+      if (!email) {
+        return res.status(400).json({ error: 'Email required' });
+      }
+      
+      // Send magic link
+      const success = await sendMagicLink(email);
+      
+      if (success) {
+        // Update user record
+        await upsertUserWithAuth({ email, isGuest: false });
+        
+        res.json({ 
+          success: true,
+          message: 'Magic link sent! Check your email.' 
+        });
+      } else {
+        res.status(500).json({ error: 'Failed to send magic link' });
+      }
+      
+    } catch (error) {
+      console.error('Magic link error:', error);
+      res.status(500).json({ error: 'Magic link failed' });
+    }
+  });
+  
+  // Supabase auth callback
+  app.get('/auth/callback', async (req, res) => {
+    try {
+      const { access_token } = req.query;
+      
+      if (!access_token) {
+        return res.redirect('/?error=auth_failed');
+      }
+      
+      // Verify user with Supabase
+      const userData = await verifySupabaseUser(access_token as string);
+      
+      if (userData) {
+        // Update user record with Supabase ID
+        await upsertUserWithAuth({
+          email: userData.email,
+          supabaseUserId: userData.id,
+          isGuest: false
+        });
+        
+        res.redirect('/account?auth=success');
+      } else {
+        res.redirect('/?error=auth_failed');
+      }
+      
+    } catch (error) {
+      console.error('Auth callback error:', error);
+      res.redirect('/?error=auth_failed');
+    }
+  });
+  
+  // **NEW EPISODIC ENDPOINTS**
+  
+  // Get today's episode
+  app.get('/api/episodes/today', async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const token = authHeader?.split(' ')[1];
+      
+      if (!token) {
+        return res.status(401).json({ error: 'Access token required' });
+      }
+      
+      // Validate token
+      const tokenData = await validateAccessToken(token);
+      if (!tokenData?.userId) {
+        return res.status(401).json({ error: 'Invalid or expired token' });
+      }
+      
+      // Get user's active series
+      const seriesStatus = await getSeriesStatus(tokenData.userId);
+      if (!seriesStatus?.seriesId) {
+        return res.status(404).json({ error: 'No active series found' });
+      }
+      
+      // Try to get today's episode or generate if needed
+      const currentDay = seriesStatus.currentDay;
+      let episodeId = await generateEpisode(seriesStatus.seriesId, currentDay);
+      
+      if (!episodeId) {
+        return res.status(500).json({ error: 'Episode generation failed' });
+      }
+      
+      // Return episode details
+      res.json({
+        day: currentDay,
+        episodeId,
+        available: true,
+        nextEta: seriesStatus.nextEpisodeEta
+      });
+      
+    } catch (error) {
+      console.error('Episodes today error:', error);
+      res.status(500).json({ error: 'Failed to get episode' });
+    }
+  });
+  
+  // Get series status
+  app.get('/api/series/status', async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      const token = authHeader?.split(' ')[1];
+      
+      if (!token) {
+        return res.status(401).json({ error: 'Access token required' });
+      }
+      
+      const tokenData = await validateAccessToken(token);
+      if (!tokenData?.userId) {
+        return res.status(401).json({ error: 'Invalid or expired token' });
+      }
+      
+      const status = await getSeriesStatus(tokenData.userId);
+      
+      if (!status) {
+        return res.json({
+          hasActiveSeries: false,
+          message: 'No active series found'
+        });
+      }
+      
+      res.json({
+        hasActiveSeries: true,
+        ...status
+      });
+      
+    } catch (error) {
+      console.error('Series status error:', error);
+      res.status(500).json({ error: 'Failed to get series status' });
+    }
+  });
+  
+  // Cron endpoint for episode generation
+  app.post('/api/cron/tick', async (req, res) => {
+    try {
+      const cronToken = req.headers['x-cron-token'];
+      if (cronToken !== 'cron-secret-token-change-in-production') {
+        return res.status(401).json({ error: 'Invalid cron token' });
+      }
+      
+      console.log('🔄 Running episode generation cron...');
+      await generatePendingEpisodes();
+      
+      res.json({ 
+        success: true,
+        message: 'Episode generation cron completed',
+        timestamp: new Date().toISOString()
+      });
+      
+    } catch (error) {
+      console.error('Cron tick error:', error);
+      res.status(500).json({ error: 'Cron execution failed' });
     }
   });
 

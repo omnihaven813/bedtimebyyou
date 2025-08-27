@@ -25,7 +25,7 @@ import {
   storyOrders
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, sql, desc } from "drizzle-orm";
+import { eq, sql, desc, and } from "drizzle-orm";
 import { randomUUID } from "crypto";
 
 export interface IStorage {
@@ -37,6 +37,9 @@ export interface IStorage {
   // New webhook-based user methods
   getUserByEmail(email: string): Promise<User | undefined>;
   upsertUser(userData: { email: string; stripeCustomerId?: string }): Promise<User>;
+  
+  // Token exchange for security
+  exchangeSessionForToken(sessionId: string): Promise<string | null>;
   
   // Webhook-based order methods
   getOrder(id: string): Promise<Order | undefined>;
@@ -120,6 +123,29 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return user;
+  }
+
+  // Token exchange implementation for secure access
+  async exchangeSessionForToken(sessionId: string): Promise<string | null> {
+    // First verify the order exists and is paid
+    const order = await this.getOrderBySessionId(sessionId);
+    if (!order || order.status !== 'paid') {
+      return null;
+    }
+    
+    try {
+      // Generate short-lived access token
+      const { generateAccessToken } = await import('./supabaseAuth');
+      const token = await generateAccessToken({
+        orderId: order.id,
+        userId: order.userId || undefined,
+      });
+      
+      return token;
+    } catch (error) {
+      console.error('Token generation failed:', error);
+      return null;
+    }
   }
 
   // Webhook-based order methods

@@ -3,12 +3,16 @@ import { pgTable, text, varchar, integer, boolean, timestamp, json } from "drizz
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-// Updated users table for webhook-based authentication
+// Enhanced users table with Supabase auth integration
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: text("email").notNull().unique(),
+  supabaseUserId: text("supabase_user_id").unique(), // Supabase auth ID
   stripeCustomerId: text("stripe_customer_id").unique(),
+  isGuest: boolean("is_guest").default(true).notNull(), // Track guest vs authenticated users
+  magicLinkSent: boolean("magic_link_sent").default(false).notNull(),
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
+  lastSignInAt: timestamp("last_sign_in_at"),
 });
 
 // New orders table for webhook-verified purchases  
@@ -41,6 +45,60 @@ export const webhookEvents = pgTable("webhook_events", {
   processed: boolean("processed").default(false).notNull(),
   error: text("error"), // Store any processing errors
   payload: json("payload").$type<any>().notNull(), // Full webhook payload
+  createdAt: timestamp("created_at").default(sql`now()`).notNull(),
+});
+
+// Episodic series table for 30-day adventures
+export const series = pgTable("series", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  subscriptionId: text("subscription_id").notNull(), // Stripe subscription ID
+  themeJson: json("theme_json").$type<any>().notNull(), // Story themes and preferences
+  status: text("status").notNull().default("active"), // active, completed, paused
+  daysTotal: integer("days_total").notNull().default(30),
+  currentDay: integer("current_day").notNull().default(1),
+  startedAt: timestamp("started_at").default(sql`now()`).notNull(),
+  lastEpisodeAt: timestamp("last_episode_at"),
+  createdAt: timestamp("created_at").default(sql`now()`).notNull(),
+});
+
+// Individual episodes within a series
+export const episodes = pgTable("episodes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  seriesId: varchar("series_id").references(() => series.id).notNull(),
+  dayNumber: integer("day_number").notNull(),
+  title: text("title").notNull(),
+  content: text("content").notNull(), // Story text
+  pdfUrl: text("pdf_url"), // Generated PDF link
+  illustrationUrl: text("illustration_url"), // DALL-E image
+  status: text("status").notNull().default("pending"), // pending, completed, failed
+  generationAttempts: integer("generation_attempts").default(0).notNull(),
+  error: text("error"), // Store generation errors
+  createdAt: timestamp("created_at").default(sql`now()`).notNull(),
+});
+
+// Short-lived access tokens to replace session_id exposure
+export const accessTokens = pgTable("access_tokens", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  token: text("token").notNull().unique(), // JWT or random token
+  orderId: varchar("order_id").references(() => orders.id),
+  subscriptionId: text("subscription_id"), // For episodic access
+  userId: varchar("user_id").references(() => users.id),
+  expiresAt: timestamp("expires_at").notNull(), // 10-minute expiry
+  createdAt: timestamp("created_at").default(sql`now()`).notNull(),
+});
+
+// Generation jobs tracking for admin monitoring
+export const generationJobs = pgTable("generation_jobs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  type: text("type").notNull(), // 'story', 'episode'
+  orderId: varchar("order_id").references(() => orders.id),
+  seriesId: varchar("series_id").references(() => series.id),
+  episodeId: varchar("episode_id").references(() => episodes.id),
+  status: text("status").notNull().default("pending"), // pending, completed, failed
+  attempts: integer("attempts").default(0).notNull(),
+  durationMs: integer("duration_ms"),
+  error: text("error"),
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
 });
 
@@ -116,8 +174,29 @@ export const ordersRelations = relations(orders, ({ one }) => ({
   user: one(users, { fields: [orders.userId], references: [users.id] }),
 }));
 
-export const subscriptionsRelations = relations(subscriptions, ({ one }) => ({
+export const subscriptionsRelations = relations(subscriptions, ({ one, many }) => ({
   user: one(users, { fields: [subscriptions.userId], references: [users.id] }),
+  series: many(series),
+}));
+
+export const seriesRelations = relations(series, ({ one, many }) => ({
+  user: one(users, { fields: [series.userId], references: [users.id] }),
+  episodes: many(episodes),
+}));
+
+export const episodesRelations = relations(episodes, ({ one }) => ({
+  series: one(series, { fields: [episodes.seriesId], references: [series.id] }),
+}));
+
+export const accessTokensRelations = relations(accessTokens, ({ one }) => ({
+  user: one(users, { fields: [accessTokens.userId], references: [users.id] }),
+  order: one(orders, { fields: [accessTokens.orderId], references: [orders.id] }),
+}));
+
+export const generationJobsRelations = relations(generationJobs, ({ one }) => ({
+  order: one(orders, { fields: [generationJobs.orderId], references: [orders.id] }),
+  series: one(series, { fields: [generationJobs.seriesId], references: [series.id] }),
+  episode: one(episodes, { fields: [generationJobs.episodeId], references: [episodes.id] }),
 }));
 
 // Updated insert schemas for webhook-based auth
@@ -150,6 +229,16 @@ export type Subscription = typeof subscriptions.$inferSelect;
 export type InsertSubscription = typeof insertSubscriptionSchema._type;
 export type WebhookEvent = typeof webhookEvents.$inferSelect;
 export type InsertWebhookEvent = typeof insertWebhookEventSchema._type;
+
+// New schema exports for episodic features
+export type Series = typeof series.$inferSelect;
+export type InsertSeries = typeof series.$inferInsert;
+export type Episode = typeof episodes.$inferSelect;
+export type InsertEpisode = typeof episodes.$inferInsert;
+export type AccessToken = typeof accessTokens.$inferSelect;
+export type InsertAccessToken = typeof accessTokens.$inferInsert;
+export type GenerationJob = typeof generationJobs.$inferSelect;
+export type InsertGenerationJob = typeof generationJobs.$inferInsert;
 
 export const insertStoryOrderSchema = createInsertSchema(storyOrders).omit({
   id: true,

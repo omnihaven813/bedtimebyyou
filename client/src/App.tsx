@@ -17,6 +17,8 @@ import UnlimitedStories from "@/pages/unlimited-stories";
 import StoryOutput from "@/pages/story-output";
 import StoryWizard from "@/pages/story-wizard";
 import NotFound from "@/pages/not-found";
+import Account from "@/pages/account";
+import EpisodesToday from "@/pages/episodes-today";
 import PaymentConfirmation from "@/pages/payment-confirmation";
 import ProgressStepper from "@/components/progress-stepper";
 import Navigation from "@/components/navigation";
@@ -48,6 +50,8 @@ function Router() {
           <Route path="/story-output/:orderId" component={StoryOutput} />
           <Route path="/story-wizard" component={StoryWizard} />
           <Route path="/payment-confirmation" component={PaymentConfirmation} />
+          <Route path="/account" component={Account} />
+          <Route path="/episodes/today" component={EpisodesToday} />
           <Route component={NotFound} />
         </Switch>
       </div>

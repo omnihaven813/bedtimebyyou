@@ -140,27 +140,15 @@ export default function Navigation() {
             <div className="flex items-center space-x-4">
               {/* Desktop Auth Button */}
               <div className="hidden md:flex items-center space-x-2">
-                {user && (
-                  <span className="text-white/70 text-sm">Hello, {user.username}</span>
-                )}
                 <Button
-                  onClick={handleAuthAction}
-                  variant={user ? "outline" : "default"}
+                  onClick={() => setLocation('/account')}
+                  variant="outline"
                   size="sm"
-                  className={user ? "border-white/20 text-white hover:bg-white/10" : "btn-primary"}
-                  data-testid={user ? "button-logout" : "button-login"}
+                  className="border-white/20 text-white hover:bg-white/10"
+                  data-testid="button-account"
                 >
-                  {user ? (
-                    <>
-                      <LogOut className="w-4 h-4 mr-2" />
-                      Logout
-                    </>
-                  ) : (
-                    <>
-                      <User className="w-4 h-4 mr-2" />
-                      Login
-                    </>
-                  )}
+                  <User className="w-4 h-4 mr-2" />
+                  Account
                 </Button>
               </div>
 
@@ -173,11 +161,15 @@ export default function Navigation() {
                 </SheetTrigger>
                 <SheetContent side="right" className="bg-slate-900 border-white/20">
                   <div className="flex flex-col space-y-6 mt-8">
-                    {user && (
-                      <div className="text-white/70 text-sm border-b border-white/10 pb-4">
-                        Hello, {user.username}
-                      </div>
-                    )}
+                    <Link 
+                      href="/account"
+                      className="text-white/80 hover:text-white transition-colors px-3 py-2 rounded-lg hover:bg-white/10 border border-white/20 flex items-center"
+                      data-testid="nav-account-mobile"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                    >
+                      <User className="w-4 h-4 mr-2" />
+                      My Account
+                    </Link>
                     
                     <div className="space-y-4">
                       <h3 className="text-white font-medium">Stories</h3>
