@@ -5,26 +5,36 @@ import { ShieldCheckIcon, LockIcon } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import SEOHead from "@/components/seo-head";
 
+type PackageType = "single" | "pack" | "unlimited";
+
 export default function Checkout() {
   const [hasExtraImages, setHasExtraImages] = useState(false);
-  const [storyCount, setStoryCount] = useState<1 | 3>(1);
+  const [hasVoiceCloning, setHasVoiceCloning] = useState(false);
+  const [packageType, setPackageType] = useState<PackageType>("single");
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
   const calculateTotal = () => {
-    let total = storyCount === 3 ? 12 : 7;
-    if (hasExtraImages) total += 1.99;
+    let total = 0;
+    if (packageType === "single") total = 7;
+    else if (packageType === "pack") total = 12;
+    else if (packageType === "unlimited") total = 19.99;
+    
+    if (hasExtraImages && packageType !== "unlimited") total += 1.99;
+    if (hasVoiceCloning) total += 4.99;
     return total;
   };
 
   const handleCheckout = async () => {
     setIsLoading(true);
     try {
-      console.log("Starting checkout with:", { hasExtraImages, storyCount });
+      console.log("Starting checkout with:", { hasExtraImages, hasVoiceCloning, packageType });
       
       const response = await apiRequest("POST", "/api/create-checkout-session", {
         hasExtraImages,
-        storyCount
+        hasVoiceCloning,
+        packageType,
+        storyCount: packageType === "pack" ? 3 : 1
       });
       
       console.log("Response status:", response.status);
@@ -71,90 +81,154 @@ export default function Checkout() {
               Choose Your Story Package
             </h2>
 
-            {/* Main Product */}
-            <div className="bg-gradient-to-r from-primary/20 to-secondary/20 rounded-xl p-6 mb-6 border-2 border-primary">
-              <div className="text-center mb-4">
-                <h3 className="text-lg font-bold mb-2" data-testid="base-package-title">
-                  ✨ Personalized Bedtime Story
-                </h3>
-                <p className="text-sm text-white/80">
-                  Includes cover image, custom character, and beautiful PDF
-                </p>
-              </div>
-              <div className="flex justify-between items-center">
-                <div>
-                  <h3 className="text-xl font-semibold mb-2" data-testid="main-product-title">
-                    ✨ Personalized Bedtime Story
-                  </h3>
-                  <p className="text-white/80" data-testid="main-product-description">
-                    Custom 600-800 word story featuring your child
-                  </p>
-                </div>
-                <div className="text-right">
-                  <div className="text-2xl font-bold" data-testid="main-product-price">
-                    ${storyCount === 3 ? "12" : "7"}
+            {/* Package Selection */}
+            <div className="space-y-4 mb-8">
+              <h3 className="text-lg font-semibold mb-4">Select Your Package</h3>
+              
+              {/* Single Story */}
+              <div 
+                className={`bg-white/5 rounded-xl p-6 border-2 cursor-pointer transition-all ${
+                  packageType === "single" ? "border-primary bg-primary/10" : "border-white/20 hover:border-white/40"
+                }`}
+                onClick={() => setPackageType("single")}
+                data-testid="package-single"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h4 className="text-xl font-bold">Single Story</h4>
+                    <p className="text-white/70">One personalized bedtime story with cover image</p>
                   </div>
+                  <div className="text-2xl font-bold">$7</div>
+                </div>
+              </div>
+
+              {/* 3-Story Pack */}
+              <div 
+                className={`bg-white/5 rounded-xl p-6 border-2 cursor-pointer transition-all relative ${
+                  packageType === "pack" ? "border-primary bg-primary/10" : "border-white/20 hover:border-white/40"
+                }`}
+                onClick={() => setPackageType("pack")}
+                data-testid="package-pack"
+              >
+                <div className="absolute -top-3 -right-1 bg-accent text-white text-xs px-3 py-1 rounded-full">
+                  BEST VALUE
+                </div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h4 className="text-xl font-bold">3-Story Adventure Pack</h4>
+                    <p className="text-white/70">Three unique stories with cover images (Save $9!)</p>
+                  </div>
+                  <div className="text-2xl font-bold">$12</div>
+                </div>
+              </div>
+
+              {/* Monthly Unlimited */}
+              <div 
+                className={`bg-gradient-to-r from-purple-500/20 to-pink-500/20 rounded-xl p-6 border-2 cursor-pointer transition-all relative ${
+                  packageType === "unlimited" ? "border-purple-400 bg-purple-500/20" : "border-purple-500/50 hover:border-purple-400"
+                }`}
+                onClick={() => setPackageType("unlimited")}
+                data-testid="package-unlimited"
+              >
+                <div className="absolute -top-3 -right-1 bg-gradient-to-r from-purple-500 to-pink-500 text-white text-xs px-3 py-1 rounded-full">
+                  MOST POPULAR
+                </div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h4 className="text-xl font-bold">Monthly Unlimited</h4>
+                    <p className="text-white/70">Unlimited stories, ongoing adventures, voice narration & premium support</p>
+                  </div>
+                  <div className="text-2xl font-bold">$19.99<span className="text-sm font-normal">/month</span></div>
                 </div>
               </div>
             </div>
 
-            {/* Upsells */}
+            {/* Add-ons */}
             <div className="space-y-4 mb-8">
+              <h3 className="text-lg font-semibold mb-4">Premium Add-ons</h3>
+
+              {/* Extra Images Add-on */}
+              {packageType !== "unlimited" && (
+                <div className="bg-white/5 rounded-xl p-6 border border-white/20">
+                  <label className="flex items-center justify-between cursor-pointer">
+                    <div className="flex items-center">
+                      <Checkbox
+                        checked={hasExtraImages}
+                        onCheckedChange={(checked) => setHasExtraImages(checked as boolean)}
+                        className="mr-4"
+                        data-testid="checkbox-extra-images"
+                      />
+                      <div>
+                        <h4 className="font-semibold" data-testid="upsell-extra-images-title">
+                          🎨 3 Extra Story Images Pack
+                        </h4>
+                        <p className="text-white/70 text-sm" data-testid="upsell-extra-images-description">
+                          Three additional beautiful illustrations throughout your story
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-lg font-semibold" data-testid="upsell-extra-images-price">
+                      +$1.99
+                    </div>
+                  </label>
+                </div>
+              )}
+
+              {/* Voice Cloning Add-on */}
               <div className="bg-white/5 rounded-xl p-6 border border-white/20">
                 <label className="flex items-center justify-between cursor-pointer">
                   <div className="flex items-center">
                     <Checkbox
-                      checked={hasExtraImages}
-                      onCheckedChange={(checked) => setHasExtraImages(checked as boolean)}
+                      checked={hasVoiceCloning}
+                      onCheckedChange={(checked) => setHasVoiceCloning(checked as boolean)}
                       className="mr-4"
-                      data-testid="checkbox-extra-images"
+                      data-testid="checkbox-voice-cloning"
                     />
                     <div>
-                      <h4 className="font-semibold" data-testid="upsell-extra-images-title">
-                        🎨 3 Extra Story Images Pack
+                      <h4 className="font-semibold" data-testid="upsell-voice-cloning-title">
+                        🎤 AI Voice Cloning Premium Add-On
                       </h4>
-                      <p className="text-white/70 text-sm" data-testid="upsell-extra-images-description">
-                        Three additional beautiful illustrations throughout your story
+                      <p className="text-white/70 text-sm" data-testid="upsell-voice-cloning-description">
+                        Clone your voice for personalized narration of bedtime stories
                       </p>
                     </div>
                   </div>
-                  <div className="text-lg font-semibold" data-testid="upsell-extra-images-price">
-                    +$1.99
+                  <div className="text-lg font-semibold" data-testid="upsell-voice-cloning-price">
+                    +$4.99
                   </div>
                 </label>
               </div>
 
-              <div className="bg-white/5 rounded-xl p-6 border border-white/20">
-                <label className="flex items-center justify-between cursor-pointer">
-                  <div className="flex items-center">
-                    <Checkbox
-                      checked={storyCount === 3}
-                      onCheckedChange={(checked) => setStoryCount(checked ? 3 : 1)}
-                      className="mr-4"
-                      data-testid="checkbox-story-pack"
-                    />
+              {packageType === "unlimited" && (
+                <div className="bg-green-500/10 border border-green-500/20 rounded-xl p-6">
+                  <div className="flex items-center gap-3">
+                    <div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center">
+                      <Check className="w-4 h-4 text-white" />
+                    </div>
                     <div>
-                      <h4 className="font-semibold" data-testid="upsell-pack-title">
-                        📚 3-Story Adventure Pack
-                      </h4>
-                      <p className="text-white/70 text-sm" data-testid="upsell-pack-description">
-                        Three unique stories instead of one (Save $9!)
+                      <h4 className="font-semibold text-green-400">Everything Included!</h4>
+                      <p className="text-white/70 text-sm">
+                        Unlimited stories, extra images, ongoing adventures, voice narration & premium support
                       </p>
                     </div>
                   </div>
-                  <div className="text-lg font-semibold" data-testid="upsell-pack-price">
-                    +$12
-                  </div>
-                </label>
-              </div>
+                </div>
+              )}
             </div>
 
             {/* Total */}
             <div className="border-t border-white/20 pt-6 mb-8">
               <div className="flex justify-between items-center text-xl font-bold">
                 <span>Total:</span>
-                <span data-testid="checkout-total">${calculateTotal()}</span>
+                <span data-testid="checkout-total">
+                  ${calculateTotal()}{packageType === "unlimited" ? "/month" : ""}
+                </span>
               </div>
+              {packageType === "unlimited" && (
+                <p className="text-white/60 text-sm mt-2 text-center">
+                  Cancel anytime. No long-term commitment.
+                </p>
+              )}
             </div>
 
             {/* Checkout Button */}
@@ -164,7 +238,7 @@ export default function Checkout() {
               className="w-full btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
               data-testid="button-complete-purchase"
             >
-              {isLoading ? "Processing..." : "Complete Purchase"}
+              {isLoading ? "Processing..." : packageType === "unlimited" ? "Start Subscription" : "Complete Purchase"}
               <LockIcon className="w-5 h-5 ml-2" />
             </button>
 

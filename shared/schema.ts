@@ -17,7 +17,8 @@ export const storyOrders = pgTable("story_orders", {
   interests: text("interests").notNull(),
   occasion: text("occasion"),
   tone: text("tone").notNull().default("gentle"),
-  hasIllustration: boolean("has_illustration").notNull().default(false),
+  hasExtraImages: boolean("has_extra_images").notNull().default(false),
+  hasVoiceCloning: boolean("has_voice_cloning").notNull().default(false),
   storyCount: integer("story_count").notNull().default(1),
   totalAmount: integer("total_amount").notNull(), // in cents
   storyContent: text("story_content"),

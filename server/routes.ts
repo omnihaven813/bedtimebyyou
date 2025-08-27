@@ -230,7 +230,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 description: `Create personalized voice clone: ${voiceName}`,
                 images: [],
               },
-              unit_amount: 1900, // $19.00 in cents
+              unit_amount: 499, // $4.99 in cents
             },
             quantity: 1,
           },
@@ -254,53 +254,111 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create Stripe checkout session
   app.post("/api/create-checkout-session", async (req, res) => {
     try {
-      const { hasIllustration = false, storyCount = 1, storyType = 'single' } = req.body;
+      const { 
+        hasExtraImages = false, 
+        hasVoiceCloning = false,
+        packageType = 'single',
+        storyCount = 1 
+      } = req.body;
       
-      let amount = 700; // Base price $7.00 in cents
+      const lineItems = [];
       
-      // Monthly adventure pricing (premium pricing for ongoing stories)
-      if (storyType === 'monthly') {
-        amount = 2999; // $29.99 for 30-day monthly adventure
-      } else {
-        if (hasIllustration) {
-          amount += 300; // +$3.00 for illustration
+      // Base package pricing
+      if (packageType === 'single') {
+        lineItems.push({
+          price_data: {
+            currency: 'usd',
+            product_data: {
+              name: 'Single Personalized Bedtime Story',
+              description: 'One custom story with cover image',
+            },
+            unit_amount: 700, // $7.00
+          },
+          quantity: 1,
+        });
+      } else if (packageType === 'pack') {
+        lineItems.push({
+          price_data: {
+            currency: 'usd',
+            product_data: {
+              name: '3-Story Adventure Pack',
+              description: 'Three unique stories with cover images',
+            },
+            unit_amount: 1200, // $12.00
+          },
+          quantity: 1,
+        });
+      } else if (packageType === 'unlimited') {
+        lineItems.push({
+          price_data: {
+            currency: 'usd',
+            product_data: {
+              name: 'Monthly Unlimited Stories',
+              description: 'Unlimited stories, ongoing adventures, voice narration & premium support',
+            },
+            unit_amount: 1999, // $19.99
+            recurring: {
+              interval: 'month',
+            },
+          },
+          quantity: 1,
+        });
+      }
+      
+      // Add-ons (not for unlimited package)
+      if (packageType !== 'unlimited') {
+        if (hasExtraImages) {
+          lineItems.push({
+            price_data: {
+              currency: 'usd',
+              product_data: {
+                name: '3 Extra Story Images Pack',
+                description: 'Three additional beautiful illustrations',
+              },
+              unit_amount: 199, // $1.99
+            },
+            quantity: 1,
+          });
         }
-        
-        if (storyCount === 3) {
-          amount = 1200; // $12.00 for 3-story pack
-          if (hasIllustration) {
-            amount += 300; // Still +$3.00 for illustrations
-          }
-        }
+      }
+      
+      // Voice cloning add-on (available for all packages)
+      if (hasVoiceCloning) {
+        lineItems.push({
+          price_data: {
+            currency: 'usd',
+            product_data: {
+              name: 'AI Voice Cloning Premium Add-On',
+              description: 'Clone your voice for personalized narration',
+            },
+            unit_amount: 499, // $4.99
+          },
+          quantity: 1,
+        });
       }
 
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ['card'],
-        line_items: [
-          {
-            price_data: {
-              currency: 'usd',
-              product_data: {
-                name: storyType === 'monthly' ? '30-Day Adventure Journey' : 
-                      storyCount === 3 ? '3-Story Adventure Pack' : 'Personalized Bedtime Story',
-                description: storyType === 'monthly' ? 
-                           'Month-long story adventure with nightly continuations and cliffhangers' :
-                           hasIllustration ? 'Includes illustrated cover' : 'Custom story featuring your child',
-              },
-              unit_amount: amount,
-            },
-            quantity: 1,
-          },
-        ],
-        mode: 'payment',
-        success_url: `http://localhost:5000/story-form?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `http://localhost:5000/cancel`,
+        line_items: lineItems,
+        mode: packageType === 'unlimited' ? 'subscription' : 'payment',
+        success_url: `${req.headers.origin}/story-form?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${req.headers.origin}/cancel`,
         metadata: {
-          hasIllustration: hasIllustration.toString(),
+          hasExtraImages: hasExtraImages.toString(),
+          hasVoiceCloning: hasVoiceCloning.toString(),
+          packageType: packageType,
           storyCount: storyCount.toString(),
-          storyType: storyType,
         }
       });
+
+      // Calculate total amount for storage
+      let totalAmount = 0;
+      if (packageType === 'single') totalAmount = 700;
+      else if (packageType === 'pack') totalAmount = 1200;
+      else if (packageType === 'unlimited') totalAmount = 1999;
+      
+      if (hasExtraImages && packageType !== 'unlimited') totalAmount += 199;
+      if (hasVoiceCloning) totalAmount += 499;
 
       // Store order in our system
       await storage.createStoryOrder({
@@ -311,9 +369,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         occasion: "",
         tone: "gentle",
         hasExtraImages,
-        storyCount,
-        storyType,
-        totalAmount: amount,
+        hasVoiceCloning,
+        storyCount: packageType === 'pack' ? 3 : 1,
+        storyType: packageType,
+        totalAmount,
       });
 
       res.json({ sessionId: session.id, url: session.url });
