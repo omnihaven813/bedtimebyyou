@@ -85,7 +85,7 @@ export const insertStoryOrderSchema = createInsertSchema(storyOrders).omit({
 
 export const characterCustomizationSchema = z.object({
   skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
-  hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white"]).optional(),
+  hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white", "curly brown", "wavy blonde", "straight black"]).optional(),
   eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
   characterImage: z.string().optional(), // Base64 encoded image or URL
 });
@@ -100,13 +100,13 @@ export const storyFormSchema = z.object({
   
   // Advanced story options
   storyType: z.enum(["single", "series", "educational", "interactive"]).default("single"),
-  educationalTheme: z.enum(["math", "science", "social-emotional", "language", "none"]).default("none"),
+  educationalTheme: z.enum(["math", "science", "social-emotional", "language", "kindness", "friendship", "courage", "patience", "gratitude", "none"]).default("none"),
   includeAudio: z.boolean().default(false),
   voiceType: z.enum(["parent", "professional", "character"]).default("professional"),
   
   // Family & Character customization
   skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
-  hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white"]).optional(),
+  hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white", "curly brown", "wavy blonde", "straight black"]).optional(),
   eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
   characterImage: z.string().optional(),
   familyMembers: z.array(z.string()).default([]), // siblings, pets, relatives
@@ -120,7 +120,7 @@ export const freeTrialSchema = z.object({
   email: z.string().email("Please enter a valid email address").min(1, "Email is required"),
   // Character customization for free trial
   skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
-  hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white"]).optional(),
+  hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white", "curly brown", "wavy blonde", "straight black"]).optional(),
   eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
   characterImage: z.string().optional(),
 });

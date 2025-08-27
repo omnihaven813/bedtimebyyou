@@ -12,6 +12,8 @@ interface VoiceSelectionProps {
   includeAudio?: boolean;
   onVoiceChange: (voice: string) => void;
   onIncludeAudioChange: (include: boolean) => void;
+  childName?: string;
+  className?: string;
 }
 
 const VOICE_OPTIONS = [

@@ -13,8 +13,12 @@ interface CharacterCustomization {
 }
 
 interface CharacterCustomizationProps {
-  onCustomizationChange: (customization: CharacterCustomization) => void;
+  value?: CharacterCustomization;
+  onChange: (customization: CharacterCustomization) => void;
+  onCustomizationChange?: (customization: CharacterCustomization) => void;
   initialCustomization?: CharacterCustomization;
+  childName?: string;
+  className?: string;
 }
 
 const SKIN_TONES = [
