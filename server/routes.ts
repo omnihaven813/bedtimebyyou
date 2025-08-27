@@ -6,6 +6,7 @@ import OpenAI from "openai";
 import PDFDocument from "pdfkit";
 import { storage } from "./storage";
 import { storyFormSchema, freeTrialSchema, voiceCloneSchema, insertUserSchema } from "@shared/schema";
+import { z } from "zod";
 import fs from "fs/promises";
 import path from "path";
 import multer from "multer";
@@ -218,7 +219,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/create-voice-clone-checkout", async (req, res) => {
     try {
-      const { voiceName } = req.body;
+      // Validate voiceName input
+      const { voiceName } = z.object({
+        voiceName: z.string().min(1, "Voice name is required").max(100, "Voice name too long")
+      }).parse(req.body);
       
       const session = await stripe.checkout.sessions.create({
         line_items: [
@@ -247,6 +251,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ url: session.url });
     } catch (error: any) {
       console.error("Stripe voice clone checkout error:", error);
+      
+      // Handle validation errors specifically
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ 
+          error: "Validation error", 
+          details: error.errors 
+        });
+      }
+      
       res.status(500).json({ error: error.message });
     }
   });
