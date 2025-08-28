@@ -64,6 +64,37 @@ export const series = pgTable("series", {
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
 });
 
+// Series bible for character consistency across episodes
+export const seriesBible = pgTable("series_bible", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  seriesId: varchar("series_id").references(() => series.id).notNull().unique(),
+  characterSheet: json("character_sheet").$type<{
+    visual: {
+      descriptor: string;
+      uploadedImageUrl?: string;
+      pixarImageUrl?: string;
+      imageSeed?: string;
+      referenceImageUrl?: string;
+    };
+    personality: {
+      traits: string[];
+      interests: string[];
+      tone: string;
+    };
+    consistency: {
+      lastUsedSeed?: string;
+      generationSettings?: any;
+    };
+  }>().notNull(),
+  storyWorld: json("story_world").$type<{
+    setting: string;
+    theme: string;
+    supportingCharacters?: string[];
+  }>(),
+  createdAt: timestamp("created_at").default(sql`now()`).notNull(),
+  updatedAt: timestamp("updated_at").default(sql`now()`).notNull(),
+});
+
 // Individual episodes within a series
 export const episodes = pgTable("episodes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -104,6 +135,60 @@ export const generationJobs = pgTable("generation_jobs", {
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
 });
 
+// Image generation tracking for admin monitoring and cost analysis
+export const imageGenerations = pgTable("image_generations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id),
+  seriesId: varchar("series_id").references(() => series.id),
+  orderId: varchar("order_id").references(() => orders.id),
+  type: text("type").notNull(), // 'pixar_conversion', 'episode_illustration', 'cover_image'
+  childName: text("child_name"),
+  characterSeed: text("character_seed"),
+  characterDescriptor: text("character_descriptor"),
+  originalImageUrl: text("original_image_url"),
+  generatedImageUrl: text("generated_image_url").notNull(),
+  webpImageUrl: text("webp_image_url"),
+  altText: text("alt_text"),
+  retryAttempts: integer("retry_attempts").default(0).notNull(),
+  qualityScore: integer("quality_score"), // 0-100 confidence score
+  durationMs: integer("duration_ms"),
+  processing: json("processing").$type<{
+    upscaled: boolean;
+    webpConverted: boolean;
+    altTextGenerated: boolean;
+  }>(),
+  costs: json("costs").$type<{
+    visionAnalysis?: string;
+    imageGeneration: string;
+    totalUsd: string;
+  }>(),
+  error: text("error"),
+  createdAt: timestamp("created_at").default(sql`now()`).notNull(),
+});
+
+// Character descriptors extracted from uploaded photos
+export const characterDescriptors = pgTable("character_descriptors", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  seriesId: varchar("series_id").references(() => series.id),
+  originalImageUrl: text("original_image_url"),
+  rawAnalysis: text("raw_analysis"), // Full GPT-4V analysis
+  structuredDescriptor: text("structured_descriptor").notNull(), // "Hair: brown; Eyes: blue; etc"
+  extractedFeatures: json("extracted_features").$type<{
+    hair: { color: string; style: string; texture?: string };
+    eyes: { color: string; expression?: string };
+    skin: { tone: string };
+    outfit: { colors: string[]; style?: string };
+    accessories?: string[];
+    age?: string;
+    personality?: string[];
+  }>(),
+  deterministicSeed: text("deterministic_seed").notNull(),
+  usageCount: integer("usage_count").default(0).notNull(), // Track reuse across episodes
+  lastUsedAt: timestamp("last_used_at"),
+  createdAt: timestamp("created_at").default(sql`now()`).notNull(),
+});
+
 export const storyOrders = pgTable("story_orders", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   stripeSessionId: text("stripe_session_id").notNull().unique(),
@@ -123,6 +208,9 @@ export const storyOrders = pgTable("story_orders", {
   // Character customization
   characterImage: text("character_image"), // uploaded image URL
   characterAnalysis: text("character_analysis"), // Detailed analysis from photo upload
+  characterDescriptor: text("character_descriptor"), // Structured descriptor for consistency
+  characterSeed: text("character_seed"), // Deterministic seed for image generation
+  referenceImageUrl: text("reference_image_url"), // Reference image for consistency
   skinTone: text("skin_tone"),
   hairColor: text("hair_color"),
   hairStyle: text("hair_style"),
@@ -266,6 +354,9 @@ export const characterCustomizationSchema = z.object({
   eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
   characterImage: z.string().optional(), // Base64 encoded image or URL
   characterAnalysis: z.string().optional(), // Detailed analysis from photo upload
+  characterDescriptor: z.string().optional(), // Structured descriptor for consistency
+  characterSeed: z.string().optional(), // Deterministic seed for image generation
+  referenceImageUrl: z.string().optional(), // Reference image for consistency
 });
 
 export const storyFormSchema = z.object({

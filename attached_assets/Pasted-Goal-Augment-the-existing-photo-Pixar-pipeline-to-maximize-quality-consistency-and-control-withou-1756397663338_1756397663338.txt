@@ -1,0 +1,36 @@
+Goal
+Augment the existing photo→Pixar pipeline to maximize quality, consistency, and control, without breaking current behavior.
+
+Constraints
+- Make small, well-scoped changes. Keep all existing routes and contracts.
+- Guard changes behind env flags where risky.
+
+Tasks
+1) Style seed & descriptors
+   - Add /prompts/image/style_seed.md (if missing) with a fixed Pixar-inspired style block (soft lighting, warm pastel palette, clean line art, expressive faces).
+   - Build a characterDescriptor string from vision output: hair/eyes/skin + signature outfit colors + accessory.
+   - Persist to series_bible.character_sheet.visual and expose a helper getCharacterDescriptor(series_id).
+
+2) Reference + seed usage
+   - If provider supports reference image: pass the uploaded avatar (or the already Pixarized avatar) as reference on all future episode images.
+   - Add deterministic seeding: user/series-specific seed so reruns match. Expose env IMAGE_SEED_SALT.
+
+3) Prompt composer
+   - Final prompt = style_seed + characterDescriptor + scene snippet (“{{locationShort}} / {{oneLineSceneBeat}}”).
+   - Keep orientation control: portrait for cover, landscape for in-story.
+
+4) Post-processing
+   - Add optional upscaler (2x) and light denoise pass for cleaner lines (guarded by ENV: ENABLE_UPSCALE=true).
+   - Convert output to WebP (quality 82) for web, retain original in storage, return signed WebP URL.
+   - Add alt-text generator for accessibility from scene snippet + descriptors.
+
+5) Retry & quality checks
+   - If face/expression confidence low OR background clutter detected (heuristic OR small vision pass), retry once with “clean framing, subtle smile, bright eyes, soft lighting, minimal background detail.”
+   - Log latency, retries, and chosen seed. Add to /admin/events.
+
+6) Integrate 3-image add-on
+   - When add-on purchased, generate: (a) hero/cover portrait, (b) mid-action landscape, (c) quiet ending beat.
+   - Store three signed URLs in the order record.
+
+7) Tests
+   - Create TESTPLAN_AVATAR.md covering upload, descriptor extraction, avatar generation, episode reuse, add-on 3-pack, and WebP delivery.

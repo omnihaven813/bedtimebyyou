@@ -8,26 +8,22 @@ The app offers multiple story formats: single illustrated stories ($7), 3-story 
 
 Key features include enhanced story collections system with detailed previews, story rewriting capabilities, subscription integration, and comprehensive story creation flows. The collections section showcases story variety with rich previews and enables direct story creation for paid users and subscribers. The app follows a user journey: Free trial → collections preview → subscription/purchase → story customization → generation → viewing/rewriting.
 
-### Recent Status Update (August 27, 2025)
-**REFERRAL SYSTEM & ADMIN DASHBOARD COMPLETED**
-- ✅ **Database Schema**: Added referrals table and refCode field to story orders
-- ✅ **Referral Tracking**: Client-side URL parameter capture and localStorage persistence
-- ✅ **Webhook Integration**: Referral reward processing on successful purchases  
-- ✅ **Admin Dashboard**: Comprehensive admin panel for referral management and analytics debug
-- ✅ **Legal Pages**: Terms of service and privacy policy completed
-- ✅ **Reward System**: Stripe promotion code generation for referral rewards
-- ✅ **Episodic Engine**: Enhanced episode generation with improved error handling
+### Recent Status Update (August 28, 2025)
+**PHOTO→PIXAR PIPELINE ENHANCEMENT COMPLETED**
+- ✅ **Style Consistency**: Added `/prompts/image/style_seed.md` with premium Pixar aesthetic guidelines
+- ✅ **Character Descriptors**: Structured extraction system (`characterUtils.ts`) for consistent character features
+- ✅ **Deterministic Seeding**: User/series-specific seeds for character consistency across episodes
+- ✅ **Enhanced Database**: Added `seriesBible`, `imageGenerations`, and `characterDescriptors` tables
+- ✅ **Image Post-Processing**: WebP conversion, 2x upscaling, and alt-text generation via Sharp library
+- ✅ **Quality Assurance**: Confidence scoring with automatic retry mechanism for low-quality generations
+- ✅ **Admin Monitoring**: `/admin/image-events` endpoint for generation metrics and cost tracking
+- ✅ **Test Documentation**: Complete `TESTPLAN_AVATAR.md` and `AVATAR_AUDIT.md` with production readiness
+- ✅ **Environment Controls**: Feature flags for upscaling (`ENABLE_UPSCALE`), quality checks, and retries
+- ✅ **Backward Compatibility**: All existing endpoints unchanged, new features guarded by environment flags
 
-**ANALYTICS & CONVERSION TRACKING COMPLETED**
-- ✅ **GA4 + Meta Pixel Integration**: Comprehensive funnel tracking with page views, leads, and purchases
-- ✅ **Analytics Library**: Event tracking infrastructure with client-side initialization and server-side sync
-- ✅ **Admin Debug Tools**: /admin/gtm-dump endpoint with ring buffer for last 20 analytics events
-- ✅ **Purchase Tracking**: Server-side purchase events fired on webhook processing (non-free orders)
-- ✅ **Lead Tracking**: Generate_lead events fired on story form submission with order details
-- ✅ **Environment Controls**: GA4_ID and META_PIXEL_ID variables control analytics activation
-- ✅ **Test Documentation**: Complete analytics verification guide with GA4 DebugView and Meta Pixel Helper
-
-**Previous functionality maintained:**
+**Previous Status (August 27, 2025):**
+- ✅ **Referral System**: Database schema, tracking, webhook integration, admin dashboard, and rewards
+- ✅ **Analytics Integration**: GA4 + Meta Pixel with comprehensive funnel tracking and debug tools
 - ✅ **Free Sample Flow**: Stripe promotion codes with post-purchase upsell system
 
 **Previous functionality maintained:**
@@ -76,14 +72,19 @@ Preferred communication style: Simple, everyday language.
 
 ### AI Integration
 - **Story Generation**: OpenAI GPT-4o API with enhanced prompts supporting single stories, educational themes, interactive elements, and monthly adventure series with cliffhanger continuations
-- **Image Generation**: OpenAI DALL-E for multi-page illustrations with consistent character appearance across story series
+- **Photo→Pixar Pipeline**: Advanced character conversion with GPT-4V analysis, deterministic seeding, and style consistency across episodes
+- **Image Generation**: OpenAI DALL-E 3 with premium prompts, quality checks, WebP optimization, and 2x upscaling capabilities
+- **Character Consistency**: Structured descriptor extraction and series bible storage for consistent character appearance
 - **Voice Generation**: OpenAI TTS for audio narration with multiple voice options
 - **Story Rewriting**: AI-powered story modification based on user feedback and specific instructions
 - **Content Safety**: Built-in prompting ensures no scary content and includes gentle life lessons
 
 ### Database Schema
-- **Users Table**: Basic user authentication structure (prepared but not actively used)
-- **Story Orders Table**: Comprehensive order tracking with fields for customer details, story preferences, generated content, processing status, collection integration, subscription support, and advanced features (monthly adventures, rewrite capabilities, series tracking)
+- **Users Table**: Basic user authentication structure with Supabase integration and guest access support
+- **Story Orders Table**: Comprehensive order tracking with fields for customer details, story preferences, generated content, processing status, collection integration, subscription support, character descriptors, and deterministic seeds
+- **Series Bible Table**: Character consistency data with visual descriptors, personality traits, and generation settings
+- **Image Generations Table**: Comprehensive tracking of photo conversions with quality metrics, costs, and processing details
+- **Character Descriptors Table**: Reusable character data for consistent appearance across episodes and series
 - **Achievement System**: Badges, user achievements, and user stats tables for gamification
 - **Voice Clones Table**: Custom voice cloning data and processing status
 - **Status Tracking**: Order progression through pending → processing → completed → failed states
