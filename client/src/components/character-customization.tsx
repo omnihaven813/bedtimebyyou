@@ -49,18 +49,36 @@ const EYE_COLORS = [
 ];
 
 export default function CharacterCustomizationComponent({
+  value,
+  onChange,
   onCustomizationChange,
-  initialCustomization = {}
+  initialCustomization = {},
+  childName,
+  className
 }: CharacterCustomizationProps) {
-  const [customization, setCustomization] = useState<CharacterCustomization>(initialCustomization);
+  const [customization, setCustomization] = useState<CharacterCustomization>(
+    value || initialCustomization || {}
+  );
   const [previewGenerated, setPreviewGenerated] = useState(false);
 
   useEffect(() => {
-    onCustomizationChange(customization);
-  }, [customization, onCustomizationChange]);
+    if (onCustomizationChange) {
+      onCustomizationChange(customization);
+    }
+    if (onChange) {
+      onChange(customization);
+    }
+  }, [customization, onCustomizationChange, onChange]);
 
-  const updateCustomization = (field: keyof CharacterCustomization, value: string) => {
-    setCustomization(prev => ({ ...prev, [field]: value }));
+  const updateCustomization = (field: keyof CharacterCustomization, newValue: string) => {
+    const updated = { ...customization, [field]: newValue };
+    setCustomization(updated);
+    if (onChange) {
+      onChange(updated);
+    }
+    if (onCustomizationChange) {
+      onCustomizationChange(updated);
+    }
   };
 
   const generatePreview = () => {
