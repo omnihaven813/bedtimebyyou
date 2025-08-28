@@ -713,9 +713,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log("Converting photo to Pixar style for:", childName);
 
-      // Step 1: Analyze the uploaded photo using GPT-5 Vision for superior feature analysis
+      // Step 1: Analyze the uploaded photo using GPT-4o Vision (GPT-5 not yet available for vision)
       const analysisResponse = await openai.chat.completions.create({
-        model: "gpt-5",
+        model: "gpt-4o",
         messages: [
           {
             role: "user",
@@ -764,7 +764,7 @@ Provide a comprehensive description that will help create a Pixar character that
             ]
           }
         ],
-        max_tokens: 500
+        max_completion_tokens: 500
       });
 
       const characterAnalysis = analysisResponse.choices[0]?.message?.content || "";

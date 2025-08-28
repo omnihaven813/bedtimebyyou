@@ -197,6 +197,11 @@ IMPORTANT: Create a clean illustration with NO TEXT, NO WORDS, NO LETTERS, and N
                 Choose Different Photo
               </Button>
             </div>
+            {!isProcessing && (
+              <p className="text-gray-400 text-xs text-center">
+                ⏱️ Processing may take 30-60 seconds for high-quality results
+              </p>
+            )}
           </div>
         )}
 

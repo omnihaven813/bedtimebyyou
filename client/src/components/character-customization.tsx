@@ -356,6 +356,11 @@ export default function CharacterCustomizationComponent({
                 >
                   {isGeneratingPreview ? "Generating..." : "Regenerate Preview"}
                 </Button>
+                {!isGeneratingPreview && (
+                  <p className="text-gray-400 text-xs mt-2">
+                    ⏱️ May take 30-60 seconds for quality results
+                  </p>
+                )}
               </div>
             ) : (
               <div className="space-y-4">
@@ -374,6 +379,11 @@ export default function CharacterCustomizationComponent({
                 <p className="text-gray-400 text-xs">
                   Select appearance traits and click to generate preview
                 </p>
+                {!isGeneratingPreview && (
+                  <p className="text-gray-400 text-xs mt-1">
+                    ⏱️ Preview generation may take 30-60 seconds for high-quality results
+                  </p>
+                )}
               </div>
             )}
           </div>
