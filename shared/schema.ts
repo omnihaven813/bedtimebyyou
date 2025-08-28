@@ -150,6 +150,11 @@ export const storyOrders = pgTable("story_orders", {
   subscriptionId: text("subscription_id"), // Stripe subscription ID for monthly plans
   isUnlimitedSubscriber: boolean("is_unlimited_subscriber").default(false), // Track unlimited subscribers
   refCode: varchar("ref_code", { length: 50 }), // Referral code used for this order
+  // Revision tracking
+  revisionsUsed: integer("revisions_used").default(0).notNull(),
+  maxRevisions: integer("max_revisions").default(3).notNull(),
+  originalStoryContent: text("original_story_content"), // Store original before revisions
+  revisionHistory: json("revision_history").$type<Array<{date: string, instruction: string, content: string}>>(),
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
 });
 
@@ -383,6 +388,17 @@ export const referrals = pgTable("referrals", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Free trial attempts tracking table  
+export const freeTrialAttempts = pgTable("free_trial_attempts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: text("email").notNull(),
+  ipAddress: text("ip_address"), // For additional tracking
+  attemptCount: integer("attempt_count").default(1).notNull(),
+  trialId: text("trial_id"), // Link to the trial story  
+  createdAt: timestamp("created_at").default(sql`now()`).notNull(),
+  updatedAt: timestamp("updated_at").default(sql`now()`).notNull(),
+});
+
 export const referralsRelations = relations(referrals, ({ one }) => ({
   referrerUser: one(users, { fields: [referrals.referrerUserId], references: [users.id] }),
   referredOrder: one(storyOrders, { fields: [referrals.referredOrderId], references: [storyOrders.id] }),
@@ -390,3 +406,11 @@ export const referralsRelations = relations(referrals, ({ one }) => ({
 
 export type Referral = typeof referrals.$inferSelect;
 export type InsertReferral = typeof referrals.$inferInsert;
+
+// Free trial attempts types
+export type InsertFreeTrialAttempt = typeof freeTrialAttempts.$inferInsert;
+export type FreeTrialAttempt = typeof freeTrialAttempts.$inferSelect;
+
+// Story Orders types (updated with revision fields)
+export type InsertStoryOrder = typeof storyOrders.$inferInsert;
+export type StoryOrder = typeof storyOrders.$inferSelect;

@@ -51,20 +51,49 @@ export default function FreeTrial() {
   const onSubmit = async (data: FreeTrialData) => {
     setIsSubmitting(true);
     try {
+      // First check if user can create a free trial
+      const eligibilityResponse = await apiRequest("GET", `/api/check-trial-eligibility/${encodeURIComponent(data.email)}`);
+      const eligibility = await eligibilityResponse.json();
+      
+      if (!eligibility.canCreate) {
+        toast({
+          title: "Trial Limit Reached",
+          description: `You've used all ${eligibility.maxAttempts} free trials. Please purchase a full story to continue enjoying personalized bedtime tales!`,
+          variant: "destructive",
+        });
+        // Redirect to purchase page after showing message
+        setTimeout(() => {
+          setLocation('/');
+        }, 3000);
+        return;
+      }
+      
       const response = await apiRequest("POST", "/api/generate-free-trial", data);
       const result = await response.json();
       
       if (result.success) {
         setLocation(`/trial-preview?storyId=${result.storyId}`);
       } else {
-        throw new Error("Failed to generate free trial story");
+        throw new Error(result.message || "Failed to generate free trial story");
       }
     } catch (error: any) {
-      toast({
-        title: "Generation Error",
-        description: error.message || "Failed to generate free trial story",
-        variant: "destructive",
-      });
+      // Handle specific trial limit error
+      if (error.message.includes("maximum of 3 free trials")) {
+        toast({
+          title: "Trial Limit Reached",
+          description: "You've reached the maximum of 3 free trials. Please purchase a story to continue enjoying personalized bedtime tales!",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          setLocation('/');
+        }, 3000);
+      } else {
+        toast({
+          title: "Generation Error",
+          description: error.message || "Failed to generate free trial story",
+          variant: "destructive",
+        });
+      }
     } finally {
       setIsSubmitting(false);
     }

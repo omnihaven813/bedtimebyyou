@@ -45,6 +45,14 @@ interface StoryOrder {
   seriesDay?: number;
   status: string;
   createdAt: string;
+  revisionsUsed?: number;
+  maxRevisions?: number;
+  originalStoryContent?: string;
+  revisionHistory?: Array<{
+    date: string;
+    instruction: string;
+    content: string;
+  }>;
 }
 
 export default function StoryOutput() {
@@ -64,29 +72,47 @@ export default function StoryOutput() {
     enabled: !!orderId,
   });
 
-  // Rewrite story mutation
+  // Fetch revision status
+  const { data: revisionStatus } = useQuery({
+    queryKey: ['/api/revision-status', orderId],
+    enabled: !!orderId,
+  });
+
+  // Rewrite story mutation using new revision system
   const rewriteMutation = useMutation({
     mutationFn: async (instructions: string) => {
-      const response = await apiRequest("POST", `/api/story-orders/${orderId}/rewrite`, {
-        rewriteInstructions: instructions
+      const response = await apiRequest("POST", `/api/request-revision/${orderId}`, {
+        instruction: instructions
       });
       return response.json();
     },
     onSuccess: () => {
       toast({
-        title: "Story Rewrite Started",
-        description: "Your story is being rewritten with your instructions. This may take a few moments.",
+        title: "Story Revision Started",
+        description: "Your story is being revised with your instructions. This may take a few moments.",
       });
       setRewriteDialogOpen(false);
       setRewriteInstructions("");
       queryClient.invalidateQueries({ queryKey: ['/api/story-orders', orderId] });
+      queryClient.invalidateQueries({ queryKey: ['/api/revision-status', orderId] });
     },
     onError: (error: any) => {
-      toast({
-        title: "Rewrite Failed",
-        description: "Failed to start story rewrite. Please try again.",
-        variant: "destructive",
-      });
+      console.error('Revision error:', error);
+      const errorMessage = error.message || error.toString();
+      
+      if (errorMessage.includes("Maximum revisions reached") || errorMessage.includes("REVISION_LIMIT_REACHED")) {
+        toast({
+          title: "Revision Limit Reached",
+          description: "You've used all 3 free revisions for this story. Each story package includes 3 complimentary revisions.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Revision Failed",
+          description: "Failed to start story revision. Please try again.",
+          variant: "destructive",
+        });
+      }
     },
   });
 
@@ -293,7 +319,7 @@ export default function StoryOutput() {
                     </Button>
                   )}
 
-                  {order.canRewrite && (
+                  {revisionStatus && revisionStatus.canRevise && (
                     <Dialog open={rewriteDialogOpen} onOpenChange={setRewriteDialogOpen}>
                       <DialogTrigger asChild>
                         <Button 
@@ -302,14 +328,14 @@ export default function StoryOutput() {
                           data-testid="rewrite-story-button"
                         >
                           <Edit3 className="w-4 h-4 mr-2" />
-                          Rewrite Story
+                          Revise Story ({revisionStatus.revisionsRemaining} left)
                         </Button>
                       </DialogTrigger>
                       <DialogContent className="sm:max-w-md">
                         <DialogHeader>
-                          <DialogTitle>Rewrite Story</DialogTitle>
+                          <DialogTitle>Revise Story</DialogTitle>
                           <DialogDescription>
-                            Tell us how you'd like the story changed. Be specific about what should be different.
+                            Tell us how you'd like the story changed. You have {revisionStatus.revisionsRemaining} revision{revisionStatus.revisionsRemaining !== 1 ? 's' : ''} remaining.
                           </DialogDescription>
                         </DialogHeader>
                         <div className="space-y-4">
@@ -347,6 +373,16 @@ export default function StoryOutput() {
                         </div>
                       </DialogContent>
                     </Dialog>
+                  )}
+
+                  {/* Revision limit indicator for users who can't revise */}
+                  {revisionStatus && !revisionStatus.canRevise && (
+                    <div className="bg-amber-600/20 border border-amber-600/30 rounded-lg p-3 flex items-center gap-2">
+                      <Edit3 className="w-4 h-4 text-amber-400" />
+                      <span className="text-amber-200 text-sm">
+                        You've used all {revisionStatus.maxRevisions} free revisions for this story.
+                      </span>
+                    </div>
                   )}
 
                 </div>

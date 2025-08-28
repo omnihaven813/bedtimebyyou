@@ -861,7 +861,9 @@ CRITICAL: This image will be used in a premium children's bedtime story. Ensure 
           hasIllustration: true,
           storyCount: 1,
           totalAmount: 700, // Default single story price
-          status: "processing"
+          status: "processing",
+          maxRevisions: 3, // All paid stories get 3 free revisions
+          revisionsUsed: 0
         });
       } else {
         // Update existing order with story details
@@ -918,6 +920,15 @@ CRITICAL: This image will be used in a premium children's bedtime story. Ensure 
       
       const validatedData = freeTrialSchema.parse(req.body);
       
+      // Check if user has reached free trial limit
+      const canCreate = await storage.canCreateFreeTrial(validatedData.email);
+      if (!canCreate) {
+        return res.status(403).json({ 
+          message: "You've reached the maximum of 3 free trials. Please purchase a story to continue enjoying personalized bedtime tales!",
+          code: "TRIAL_LIMIT_REACHED"
+        });
+      }
+      
       const trialId = randomUUID();
       const trial = {
         id: trialId,
@@ -928,6 +939,10 @@ CRITICAL: This image will be used in a premium children's bedtime story. Ensure 
       };
       
       freeTrials.set(trialId, trial);
+      
+      // Track this trial attempt
+      const ipAddress = req.ip || req.connection.remoteAddress;
+      await storage.incrementFreeTrialAttempt(validatedData.email, ipAddress, trialId);
       
       // Start story generation (don't wait for completion)
       generateFreeTrialAsync(trial);
@@ -1666,6 +1681,98 @@ To be continued...`;
   }
 
   // Rewrite story endpoint
+  // Get revision status for a story order
+  app.get("/api/revision-status/:orderId", async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      
+      const order = await storage.getStoryOrder(orderId);
+      if (!order) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+      
+      const revisionsRemaining = Math.max(0, (order.maxRevisions || 3) - (order.revisionsUsed || 0));
+      const canRevise = revisionsRemaining > 0 && order.status === "completed";
+      
+      res.json({
+        canRevise,
+        revisionsRemaining,
+        maxRevisions: order.maxRevisions || 3,
+        revisionsUsed: order.revisionsUsed || 0,
+        revisionHistory: order.revisionHistory || []
+      });
+    } catch (error: any) {
+      console.error('Error fetching revision status:', error);
+      res.status(500).json({ message: "Error fetching revision status: " + error.message });
+    }
+  });
+
+  // Request revision endpoint using new revision system
+  app.post("/api/request-revision/:orderId", async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      const { instruction } = req.body;
+      
+      if (!instruction || !instruction.trim()) {
+        return res.status(400).json({ error: "MISSING_INSTRUCTION", message: "Revision instructions are required" });
+      }
+      
+      const order = await storage.getStoryOrder(orderId);
+      if (!order) {
+        return res.status(404).json({ error: "ORDER_NOT_FOUND", message: "Order not found" });
+      }
+      
+      // Check if story is completed
+      if (order.status !== "completed") {
+        return res.status(400).json({ error: "STORY_NOT_COMPLETED", message: "Only completed stories can be revised" });
+      }
+      
+      // Check revision limits
+      const revisionsUsed = order.revisionsUsed || 0;
+      const maxRevisions = order.maxRevisions || 3;
+      
+      if (revisionsUsed >= maxRevisions) {
+        return res.status(403).json({ 
+          error: "REVISION_LIMIT_REACHED", 
+          message: `Maximum revisions reached (${maxRevisions}/${maxRevisions})` 
+        });
+      }
+      
+      // Save original content if this is the first revision
+      const originalContent = order.originalStoryContent || order.storyContent;
+      
+      // Add to revision history
+      const revisionHistory = order.revisionHistory || [];
+      revisionHistory.push({
+        date: new Date().toISOString(),
+        instruction,
+        content: order.storyContent || ""
+      });
+      
+      // Update order with revision request
+      await storage.updateStoryOrder(orderId, {
+        status: "processing",
+        rewriteInstructions: instruction,
+        revisionsUsed: revisionsUsed + 1,
+        originalStoryContent: originalContent,
+        revisionHistory
+      });
+      
+      // Start revision process using the existing rewrite function
+      generateStoryRevisionAsync({ ...order, rewriteInstructions: instruction });
+      
+      res.json({ 
+        success: true, 
+        message: "Story revision started",
+        revisionsUsed: revisionsUsed + 1,
+        revisionsRemaining: maxRevisions - (revisionsUsed + 1)
+      });
+    } catch (error: any) {
+      console.error('Error requesting revision:', error);
+      res.status(500).json({ error: "SERVER_ERROR", message: "Error starting revision: " + error.message });
+    }
+  });
+
   app.post("/api/story-orders/:orderId/rewrite", async (req, res) => {
     try {
       const { orderId } = req.params;
@@ -2801,6 +2908,84 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
 
   // Serve static audio files
   app.use('/uploads/audio', express.static(path.join(process.cwd(), 'uploads', 'audio')));
+
+  // Check if user can create free trial
+  app.get("/api/check-trial-eligibility/:email", async (req, res) => {
+    try {
+      const email = decodeURIComponent(req.params.email);
+      if (!email || !email.includes('@')) {
+        return res.status(400).json({ message: "Valid email address is required" });
+      }
+      
+      const canCreate = await storage.canCreateFreeTrial(email);
+      const attempt = await storage.getFreeTrialAttemptsByEmail(email);
+      
+      res.json({ 
+        canCreate,
+        attemptsUsed: attempt?.attemptCount || 0,
+        maxAttempts: 3
+      });
+    } catch (error: any) {
+      console.error('Error checking trial eligibility:', error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
+
+  // Story revision endpoints
+  app.post("/api/request-revision/:storyId", async (req, res) => {
+    try {
+      const { storyId } = req.params;
+      const { instruction } = req.body;
+      
+      if (!instruction || instruction.trim().length === 0) {
+        return res.status(400).json({ message: "Revision instruction is required" });
+      }
+      
+      const canRevise = await storage.canReviseStory(storyId);
+      if (!canRevise) {
+        return res.status(403).json({ 
+          message: "Maximum revisions reached for this story",
+          code: "REVISION_LIMIT_REACHED"
+        });
+      }
+      
+      const updatedStory = await storage.requestStoryRevision(storyId, instruction);
+      
+      // Start story regeneration (don't wait for completion)
+      generateStoryAsync(updatedStory);
+      
+      res.json({ 
+        success: true, 
+        story: updatedStory,
+        revisionsRemaining: updatedStory.maxRevisions - updatedStory.revisionsUsed
+      });
+    } catch (error: any) {
+      console.error('Error requesting story revision:', error);
+      res.status(400).json({ message: error.message || "Failed to request revision" });
+    }
+  });
+
+  app.get("/api/revision-status/:storyId", async (req, res) => {
+    try {
+      const { storyId } = req.params;
+      const story = await storage.getStoryOrder(storyId);
+      
+      if (!story) {
+        return res.status(404).json({ message: "Story not found" });
+      }
+      
+      res.json({
+        canRevise: await storage.canReviseStory(storyId),
+        revisionsUsed: story.revisionsUsed || 0,
+        maxRevisions: story.maxRevisions || 3,
+        revisionsRemaining: (story.maxRevisions || 3) - (story.revisionsUsed || 0),
+        revisionHistory: story.revisionHistory || []
+      });
+    } catch (error: any) {
+      console.error('Error getting revision status:', error);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
 
   const httpServer = createServer(app);
   return httpServer;

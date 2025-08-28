@@ -11,6 +11,8 @@ import {
   type InsertUserAchievement,
   type UserStats,
   type InsertUserStats,
+  type FreeTrialAttempt,
+  type InsertFreeTrialAttempt,
   // New webhook-based types
   type Order,
   type InsertOrder, 
@@ -22,7 +24,8 @@ import {
   orders,
   subscriptions,
   webhookEvents,
-  storyOrders
+  storyOrders,
+  freeTrialAttempts
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql, desc, and } from "drizzle-orm";
@@ -62,6 +65,15 @@ export interface IStorage {
   createStoryOrder(order: InsertStoryOrder): Promise<StoryOrder>;
   updateStoryOrder(id: string, updates: Partial<StoryOrder>): Promise<StoryOrder>;
   updateStorySharing(id: string): Promise<void>;
+  
+  // Free trial tracking methods
+  getFreeTrialAttemptsByEmail(email: string): Promise<FreeTrialAttempt | undefined>;
+  incrementFreeTrialAttempt(email: string, ipAddress?: string, trialId?: string): Promise<FreeTrialAttempt>;
+  canCreateFreeTrial(email: string): Promise<boolean>;
+  
+  // Story revision methods
+  canReviseStory(storyId: string): Promise<boolean>;
+  requestStoryRevision(storyId: string, instruction: string): Promise<StoryOrder>;
   
   // Voice clone methods
   createVoiceClone(voiceClone: InsertVoiceClone): Promise<VoiceClone>;
@@ -321,6 +333,91 @@ export class DatabaseStorage implements IStorage {
   async calculateProgress(userId: string, badgeId: string): Promise<number> {
     return 0;
   }
+
+  // Free trial tracking methods implementation
+  async getFreeTrialAttemptsByEmail(email: string): Promise<FreeTrialAttempt | undefined> {
+    const [attempt] = await db.select().from(freeTrialAttempts).where(eq(freeTrialAttempts.email, email));
+    return attempt;
+  }
+
+  async incrementFreeTrialAttempt(email: string, ipAddress?: string, trialId?: string): Promise<FreeTrialAttempt> {
+    const existingAttempt = await this.getFreeTrialAttemptsByEmail(email);
+    
+    if (existingAttempt) {
+      // Update existing attempt
+      const [updated] = await db
+        .update(freeTrialAttempts)
+        .set({ 
+          attemptCount: existingAttempt.attemptCount + 1,
+          trialId: trialId || existingAttempt.trialId,
+          updatedAt: new Date()
+        })
+        .where(eq(freeTrialAttempts.email, email))
+        .returning();
+      return updated;
+    } else {
+      // Create new attempt record
+      const [newAttempt] = await db
+        .insert(freeTrialAttempts)
+        .values({
+          email,
+          ipAddress,
+          attemptCount: 1,
+          trialId
+        })
+        .returning();
+      return newAttempt;
+    }
+  }
+
+  async canCreateFreeTrial(email: string): Promise<boolean> {
+    const attempt = await this.getFreeTrialAttemptsByEmail(email);
+    return !attempt || attempt.attemptCount < 3;
+  }
+
+  // Story revision methods implementation
+  async canReviseStory(storyId: string): Promise<boolean> {
+    const story = await this.getStoryOrder(storyId);
+    if (!story) return false;
+    
+    return story.revisionsUsed < story.maxRevisions;
+  }
+
+  async requestStoryRevision(storyId: string, instruction: string): Promise<StoryOrder> {
+    const story = await this.getStoryOrder(storyId);
+    if (!story) {
+      throw new Error("Story not found");
+    }
+    
+    if (!await this.canReviseStory(storyId)) {
+      throw new Error("Maximum revisions reached");
+    }
+
+    // Store original content if this is the first revision
+    const originalContent = story.revisionsUsed === 0 ? story.storyContent : story.originalStoryContent;
+    
+    // Update revision history
+    const revisionHistory = story.revisionHistory || [];
+    revisionHistory.push({
+      date: new Date().toISOString(),
+      instruction,
+      content: story.storyContent || ""
+    });
+
+    const [updated] = await db
+      .update(storyOrders)
+      .set({
+        revisionsUsed: story.revisionsUsed + 1,
+        originalStoryContent: originalContent,
+        revisionHistory,
+        rewriteInstructions: instruction,
+        status: "processing" // Reset to processing for regeneration
+      })
+      .where(eq(storyOrders.id, storyId))
+      .returning();
+    
+    return updated;
+  }
 }
 
 export class MemStorage implements IStorage {
@@ -330,6 +427,7 @@ export class MemStorage implements IStorage {
   private badges: Map<string, Badge>;
   private userStats: Map<string, UserStats>;
   private userAchievements: Map<string, UserAchievement>;
+  private freeTrialAttempts: Map<string, FreeTrialAttempt>;
 
   constructor() {
     this.users = new Map();
@@ -338,6 +436,7 @@ export class MemStorage implements IStorage {
     this.badges = new Map();
     this.userStats = new Map();
     this.userAchievements = new Map();
+    this.freeTrialAttempts = new Map();
     
     // Initialize default badges
     this.initializeDefaultBadges();
@@ -412,6 +511,11 @@ export class MemStorage implements IStorage {
       rewriteInstructions: insertOrder.rewriteInstructions || null,
       timesShared: insertOrder.timesShared || 0,
       lastSharedAt: insertOrder.lastSharedAt || null,
+      // Revision system fields
+      maxRevisions: insertOrder.maxRevisions || 3, // Default 3 revisions for all paid stories
+      revisionsUsed: insertOrder.revisionsUsed || 0,
+      originalStoryContent: insertOrder.originalStoryContent || null,
+      revisionHistory: insertOrder.revisionHistory || [],
     };
     this.storyOrders.set(id, order);
     return order;
@@ -674,6 +778,85 @@ export class MemStorage implements IStorage {
       default:
         return 0;
     }
+  }
+
+  // Free trial tracking methods for MemStorage
+  async getFreeTrialAttemptsByEmail(email: string): Promise<FreeTrialAttempt | undefined> {
+    return this.freeTrialAttempts.get(email);
+  }
+
+  async incrementFreeTrialAttempt(email: string, ipAddress?: string, trialId?: string): Promise<FreeTrialAttempt> {
+    const existing = this.freeTrialAttempts.get(email);
+    
+    if (existing) {
+      const updated: FreeTrialAttempt = {
+        ...existing,
+        attemptCount: existing.attemptCount + 1,
+        trialId: trialId || existing.trialId,
+        updatedAt: new Date()
+      };
+      this.freeTrialAttempts.set(email, updated);
+      return updated;
+    } else {
+      const newAttempt: FreeTrialAttempt = {
+        id: randomUUID(),
+        email,
+        ipAddress: ipAddress || null,
+        attemptCount: 1,
+        trialId: trialId || null,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      };
+      this.freeTrialAttempts.set(email, newAttempt);
+      return newAttempt;
+    }
+  }
+
+  async canCreateFreeTrial(email: string): Promise<boolean> {
+    const attempt = this.freeTrialAttempts.get(email);
+    return !attempt || attempt.attemptCount < 3;
+  }
+
+  // Story revision methods for MemStorage
+  async canReviseStory(storyId: string): Promise<boolean> {
+    const story = this.storyOrders.get(storyId);
+    if (!story) return false;
+    
+    return (story.revisionsUsed || 0) < (story.maxRevisions || 3);
+  }
+
+  async requestStoryRevision(storyId: string, instruction: string): Promise<StoryOrder> {
+    const story = this.storyOrders.get(storyId);
+    if (!story) {
+      throw new Error("Story not found");
+    }
+    
+    if (!await this.canReviseStory(storyId)) {
+      throw new Error("Maximum revisions reached");
+    }
+
+    // Store original content if this is the first revision
+    const originalContent = (story.revisionsUsed || 0) === 0 ? story.storyContent : story.originalStoryContent;
+    
+    // Update revision history
+    const revisionHistory = story.revisionHistory || [];
+    revisionHistory.push({
+      date: new Date().toISOString(),
+      instruction,
+      content: story.storyContent || ""
+    });
+
+    const updated: StoryOrder = {
+      ...story,
+      revisionsUsed: (story.revisionsUsed || 0) + 1,
+      originalStoryContent: originalContent || null,
+      revisionHistory,
+      rewriteInstructions: instruction,
+      status: "processing" // Reset to processing for regeneration
+    };
+    
+    this.storyOrders.set(storyId, updated);
+    return updated;
   }
 }
 
