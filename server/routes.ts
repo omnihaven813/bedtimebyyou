@@ -1215,30 +1215,51 @@ This information will be used solely for creating a personalized animated charac
 
       console.log("Generating character preview for:", childName);
 
-      const features = [];
-      if (skinTone) features.push(`${skinTone} skin tone`);
-      if (hairColor && hairStyle) features.push(`${hairColor} ${hairStyle} hair`);
-      else if (hairColor) features.push(`${hairColor} hair`);
-      else if (hairStyle) features.push(`${hairStyle} hair`);
-      if (eyeColor) features.push(`${eyeColor} eyes`);
+      // Build consistent visual descriptor using the same system as free samples
+      const { buildVisualDescriptor } = await import('../lib/quality');
+      const visualDescriptor = buildVisualDescriptor({
+        skinTone,
+        hairColor,
+        hairStyle,
+        eyeColor,
+        outfit: 'colorful outfit'
+      });
 
-      const characterDescription = features.length > 0 
-        ? `${childName}, a delightful child with ${features.join(', ')}`
-        : `${childName} as a charming child`;
+      console.log(`Visual descriptor for preview: ${visualDescriptor}`);
 
-      const previewPrompt = `Create a beautiful, high-quality Pixar 3D animated character portrait of ${characterDescription}. 
+      // Generate deterministic seed for consistency
+      const { generateDeterministicSeed } = await import('../lib/sample_image_prompt');
+      const characterSeed = generateDeterministicSeed(childName, Date.now().toString());
+
+      // Use the Pixar style seed from prompts
+      const fs = await import('fs/promises');
+      const path = await import('path');
+      let styleSeed = '';
+      try {
+        const styleSeedPath = path.join(process.cwd(), 'prompts', 'image', 'style_seed.md');
+        styleSeed = await fs.readFile(styleSeedPath, 'utf-8');
+      } catch (err) {
+        console.log('Could not load style seed, using default');
+      }
+
+      const previewPrompt = `Create a beautiful, high-quality Pixar 3D animated character portrait of ${childName}. 
+
+CHARACTER APPEARANCE: ${visualDescriptor}
+
+${styleSeed}
 
 ✨ PIXAR PREVIEW REQUIREMENTS:
 - Ultra-high resolution Pixar 3D animation style (Toy Story 4, Moana, Soul quality)
 - Professional studio-grade composition and lighting
 - Portrait showing head and shoulders only
-- Warm, friendly, child-appropriate expression
+- Warm, friendly, child-appropriate expression with ${visualDescriptor}
 - Clean, simple background (soft gradient or solid color)
 - NO TEXT, NO WORDS, NO LETTERS, NO WATERMARKS
 - Character perfectly centered in frame
 - Premium children's book illustration quality
+- Character seed: ${characterSeed}
 
-The character should be instantly recognizable as a Pixar animated child with ${features.join(', ')}, designed for personalized bedtime stories.`;
+The character should be instantly recognizable as a Pixar animated child with these exact features: ${visualDescriptor}`;
 
       const imageResponse = await openai.images.generate({
         model: "dall-e-3",
@@ -1257,6 +1278,8 @@ The character should be instantly recognizable as a Pixar animated child with ${
 
       res.json({
         previewImageUrl,
+        visualDescriptor, // Return the descriptor for consistency tracking
+        characterSeed, // Return the seed for future reference
         success: true,
         message: "Character preview generated successfully"
       });
@@ -1859,13 +1882,14 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
         }
       }
       
-      // Save visual descriptor and avatar URL to the trial order
-      await storage.updateStoryOrder(trial.id, {
-        visualDescriptor: visualDescriptor,
-        descriptorJson: descriptorJson,
-        avatarUrl: trial.characterImage || undefined,
-        characterSeed: trial.id.substring(0, 16) // Use order ID for deterministic seed
-      });
+      // Save visual descriptor to the trial object (not a story order)
+      trial.visualDescriptor = visualDescriptor;
+      trial.descriptorJson = descriptorJson;
+      trial.avatarUrl = trial.characterImage || undefined;
+      trial.characterSeed = trial.id.substring(0, 16); // Use trial ID for deterministic seed
+      
+      // Update the in-memory trial
+      freeTrials.set(trial.id, trial);
       
       // Generate character description for trial
       const characterDescription = generateCharacterDescription(trial);
@@ -1960,10 +1984,9 @@ RULES:
         // Import sample image prompt builder
         const { buildSampleImagePrompt, generateDeterministicSeed } = await import('../lib/sample_image_prompt');
         
-        // Get the saved character data
-        const sampleCharacter = await storage.getSampleCharacter(trial.id);
-        const visualDesc = sampleCharacter?.visualDescriptor || visualDescriptor;
-        const seed = sampleCharacter?.characterSeed || generateDeterministicSeed(trial.childName, trial.id);
+        // Use the trial's saved character data
+        const visualDesc = trial.visualDescriptor || visualDescriptor;
+        const seed = trial.characterSeed || generateDeterministicSeed(trial.childName, trial.id);
         
         // Build the illustration prompt using consistent character
         const illustrationPrompt = buildSampleImagePrompt({
@@ -1977,7 +2000,7 @@ RULES:
         
         // Generate with optional reference image if avatar exists
         let imageResponse;
-        const avatarUrl = sampleCharacter?.avatarUrl;
+        const avatarUrl = trial.avatarUrl;
         
         // First attempt with regular prompt
         imageResponse = await openai.images.generate({
@@ -1991,12 +2014,11 @@ RULES:
         trialIllustration = imageResponse.data?.[0]?.url || null;
         
         // If we have an avatar and need better consistency, we could retry
-        // For now, we'll save the generated image
+        // For now, we'll save the generated image to the trial
         if (trialIllustration) {
-          await storage.updateStoryOrder(trial.id, {
-            sampleImageUrl: trialIllustration,
-            illustrationUrl: trialIllustration
-          });
+          trial.sampleImageUrl = trialIllustration;
+          trial.illustrationUrl = trialIllustration;
+          freeTrials.set(trial.id, trial);
         }
         
         console.log(`Story scene illustration generated for trial ${trial.id}`);
