@@ -5,7 +5,7 @@ import { Upload, Image, Sparkles, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface PhotoUploadProps {
-  onPhotoProcessed: (pixarImageUrl: string) => void;
+  onPhotoProcessed: (pixarImageUrl: string, characterAnalysis?: string) => void;
   childName?: string;
   className?: string;
 }
@@ -83,7 +83,7 @@ IMPORTANT: Create a clean illustration with NO TEXT, NO WORDS, NO LETTERS, and N
 
       const data = await response.json();
       setProcessedImage(data.pixarImageUrl);
-      onPhotoProcessed(data.pixarImageUrl);
+      onPhotoProcessed(data.pixarImageUrl, data.characterAnalysis);
       
       toast({
         title: "Photo Processed!",

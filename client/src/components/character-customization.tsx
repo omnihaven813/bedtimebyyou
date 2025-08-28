@@ -13,6 +13,7 @@ interface CharacterCustomization {
   hairStyle?: string;
   eyeColor?: string;
   characterImage?: string;
+  characterAnalysis?: string;
 }
 
 interface CharacterCustomizationProps {
@@ -108,8 +109,12 @@ export default function CharacterCustomizationComponent({
     return options.find(option => option.value === value);
   };
 
-  const handlePhotoProcessed = (pixarImageUrl: string) => {
-    const updated = { ...customization, characterImage: pixarImageUrl };
+  const handlePhotoProcessed = (pixarImageUrl: string, characterAnalysis?: string) => {
+    const updated = { 
+      ...customization, 
+      characterImage: pixarImageUrl,
+      characterAnalysis: characterAnalysis || undefined
+    };
     setCustomization(updated);
     if (onChange) {
       onChange(updated);

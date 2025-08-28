@@ -122,6 +122,7 @@ export const storyOrders = pgTable("story_orders", {
   status: text("status").notNull().default("pending"), // pending, processing, completed, failed
   // Character customization
   characterImage: text("character_image"), // uploaded image URL
+  characterAnalysis: text("character_analysis"), // Detailed analysis from photo upload
   skinTone: text("skin_tone"),
   hairColor: text("hair_color"),
   hairStyle: text("hair_style"),
@@ -264,6 +265,7 @@ export const characterCustomizationSchema = z.object({
   hairStyle: z.enum(["short", "medium", "long", "ponytail", "braids", "curly", "straight"]).optional(),
   eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
   characterImage: z.string().optional(), // Base64 encoded image or URL
+  characterAnalysis: z.string().optional(), // Detailed analysis from photo upload
 });
 
 export const storyFormSchema = z.object({
@@ -286,6 +288,7 @@ export const storyFormSchema = z.object({
   hairStyle: z.enum(["short", "medium", "long", "ponytail", "braids", "curly", "straight"]).optional(),
   eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
   characterImage: z.string().optional(),
+  characterAnalysis: z.string().optional(), // Detailed analysis from photo upload
   familyMembers: z.array(z.string()).default([]), // siblings, pets, relatives
   culturalElements: z.string().optional(), // traditions, holidays, customs
 });
@@ -301,6 +304,7 @@ export const freeTrialSchema = z.object({
   hairStyle: z.enum(["short", "medium", "long", "ponytail", "braids", "curly", "straight"]).optional(),
   eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
   characterImage: z.string().optional(),
+  characterAnalysis: z.string().optional(), // Detailed analysis from photo upload
 });
 
 export const voiceCloneSchema = z.object({

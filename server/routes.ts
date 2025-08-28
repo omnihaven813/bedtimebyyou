@@ -713,43 +713,102 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log("Converting photo to Pixar style for:", childName);
 
-      // Enhanced prompt for high-quality Pixar character generation
-      const enhancedPrompt = `Transform this uploaded photo into a stunning, high-quality Pixar 3D animated character illustration. Create a beautiful cartoon version that:
+      // Step 1: Analyze the uploaded photo using GPT-4V to extract detailed features
+      const analysisResponse = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: `Analyze this photo and provide detailed character features for creating a Pixar-style character. Focus on:
 
-✨ VISUAL QUALITY REQUIREMENTS:
-- Ultra-high resolution and crisp detail
-- Perfect centering and professional composition  
-- Bright, vibrant Pixar animation colors
-- Smooth, polished 3D rendering style
-- NO TEXT, NO WORDS, NO LETTERS, NO WATERMARKS anywhere in the image
-- Clean background with no distracting elements
+1. FACIAL FEATURES: 
+   - Face shape (round, oval, heart-shaped, etc.)
+   - Eye shape, color, and expression
+   - Eyebrow style and thickness
+   - Nose shape and size
+   - Mouth and smile characteristics
+   - Cheek structure
+
+2. HAIR:
+   - Color (be specific about shades)
+   - Style and length
+   - Texture (curly, wavy, straight)
+   - Any distinctive features (braids, ponytails, etc.)
+
+3. SKIN TONE:
+   - Specific skin tone description
+   - Any distinctive features
+
+4. AGE AND EXPRESSION:
+   - Approximate age
+   - Personality traits visible in expression
+   - Overall demeanor (cheerful, shy, confident, etc.)
+
+5. CLOTHING/STYLE:
+   - What they're wearing
+   - Color preferences visible
+   - Style personality
+
+Provide a comprehensive description that will help create a Pixar character that truly resembles this person. Be very specific and detailed.`
+              },
+              {
+                type: "image_url",
+                image_url: {
+                  url: imageData,
+                  detail: "high"
+                }
+              }
+            ]
+          }
+        ],
+        max_tokens: 500
+      });
+
+      const characterAnalysis = analysisResponse.choices[0]?.message?.content || "";
+      
+      console.log("Character analysis:", characterAnalysis);
+
+      // Step 2: Create a Pixar character based on the detailed analysis
+      const pixarPrompt = `Create a beautiful, high-quality Pixar 3D animated character illustration based on this detailed character analysis:
+
+${characterAnalysis}
+
+✨ VISUAL REQUIREMENTS:
+- Ultra-high resolution Pixar 3D animation style (Toy Story, Moana, Finding Nemo quality)
+- Perfect centering and professional composition
+- Bright, vibrant colors with smooth 3D rendering
+- Clean, simple background (solid color or subtle gradient)
+- NO TEXT, NO WORDS, NO LETTERS, NO WATERMARKS anywhere
 
 🎨 CHARACTER DESIGN:
-- Maintain recognizable facial features from the original photo
-- Transform into child-friendly Pixar character style
-- Warm, approachable, and friendly expression
+- Transform the described features into Pixar's distinctive animated style
+- Maintain all the specific facial features, hair, and characteristics from the analysis
+- Child-friendly and warm, approachable expression
 - Age-appropriate for children's bedtime stories
-- Distinctive Pixar animation aesthetic (think Toy Story, Finding Nemo, Moana quality)
+- Professional illustration quality suitable for premium children's books
 
 📐 COMPOSITION:
-- Character centered perfectly in frame
-- Proper headshot/portrait orientation
-- Clean, simple background
-- Professional illustration quality
+- Portrait orientation showing head and shoulders
+- Character perfectly centered in frame
+- Professional children's book illustration quality
+- Suitable for use in personalized bedtime stories
 
-CRITICAL: This image will be used in a premium children's bedtime story. Ensure absolutely NO text, letters, words, or watermarks appear anywhere in the illustration. Focus purely on creating a beautiful, clean Pixar-style character portrait.`;
+CRITICAL: Create a Pixar character that parents will immediately recognize as their child, just in beautiful animated form. Focus on capturing the unique features described in the analysis while maintaining Pixar's magical art style.`;
 
       // Use DALL-E 3 for the highest quality image generation
-      const response = await openai.images.generate({
+      const imageResponse = await openai.images.generate({
         model: "dall-e-3",
-        prompt: enhancedPrompt,
+        prompt: pixarPrompt,
         size: "1024x1024",
         quality: "hd",
         style: "vivid",
         n: 1,
       });
 
-      const pixarImageUrl = response.data[0].url;
+      const pixarImageUrl = imageResponse.data[0].url;
 
       if (!pixarImageUrl) {
         throw new Error("Failed to generate Pixar image");
@@ -757,8 +816,9 @@ CRITICAL: This image will be used in a premium children's bedtime story. Ensure 
 
       res.json({
         pixarImageUrl,
+        characterAnalysis: characterAnalysis, // Also return the analysis for potential use in stories
         success: true,
-        message: "Photo successfully converted to Pixar style"
+        message: "Photo successfully converted to Pixar style with detailed feature analysis"
       });
 
     } catch (error) {
@@ -856,6 +916,8 @@ CRITICAL: This image will be used in a premium children's bedtime story. Ensure 
           skinTone: validatedData.skinTone,
           hairColor: validatedData.hairColor,
           eyeColor: validatedData.eyeColor,
+          characterImage: validatedData.characterImage,
+          characterAnalysis: validatedData.characterAnalysis,
           familyMembers: validatedData.familyMembers,
           culturalElements: validatedData.culturalElements,
           hasIllustration: true,
@@ -869,7 +931,9 @@ CRITICAL: This image will be used in a premium children's bedtime story. Ensure 
         // Update existing order with story details
         order = await storage.updateStoryOrder(order.id, {
           ...validatedData,
-          status: "processing"
+          status: "processing",
+          characterImage: validatedData.characterImage,
+          characterAnalysis: validatedData.characterAnalysis
         });
       }
 
@@ -1035,7 +1099,10 @@ CRITICAL: This image will be used in a premium children's bedtime story. Ensure 
 
   // Generate consistent character description from attributes or image
   function generateCharacterDescription(order: any): string {
-    if (order.characterImage) {
+    if (order.characterImage && order.characterAnalysis) {
+      // Use the detailed character analysis from photo upload
+      return `${order.childName} as a Pixar-style animated character with these specific features from their photo: ${order.characterAnalysis}. Transform these real-world features into beautiful Pixar 3D animation style while maintaining their unique characteristics and personality.`;
+    } else if (order.characterImage) {
       return `${order.childName} as portrayed in the uploaded photo, transformed into a Pixar-style animated character while maintaining their unique features`;
     } else if (order.skinTone || order.hairColor || order.hairStyle || order.eyeColor) {
       const features = [];

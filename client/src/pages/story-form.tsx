@@ -43,6 +43,7 @@ export default function StoryForm() {
       hairColor: undefined,
       eyeColor: undefined,
       characterImage: undefined,
+      characterAnalysis: undefined,
       familyMembers: [],
       culturalElements: "",
     },
@@ -53,6 +54,7 @@ export default function StoryForm() {
     hairColor: form.watch('hairColor'),
     eyeColor: form.watch('eyeColor'),
     characterImage: form.watch('characterImage'),
+    characterAnalysis: form.watch('characterAnalysis') as string | undefined,
   });
 
   // Get session ID from URL parameters
@@ -75,6 +77,7 @@ export default function StoryForm() {
     form.setValue('hairColor', newCustomization.hairColor);
     form.setValue('eyeColor', newCustomization.eyeColor);
     form.setValue('characterImage', newCustomization.characterImage);
+    form.setValue('characterAnalysis', newCustomization.characterAnalysis);
   };
 
   const onSubmit = async (data: StoryFormData) => {
@@ -442,6 +445,7 @@ export default function StoryForm() {
                           <VoiceSelection
                             selectedVoice={field.value}
                             onVoiceChange={field.onChange}
+                            onIncludeAudioChange={() => {}} // Not needed since we control this elsewhere
                             childName={form.watch('childName') || 'Alex'}
                             className="mt-4"
                           />
