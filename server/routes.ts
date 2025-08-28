@@ -43,7 +43,7 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
   apiVersion: "2025-07-30.basil",
 });
 
-// the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+// Using GPT-5 for better image quality and analysis as requested by user
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 // Simple in-memory storage for free trials
@@ -713,9 +713,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log("Converting photo to Pixar style for:", childName);
 
-      // Step 1: Analyze the uploaded photo using GPT-4V to extract detailed features
+      // Step 1: Analyze the uploaded photo using GPT-5 Vision for superior feature analysis
       const analysisResponse = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: "gpt-5",
         messages: [
           {
             role: "user",
@@ -771,15 +771,15 @@ Provide a comprehensive description that will help create a Pixar character that
       
       console.log("Character analysis:", characterAnalysis);
 
-      // Step 2: Create a Pixar character based on the detailed analysis
-      const pixarPrompt = `Create a beautiful, high-quality Pixar 3D animated character illustration based on this detailed character analysis:
+      // Step 2: Create a Pixar character using GPT-5's superior DALL-E integration
+      const pixarPrompt = `Create an ultra-high quality, professional Pixar 3D animated character illustration based on this detailed character analysis:
 
 ${characterAnalysis}
 
-✨ VISUAL REQUIREMENTS:
-- Ultra-high resolution Pixar 3D animation style (Toy Story, Moana, Finding Nemo quality)
-- Perfect centering and professional composition
-- Bright, vibrant colors with smooth 3D rendering
+✨ GPT-5 PREMIUM VISUAL REQUIREMENTS:
+- Maximum resolution Pixar 3D animation style (Toy Story 4, Moana, Soul quality)
+- Professional studio-grade composition and lighting
+- Ultra-vibrant colors with premium 3D rendering and textures
 - Clean, simple background (solid color or subtle gradient)
 - NO TEXT, NO WORDS, NO LETTERS, NO WATERMARKS anywhere
 
@@ -808,7 +808,7 @@ CRITICAL: Create a Pixar character that parents will immediately recognize as th
         n: 1,
       });
 
-      const pixarImageUrl = imageResponse.data[0].url;
+      const pixarImageUrl = imageResponse.data?.[0]?.url;
 
       if (!pixarImageUrl) {
         throw new Error("Failed to generate Pixar image");
@@ -825,6 +825,72 @@ CRITICAL: Create a Pixar character that parents will immediately recognize as th
       console.error("Error converting photo to Pixar:", error);
       res.status(500).json({ 
         error: "Failed to convert photo to Pixar style",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
+  // Generate character preview from customization
+  app.post("/api/generate-character-preview", async (req, res) => {
+    try {
+      const { childName, skinTone, hairColor, hairStyle, eyeColor } = req.body;
+
+      if (!childName) {
+        return res.status(400).json({ error: "Child name is required" });
+      }
+
+      console.log("Generating character preview for:", childName);
+
+      const features = [];
+      if (skinTone) features.push(`${skinTone} skin tone`);
+      if (hairColor && hairStyle) features.push(`${hairColor} ${hairStyle} hair`);
+      else if (hairColor) features.push(`${hairColor} hair`);
+      else if (hairStyle) features.push(`${hairStyle} hair`);
+      if (eyeColor) features.push(`${eyeColor} eyes`);
+
+      const characterDescription = features.length > 0 
+        ? `${childName}, a delightful child with ${features.join(', ')}`
+        : `${childName} as a charming child`;
+
+      const previewPrompt = `Create a beautiful, high-quality Pixar 3D animated character portrait of ${characterDescription}. 
+
+✨ PIXAR PREVIEW REQUIREMENTS:
+- Ultra-high resolution Pixar 3D animation style (Toy Story 4, Moana, Soul quality)
+- Professional studio-grade composition and lighting
+- Portrait showing head and shoulders only
+- Warm, friendly, child-appropriate expression
+- Clean, simple background (soft gradient or solid color)
+- NO TEXT, NO WORDS, NO LETTERS, NO WATERMARKS
+- Character perfectly centered in frame
+- Premium children's book illustration quality
+
+The character should be instantly recognizable as a Pixar animated child with ${features.join(', ')}, designed for personalized bedtime stories.`;
+
+      const imageResponse = await openai.images.generate({
+        model: "dall-e-3",
+        prompt: previewPrompt,
+        size: "1024x1024",
+        quality: "hd",
+        style: "vivid",
+        n: 1,
+      });
+
+      const previewImageUrl = imageResponse.data?.[0]?.url;
+
+      if (!previewImageUrl) {
+        throw new Error("Failed to generate character preview");
+      }
+
+      res.json({
+        previewImageUrl,
+        success: true,
+        message: "Character preview generated successfully"
+      });
+
+    } catch (error) {
+      console.error("Error generating character preview:", error);
+      res.status(500).json({ 
+        error: "Failed to generate character preview",
         details: error instanceof Error ? error.message : "Unknown error"
       });
     }

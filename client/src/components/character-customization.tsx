@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { User, Palette, Eye, Camera } from "lucide-react";
+import { User, Palette, Eye, Camera, Sparkles } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import PhotoUpload from "@/components/photo-upload";
 
 interface CharacterCustomization {
@@ -73,7 +74,63 @@ export default function CharacterCustomizationComponent({
   const [customization, setCustomization] = useState<CharacterCustomization>(
     value || initialCustomization || {}
   );
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const [isGeneratingPreview, setIsGeneratingPreview] = useState(false);
+  const { toast } = useToast();
   const [previewGenerated, setPreviewGenerated] = useState(false);
+
+  // Generate character preview from customization attributes
+  const generatePreview = async () => {
+    if (!childName || isGeneratingPreview) return;
+    
+    setIsGeneratingPreview(true);
+    try {
+      const response = await fetch('/api/generate-character-preview', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          childName,
+          skinTone: customization.skinTone,
+          hairColor: customization.hairColor,
+          hairStyle: customization.hairStyle,
+          eyeColor: customization.eyeColor
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to generate character preview');
+      }
+
+      const data = await response.json();
+      setPreviewImage(data.previewImageUrl);
+      setPreviewGenerated(true);
+      
+      // Update customization with the preview image
+      const newCustomization = {
+        ...customization,
+        characterImage: data.previewImageUrl
+      };
+      setCustomization(newCustomization);
+      onChange(newCustomization);
+      
+      toast({
+        title: "Character Preview Generated!",
+        description: "Your custom Pixar character is ready",
+      });
+      
+    } catch (error) {
+      console.error('Error generating character preview:', error);
+      toast({
+        title: "Preview Generation Failed",
+        description: "Unable to generate character preview. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsGeneratingPreview(false);
+    }
+  };
 
   useEffect(() => {
     if (onCustomizationChange) {
@@ -95,15 +152,7 @@ export default function CharacterCustomizationComponent({
     }
   };
 
-  const generatePreview = () => {
-    // In a real implementation, this would generate an AI preview image
-    // For now, we'll simulate it
-    setPreviewGenerated(true);
-    setCustomization(prev => ({ 
-      ...prev, 
-      characterImage: `generated-character-${Date.now()}` 
-    }));
-  };
+  // Removed duplicate generatePreview function - using the async version above
 
   const getSelectedOption = (options: any[], value?: string) => {
     return options.find(option => option.value === value);
@@ -289,12 +338,24 @@ export default function CharacterCustomizationComponent({
 
           {/* Preview Generation */}
           <div className="text-center">
-            {previewGenerated ? (
+            {previewImage ? (
               <div className="space-y-2">
-                <div className="w-32 h-32 mx-auto bg-gradient-to-br from-purple-400 to-pink-400 rounded-full flex items-center justify-center">
-                  <User className="h-16 w-16 text-white" />
+                <div className="w-32 h-32 mx-auto rounded-full border-2 border-purple-500 overflow-hidden">
+                  <img 
+                    src={previewImage} 
+                    alt="Character preview" 
+                    className="w-full h-full object-cover"
+                  />
                 </div>
                 <p className="text-gray-300 text-sm">Character preview generated!</p>
+                <Button
+                  onClick={generatePreview}
+                  disabled={isGeneratingPreview || !childName}
+                  className="bg-purple-600 hover:bg-purple-700 text-white text-xs"
+                  data-testid="button-regenerate-preview"
+                >
+                  {isGeneratingPreview ? "Generating..." : "Regenerate Preview"}
+                </Button>
               </div>
             ) : (
               <div className="space-y-4">
@@ -303,14 +364,15 @@ export default function CharacterCustomizationComponent({
                 </div>
                 <Button
                   onClick={generatePreview}
-                  disabled={!customization.skinTone || !customization.hairColor || !customization.eyeColor}
+                  disabled={isGeneratingPreview || !childName || (!customization.skinTone && !customization.hairColor && !customization.eyeColor)}
                   className="bg-purple-600 hover:bg-purple-700 text-white"
                   data-testid="button-generate-preview"
                 >
-                  Generate Character Preview
+                  <Sparkles className="h-4 w-4 mr-2" />
+                  {isGeneratingPreview ? "Generating..." : "Generate Character Preview"}
                 </Button>
                 <p className="text-gray-400 text-xs">
-                  Select appearance traits to generate preview
+                  Select appearance traits and click to generate preview
                 </p>
               </div>
             )}
