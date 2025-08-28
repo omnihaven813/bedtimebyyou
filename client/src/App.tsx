@@ -11,7 +11,6 @@ import Home from "@/pages/home";
 import Checkout from "@/pages/checkout";
 import StoryForm from "@/pages/story-form";
 import Download from "@/pages/download";
-import Cancel from "@/pages/cancel";
 import FreeTrial from "@/pages/free-trial";
 import TrialPreview from "@/pages/trial-preview";
 import StoryCollections from "@/pages/story-collections";
@@ -28,6 +27,8 @@ import Referrals from "@/pages/referrals";
 import AdminPanel from "@/pages/admin-panel";
 import TermsOfService from "@/pages/terms-of-service";
 import PrivacyPolicy from "@/pages/privacy-policy";
+import Success from "@/pages/success";
+import CancelPage from "@/pages/cancel";
 import ProgressStepper from "@/components/progress-stepper";
 import Navigation from "@/components/navigation";
 import { AuthProvider } from "@/components/auth-provider";
@@ -50,7 +51,7 @@ function Router() {
           <Route path="/checkout" component={Checkout} />
           <Route path="/story-form" component={StoryForm} />
           <Route path="/download" component={Download} />
-          <Route path="/cancel" component={Cancel} />
+          <Route path="/cancel" component={CancelPage} />
           <Route path="/free-trial" component={FreeTrial} />
           <Route path="/trial-preview" component={TrialPreview} />
           <Route path="/story-collections" component={StoryCollections} />
@@ -67,6 +68,7 @@ function Router() {
           <Route path="/admin" component={AdminPanel} />
           <Route path="/terms" component={TermsOfService} />
           <Route path="/privacy" component={PrivacyPolicy} />
+          <Route path="/success" component={Success} />
           <Route component={NotFound} />
         </Switch>
       </div>
