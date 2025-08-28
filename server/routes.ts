@@ -1616,6 +1616,23 @@ The character should be instantly recognizable as a Pixar animated child with ${
     try {
       console.log(`Generating story for order ${order.id}`);
       
+      // Import quality module for one-offs
+      const { buildVisualDescriptor } = await import('../lib/quality');
+      
+      // Build visual descriptor for one-off stories
+      let visualDescriptor = '';
+      if (order.avatarDescriptor) {
+        visualDescriptor = order.avatarDescriptor;
+      } else {
+        visualDescriptor = buildVisualDescriptor({
+          skinTone: order.skinTone,
+          hairColor: order.hairColor,
+          hairStyle: order.hairStyle,
+          eyeColor: order.eyeColor,
+          outfit: order.outfit || 'adventurous outfit'
+        });
+      }
+      
       // Generate consistent character description
       const characterDescription = generateCharacterDescription(order);
       
@@ -1624,6 +1641,7 @@ The character should be instantly recognizable as a Pixar animated child with ${
 SYSTEM: You are a master storyteller creating ${getStoryTypeDescription(order.storyType)} personalized bedtime stories.
 
 CHARACTER: ${characterDescription}
+Character Visuals: ${visualDescriptor}
 ${order.familyMembers && order.familyMembers.length > 0 ? `FAMILY: Include ${order.familyMembers.join(', ')} as supporting characters` : ''}
 ${order.culturalElements ? `CULTURAL ELEMENTS: Respectfully incorporate ${order.culturalElements}` : ''}
 
@@ -1641,6 +1659,7 @@ RULES:
 - Use the child's name "${order.childName}" at least 4 times throughout the story
 - Include interests: ${order.interests}
 - Age-appropriate for ${order.age} years old
+- Weave in at least two subtle visual details from 'Character Visuals' (hair/eyes/outfit/colors) so the child feels seen. Avoid a laundry list; mention naturally.
 - Gently teach one lesson (kindness, patience, courage, or gratitude)
 - No scary content, keep it magical and positive
 - Structure with clear scenes for illustrations
@@ -1795,6 +1814,25 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
     try {
       console.log(`Generating free trial story for ${trial.id}`);
       
+      // Import quality module
+      const { buildVisualDescriptor, validateSampleQuality } = await import('../lib/quality');
+      
+      // Build visual descriptor from traits or avatar
+      let visualDescriptor = '';
+      if (trial.avatarDescriptor) {
+        // Use avatar descriptor if available
+        visualDescriptor = trial.avatarDescriptor;
+      } else {
+        // Build from individual traits
+        visualDescriptor = buildVisualDescriptor({
+          skinTone: trial.skinTone,
+          hairColor: trial.hairColor,
+          hairStyle: trial.hairStyle,
+          eyeColor: trial.eyeColor,
+          outfit: trial.outfit || 'colorful outfit'
+        });
+      }
+      
       // Generate character description for trial
       const characterDescription = generateCharacterDescription(trial);
       
@@ -1802,15 +1840,17 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
 SYSTEM: You are a professional children's author. Write a SHORT, heartwarming preview story for a free trial.
 
 CHARACTER: ${characterDescription}
+Character Visuals: ${visualDescriptor}
 
 RULES:
-- EXACTLY 150-200 words maximum
-- Simple sentences, gentle tone
-- Use the child's name "${trial.childName}" at least 3 times
+- This Free Sample is a teaser (≈200 words)
+- EXACTLY 180-220 words maximum
+- Simple sentences, gentle tone, Pixar-esque warmth
+- Use the child's name "${trial.childName}" at least 4 times
 - Include their interest: ${trial.interests}
 - Age-appropriate for ${trial.age} years old
 - One simple lesson about friendship or kindness
-- Make the character's appearance part of the story naturally
+- Weave in at least two subtle visual details from 'Character Visuals' (hair/eyes/outfit/colors) so the child feels seen. Avoid a laundry list; mention naturally.
 - End with "To be continued... Unlock the full magical adventure!" to encourage full story purchase
 - Start with a short, charming TITLE line, then the story
       `.trim();
@@ -1826,7 +1866,47 @@ RULES:
 
       console.log(`Full API response for ${trial.id}:`, JSON.stringify(storyResponse, null, 2));
 
-      const storyContent = storyResponse.choices[0]?.message?.content || "";
+      let storyContent = storyResponse.choices[0]?.message?.content || "";
+      
+      // Validate story quality
+      const qualityCheck = validateSampleQuality(storyContent, {
+        minWords: 180,
+        maxWords: 220,
+        minNameMentions: 4,
+        childName: trial.childName,
+        visualDescriptor: visualDescriptor,
+        minVisualMentions: 2
+      });
+      
+      console.log(`Quality check for ${trial.id}:`, qualityCheck);
+      
+      // If visual mentions are insufficient, retry once with enhanced directive
+      if (qualityCheck.visualMentions < 2) {
+        console.log(`Retrying story generation for ${trial.id} - insufficient visual mentions (${qualityCheck.visualMentions})`);
+        
+        const retryPrompt = storyPrompt + `\n\nIMPORTANT: Add two natural visual touches (e.g., hair/eyes/outfit) from Character Visuals; keep tone cozy and length ~200 words.`;
+        
+        const retryResponse = await openai.chat.completions.create({
+          model: "gpt-4o",
+          messages: [{ role: "user", content: retryPrompt }],
+          max_tokens: 500,
+          temperature: 0.8,
+        });
+        
+        storyContent = retryResponse.choices[0]?.message?.content || storyContent;
+        
+        // Re-validate
+        const retryQualityCheck = validateSampleQuality(storyContent, {
+          minWords: 180,
+          maxWords: 220,
+          minNameMentions: 4,
+          childName: trial.childName,
+          visualDescriptor: visualDescriptor,
+          minVisualMentions: 2
+        });
+        
+        console.log(`Retry quality check for ${trial.id}:`, retryQualityCheck);
+      }
       
       // Debug logging
       console.log(`Story generation for ${trial.id}:`);
@@ -3569,6 +3649,53 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     });
   });
 
+  // Admin endpoint for visual descriptor debug
+  app.get('/api/admin/visual-debug', requireAdmin, async (req, res) => {
+    try {
+      const storyId = req.query.storyId as string;
+      if (!storyId) {
+        return res.status(400).json({ error: 'Story ID required' });
+      }
+      
+      const story = await storage.getStoryOrder(storyId);
+      if (!story) {
+        return res.status(404).json({ error: 'Story not found' });
+      }
+      
+      // Import quality module for analysis
+      const { validateSampleQuality, buildVisualDescriptor } = await import('../lib/quality');
+      
+      // Build visual descriptor
+      const visualDescriptor = story.characterDescriptor || buildVisualDescriptor({
+        skinTone: story.skinTone,
+        hairColor: story.hairColor,
+        hairStyle: story.hairStyle,
+        eyeColor: story.eyeColor
+      });
+      
+      // Validate quality
+      const qualityMetrics = validateSampleQuality(story.storyContent || '', {
+        minWords: 180,
+        maxWords: 220,
+        minNameMentions: 4,
+        childName: story.childName,
+        visualDescriptor: visualDescriptor,
+        minVisualMentions: 2
+      });
+      
+      res.json({
+        storyId,
+        childName: story.childName,
+        visualDescriptor,
+        qualityMetrics,
+        storyExcerpt: story.storyContent?.substring(0, 200) + '...'
+      });
+    } catch (error) {
+      console.error('Visual debug error:', error);
+      res.status(500).json({ error: 'Failed to fetch debug data' });
+    }
+  });
+  
   // Debug route for admin authentication (disabled in production unless allowed)
   app.get("/api/admin/debug-headers", async (req, res) => {
     // Only allow if NODE_ENV!=='production' OR (process.env.ALLOW_DEBUG_ADMIN==='true')

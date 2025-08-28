@@ -1,0 +1,44 @@
+Goal
+Make the Free Sample story reflect the chosen appearance traits (or avatar) and enforce Pixar-esque tone + age-appropriate length.
+
+Tasks
+
+A) Frontend → Backend wiring
+1) On the sample flow, when the user selects appearance traits (skin tone, hair color, hair style, eye color) OR generates an avatar:
+   - Build a single-line visual descriptor, e.g.:
+     "medium-light skin; brown ponytail hair; blue eyes; sporty outfit"
+   - Include this as `visualDescriptor` in the POST payload to the story-generation endpoint for samples/one-offs.
+   - If an avatar exists with stored descriptor, prefer the avatar’s descriptor; otherwise use the dropdown-built descriptor.
+
+B) Backend prompt assembly (SAMPLES + ONE-OFFS)
+2) Update the user_oneoff template injection to include a new section:
+   - Character Visuals: {{visualDescriptor}}
+3) Add an explicit instruction into the user_oneoff template (without changing the file contents if used elsewhere) or a runtime preamble:
+   - “Weave in at least two subtle visual details from ‘Character Visuals’ (hair/eyes/outfit/colors) so the child feels seen. Avoid a laundry list; mention naturally.”
+
+C) Sample length + age tone
+4) For the Free Sample only, target ~180–220 words regardless of age (teaser). Keep the age-appropriate vocabulary selection. Add a short instruction:
+   - “This Free Sample is a teaser (≈200 words).”
+5) Keep multi-age rules for full stories; do not change episode/finale prompts.
+
+D) Quality enforcement (post-gen)
+6) Extend /lib/quality.js (or equivalent) with `visualMentionCount(text, visualDescriptor)` that looks for at least 2 visual tokens (e.g., hair color/style, eye color, outfit keyword).
+7) For the sample pipeline:
+   - If visualMentionCount < 2, retry once with an appended directive:
+     "Add two natural visual touches (e.g., hair/eyes/outfit) from Character Visuals; keep tone cozy and length ~200 words."
+
+E) Admin debug (optional UI for quick verification)
+8) Add a toggle `?debug=1` (admin only, behind requireAdmin):
+   - On the sample result page, show a collapsible panel with:
+     - compiled user prompt (with Character Visuals injected)
+     - model name, token counts, and the detected visualMentionCount
+   - Hide this panel unless x-admin cookie/header present.
+
+F) Tests
+9) TESTPLAN_SAMPLE.md:
+   - Choose traits only (no photo) → story includes ≥2 visual details.
+   - Use avatar (photo) → story uses the avatar’s descriptor.
+   - Age 8 sample → ~200 words, bedtime tone, child’s name ≥4, lesson present, ends with “The End.”
+   - Force failure by clearing descriptor → validator triggers one retry.
+
+Do not alter episode/finale prompts or the image pipeline; only wire sample/one-off path.

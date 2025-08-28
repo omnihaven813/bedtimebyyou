@@ -36,6 +36,7 @@ export default function FreeTrial() {
   const [characterCustomization, setCharacterCustomization] = useState({
     skinTone: form.watch('skinTone'),
     hairColor: form.watch('hairColor'),
+    hairStyle: form.watch('hairStyle'),
     eyeColor: form.watch('eyeColor'),
     characterImage: form.watch('characterImage'),
   });
@@ -44,6 +45,7 @@ export default function FreeTrial() {
     setCharacterCustomization(newCustomization);
     form.setValue('skinTone', newCustomization.skinTone);
     form.setValue('hairColor', newCustomization.hairColor);
+    form.setValue('hairStyle', newCustomization.hairStyle);
     form.setValue('eyeColor', newCustomization.eyeColor);
     form.setValue('characterImage', newCustomization.characterImage);
   };
