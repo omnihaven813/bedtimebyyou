@@ -1306,25 +1306,50 @@ The character should be instantly recognizable as a Pixar animated child with th
     try {
       const { childName, age, interests, tone, skinTone, hairColor, eyeColor, culturalElements, educationalTheme } = req.body;
 
-      // Generate preview using OpenAI
-      const prompt = `Generate a story preview for a ${age}-year-old child named ${childName} who loves ${interests}. 
-      Tone: ${tone}. Educational theme: ${educationalTheme || 'none'}.
-      Character appearance: ${skinTone} skin, ${hairColor} hair, ${eyeColor} eyes.
-      ${culturalElements ? `Cultural elements: ${culturalElements}` : ''}
+      // Import enhanced quality and model routing modules
+      const { buildVisualDescriptor } = await import('../lib/quality');
+      const { getTextModelFor } = await import('../lib/model_routing');
       
-      Return JSON with:
-      - storyTitle: A catchy title
-      - storyPreview: 2-3 sentences showing the story beginning
-      - characterDescription: How the character looks and acts
-      - settingDescription: The magical world and mood
-      - mood: Overall feeling of the story`;
+      // Build visual descriptor for consistency
+      const visualDescriptor = buildVisualDescriptor({
+        skinTone,
+        hairColor,
+        hairStyle: 'medium', // Default style for previews
+        eyeColor,
+        outfit: 'colorful outfit'
+      });
+
+      // Use enhanced model for preview generation
+      const selectedModel = getTextModelFor('preview');
+
+      // Enhanced preview prompt with master children's author standards
+      const prompt = `You are a master children's author creating a compelling story preview for parents.
+
+Generate a preview for a ${age}-year-old child named ${childName} who loves ${interests}. 
+Character Visuals: ${visualDescriptor}
+Tone: ${tone || 'gentle'}
+Educational theme: ${educationalTheme || 'general adventure'}
+${culturalElements ? `Cultural elements: ${culturalElements}` : ''}
+
+Create a preview that feels written by a master children's author - warm, imaginative, and emotionally resonant.
+Age-appropriate for ${age} years with proper vocabulary complexity.
+Weave visual details naturally into descriptions.
+
+Return JSON with:
+- storyTitle: A catchy, age-appropriate title (≤80 chars)
+- storyPreview: 2-3 beautifully written sentences showing story beginning with natural visual details
+- characterDescription: How ${childName} looks and acts, incorporating ${visualDescriptor} naturally
+- settingDescription: The magical world and mood, vivid but bedtime-safe
+- mood: Overall feeling (warm/adventurous/gentle/magical)
+
+Write with the quality of classic children's authors - every word should delight children and touch parents' hearts.`;
 
       const response = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: selectedModel,
         messages: [
           {
             role: "system",
-            content: "You are a children's story writer. Create engaging, age-appropriate previews that capture parents' imagination. Respond only with valid JSON."
+            content: "You are a world-class children's story writer creating previews with master author quality. Write beautifully and respond only with valid JSON."
           },
           {
             role: "user",
@@ -1332,7 +1357,8 @@ The character should be instantly recognizable as a Pixar animated child with th
           }
         ],
         response_format: { type: "json_object" },
-        max_tokens: 500
+        max_tokens: 600,
+        temperature: 0.8
       });
 
       const previewData = JSON.parse(response.choices[0].message.content);
@@ -1643,8 +1669,9 @@ The character should be instantly recognizable as a Pixar animated child with th
     try {
       console.log(`Generating story for order ${order.id}`);
       
-      // Import quality module for one-offs
-      const { buildVisualDescriptor } = await import('../lib/quality');
+      // Import enhanced quality and model routing modules
+      const { buildVisualDescriptor, validateStoryQuality } = await import('../lib/quality');
+      const { getTextModelFor, loadSystemPrompt, createStoryPrompt, logModelUsage, getWordCountRange } = await import('../lib/model_routing');
       
       // Build visual descriptor for one-off stories
       let visualDescriptor = '';
@@ -1660,30 +1687,47 @@ The character should be instantly recognizable as a Pixar animated child with th
         });
       }
       
-      // Generate consistent character description
-      const characterDescription = generateCharacterDescription(order);
+      // Update order with visual descriptor
+      order.visualDescriptor = visualDescriptor;
       
-      // Generate story using OpenAI with enhanced prompt for advanced features
-      const storyPrompt = `
-SYSTEM: You are a master storyteller creating ${getStoryTypeDescription(order.storyType)} personalized bedtime stories.
+      // Determine plan type for model routing
+      const plan = order.type?.includes('subscription') ? 'subscriber' : 
+                  order.type?.includes('pack') ? 'paid_oneoff' : 'paid_oneoff';
+      
+      // Use enhanced model routing for master children's author quality
+      const selectedModel = getTextModelFor(plan);
+      const systemPrompt = loadSystemPrompt('story');
+      
+      // Create enhanced story prompt with advanced features
+      const basePrompt = createStoryPrompt({
+        systemPrompt,
+        childName: order.childName,
+        age: order.age,
+        interests: order.interests,
+        visualDescriptor,
+        tone: order.tone || 'gentle',
+        isSample: false
+      });
+      
+      // Add advanced features to the base prompt
+      const enhancedPrompt = `${basePrompt}
 
-CHARACTER: ${characterDescription}
-Character Visuals: ${visualDescriptor}
+ADVANCED FEATURES:
+STORY TYPE: ${order.storyType}
 ${order.familyMembers && order.familyMembers.length > 0 ? `FAMILY: Include ${order.familyMembers.join(', ')} as supporting characters` : ''}
 ${order.culturalElements ? `CULTURAL ELEMENTS: Respectfully incorporate ${order.culturalElements}` : ''}
-
-STORY TYPE: ${order.storyType}
 ${order.storyType === 'educational' && order.educationalTheme ? `EDUCATIONAL FOCUS: ${order.educationalTheme} - weave learning naturally into the adventure` : ''}
 ${order.storyType === 'interactive' ? `INTERACTIVE: Include 2-3 choice points where ${order.childName} makes decisions` : ''}
 ${order.storyType === 'series' ? `SERIES: This is an ongoing adventure featuring ${order.childName} as the recurring hero` : ''}
 ${order.storyType === 'monthly' ? `MONTHLY ADVENTURE: This is Day ${order.seriesDay || 1} of ${order.childName}'s 30-day magical journey. 
 ${order.previousNightStory ? `PREVIOUS STORY: Continue from where we left off: "${order.previousNightStory.slice(-300)}"` : 'START: Begin an epic monthly adventure that will continue tomorrow night.'}
 CLIFFHANGER: End with an exciting cliffhanger that makes ${order.childName} eager for tomorrow's continuation.
-CHARACTER CONSISTENCY: Keep ${characterDescription} looking exactly the same throughout the entire 30-day series.` : ''}
+CHARACTER CONSISTENCY: Keep ${visualDescriptor} looking exactly the same throughout the entire 30-day series.` : ''}
 
-RULES:
-- ${getStoryLength(order.storyLength)} words, simple sentences, ${order.tone} tone
-- Use the child's name "${order.childName}" at least 4 times throughout the story
+STORY LENGTH: ${getStoryLength(order.storyLength)} words
+SPECIAL INSTRUCTIONS:
+- Write in the style of a master children's author
+- Make the story unforgettable for kids, parents, and grandparents alike
 - Include interests: ${order.interests}
 - Age-appropriate for ${order.age} years old
 - Weave in at least two subtle visual details from 'Character Visuals' (hair/eyes/outfit/colors) so the child feels seen. Avoid a laundry list; mention naturally.
@@ -1699,15 +1743,71 @@ ${order.storyType === 'interactive' ? `- Add choice points: [CHOICE: Option A / 
 IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think picture book quality.
       `.trim();
 
-      // Use GPT-4o for reliable story generation
+      // Log model usage for admin tracking
+      logModelUsage({
+        plan,
+        model: selectedModel,
+        userId: order.userId,
+        orderId: order.id
+      });
+
+      // Use selected model for master children's author quality
+      console.log(`Making OpenAI API call for order ${order.id} using model: ${selectedModel}`);
       const storyResponse = await openai.chat.completions.create({
-        model: "gpt-4o",
-        messages: [{ role: "user", content: storyPrompt }],
+        model: selectedModel,
+        messages: [{ role: "user", content: enhancedPrompt }],
         max_tokens: 1500,
         temperature: 0.8,
       });
 
-      const storyContent = storyResponse.choices[0].message.content || "";
+      let storyContent = storyResponse.choices[0].message.content || "";
+      
+      // Enhanced quality validation for paid stories
+      const wordRange = getWordCountRange(order.age);
+      const qualityCheck = validateStoryQuality(storyContent, {
+        minWords: wordRange.min,
+        maxWords: wordRange.max,
+        minNameMentions: 4,
+        childName: order.childName,
+        visualDescriptor: visualDescriptor,
+        minVisualMentions: 2,
+        age: order.age,
+        isSample: false,
+        modelUsed: selectedModel
+      });
+      
+      console.log(`Enhanced quality check for order ${order.id}:`, qualityCheck);
+      
+      // If quality issues, retry once with enhanced directive
+      if (!qualityCheck.valid && (qualityCheck.visualMentions < 2 || !qualityCheck.hasLifeLesson || !qualityCheck.hasProperEnding)) {
+        console.log(`Retrying story generation for order ${order.id} - quality issues:`, qualityCheck.issues);
+        
+        const retryPrompt = enhancedPrompt + `\n\nREVISION REQUIRED: Tighten to age-appropriate length (${wordRange.min}-${wordRange.max} words); ensure descriptors and lesson are present; bedtime cadence; end with "The End."`;
+        
+        const retryResponse = await openai.chat.completions.create({
+          model: selectedModel,
+          messages: [{ role: "user", content: retryPrompt }],
+          max_tokens: 1500,
+          temperature: 0.8,
+        });
+        
+        storyContent = retryResponse.choices[0]?.message?.content || storyContent;
+        
+        // Re-validate with enhanced system
+        const retryQualityCheck = validateStoryQuality(storyContent, {
+          minWords: wordRange.min,
+          maxWords: wordRange.max,
+          minNameMentions: 4,
+          childName: order.childName,
+          visualDescriptor: visualDescriptor,
+          minVisualMentions: 2,
+          age: order.age,
+          isSample: false,
+          modelUsed: selectedModel
+        });
+        
+        console.log(`Retry enhanced quality check for order ${order.id}:`, retryQualityCheck);
+      }
       
       let illustrationUrl = null;
       let illustrationPages: string[] = [];
@@ -1847,8 +1947,9 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
         hasDescriptorJson: !!trial.descriptorJson
       });
       
-      // Import quality module
-      const { buildVisualDescriptor, validateSampleQuality } = await import('../lib/quality');
+      // Import enhanced quality and model routing modules
+      const { buildVisualDescriptor, validateStoryQuality } = await import('../lib/quality');
+      const { getTextModelFor, loadSystemPrompt, createStoryPrompt, logModelUsage, getSampleWordCountRange } = await import('../lib/model_routing');
       
       // Use character data from photo upload if available, otherwise build from traits
       let visualDescriptor = '';
@@ -1912,32 +2013,33 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
       // Update the in-memory trial
       freeTrials.set(trial.id, trial);
       
-      // Generate character description for trial
-      const characterDescription = generateCharacterDescription(trial);
+      // Use enhanced model routing for master children's author quality
+      const selectedModel = getTextModelFor('sample');
+      const systemPrompt = loadSystemPrompt('story');
       
-      const storyPrompt = `
-SYSTEM: You are a professional children's author. Write a SHORT, heartwarming preview story for a free trial.
+      // Create master-level story prompt
+      const storyPrompt = createStoryPrompt({
+        systemPrompt,
+        childName: trial.childName,
+        age: trial.age,
+        interests: trial.interests,
+        visualDescriptor,
+        tone: 'gentle',
+        isSample: true
+      });
 
-CHARACTER: ${characterDescription}
-Character Visuals: ${visualDescriptor}
+      // Log model usage for admin tracking
+      logModelUsage({
+        plan: 'sample',
+        model: selectedModel,
+        userId: trial.email,
+        orderId: trial.id
+      });
 
-RULES:
-- This Free Sample is a teaser (≈200 words)
-- EXACTLY 180-220 words maximum
-- Simple sentences, gentle tone, Pixar-esque warmth
-- Use the child's name "${trial.childName}" at least 4 times
-- Include their interest: ${trial.interests}
-- Age-appropriate for ${trial.age} years old
-- One simple lesson about friendship or kindness
-- Weave in at least two subtle visual details from 'Character Visuals' (hair/eyes/outfit/colors) so the child feels seen. Avoid a laundry list; mention naturally.
-- End with "To be continued... Unlock the full magical adventure!" to encourage full story purchase
-- Start with a short, charming TITLE line, then the story
-      `.trim();
-
-      // Use GPT-4o for reliable story generation
-      console.log(`Making OpenAI API call for trial ${trial.id}`);
+      // Use selected model for story generation
+      console.log(`Making OpenAI API call for trial ${trial.id} using model: ${selectedModel}`);
       const storyResponse = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: selectedModel,
         messages: [{ role: "user", content: storyPrompt }],
         max_tokens: 500,
         temperature: 0.8,
@@ -1947,26 +2049,30 @@ RULES:
 
       let storyContent = storyResponse.choices[0]?.message?.content || "";
       
-      // Validate story quality
-      const qualityCheck = validateSampleQuality(storyContent, {
-        minWords: 180,
-        maxWords: 220,
+      // Enhanced quality validation
+      const wordRange = getSampleWordCountRange();
+      const qualityCheck = validateStoryQuality(storyContent, {
+        minWords: wordRange.min,
+        maxWords: wordRange.max,
         minNameMentions: 4,
         childName: trial.childName,
         visualDescriptor: visualDescriptor,
-        minVisualMentions: 2
+        minVisualMentions: 2,
+        age: trial.age,
+        isSample: true,
+        modelUsed: selectedModel
       });
       
-      console.log(`Quality check for ${trial.id}:`, qualityCheck);
+      console.log(`Enhanced quality check for ${trial.id}:`, qualityCheck);
       
-      // If visual mentions are insufficient, retry once with enhanced directive
-      if (qualityCheck.visualMentions < 2) {
-        console.log(`Retrying story generation for ${trial.id} - insufficient visual mentions (${qualityCheck.visualMentions})`);
+      // If quality issues, retry once with enhanced directive
+      if (!qualityCheck.valid && (qualityCheck.visualMentions < 2 || !qualityCheck.hasLifeLesson || !qualityCheck.hasProperEnding)) {
+        console.log(`Retrying story generation for ${trial.id} - quality issues:`, qualityCheck.issues);
         
-        const retryPrompt = storyPrompt + `\n\nIMPORTANT: Add two natural visual touches (e.g., hair/eyes/outfit) from Character Visuals; keep tone cozy and length ~200 words.`;
+        const retryPrompt = storyPrompt + `\n\nREVISION REQUIRED: Tighten to age-appropriate length (${wordRange.min}-${wordRange.max} words); ensure descriptors and lesson are present; bedtime cadence; end with "The End. To be continued..."`;
         
         const retryResponse = await openai.chat.completions.create({
-          model: "gpt-4o",
+          model: selectedModel,
           messages: [{ role: "user", content: retryPrompt }],
           max_tokens: 500,
           temperature: 0.8,
@@ -1974,17 +2080,20 @@ RULES:
         
         storyContent = retryResponse.choices[0]?.message?.content || storyContent;
         
-        // Re-validate
-        const retryQualityCheck = validateSampleQuality(storyContent, {
-          minWords: 180,
-          maxWords: 220,
+        // Re-validate with enhanced system
+        const retryQualityCheck = validateStoryQuality(storyContent, {
+          minWords: wordRange.min,
+          maxWords: wordRange.max,
           minNameMentions: 4,
           childName: trial.childName,
           visualDescriptor: visualDescriptor,
-          minVisualMentions: 2
+          minVisualMentions: 2,
+          age: trial.age,
+          isSample: true,
+          modelUsed: selectedModel
         });
         
-        console.log(`Retry quality check for ${trial.id}:`, retryQualityCheck);
+        console.log(`Retry enhanced quality check for ${trial.id}:`, retryQualityCheck);
       }
       
       // Debug logging
@@ -2546,48 +2655,133 @@ To be continued...`;
     try {
       console.log(`Rewriting story for order ${order.id}`);
       
-      const characterDescription = generateCharacterDescription(order);
+      // Import enhanced quality and model routing modules
+      const { buildVisualDescriptor, validateStoryQuality } = await import('../lib/quality');
+      const { getTextModelFor, loadSystemPrompt, logModelUsage, getWordCountRange } = await import('../lib/model_routing');
       
-      const rewritePrompt = `
-SYSTEM: You are rewriting a personalized bedtime story based on specific user feedback.
+      // Build visual descriptor if not already present
+      let visualDescriptor = order.visualDescriptor;
+      if (!visualDescriptor) {
+        visualDescriptor = buildVisualDescriptor({
+          skinTone: order.skinTone,
+          hairColor: order.hairColor,
+          hairStyle: order.hairStyle,
+          eyeColor: order.eyeColor,
+          outfit: order.outfit || 'adventurous outfit'
+        });
+      }
+      
+      // Determine plan type for model routing
+      const plan = order.type?.includes('subscription') ? 'subscriber' : 
+                  order.type?.includes('pack') ? 'paid_oneoff' : 'paid_oneoff';
+      
+      // Use enhanced model routing for master children's author quality
+      const selectedModel = getTextModelFor(plan);
+      const systemPrompt = loadSystemPrompt('story');
+      
+      const rewritePrompt = `${systemPrompt}
+
+REWRITE TASK: Modify the existing story based on specific user feedback while maintaining master children's author quality.
 
 ORIGINAL STORY: 
 ${order.storyContent}
 
-CHARACTER: ${characterDescription}
+CHARACTER: ${order.age}-year-old child named ${order.childName}
+Character Visuals: ${visualDescriptor}
+INTERESTS: ${order.interests}
+TONE: ${order.tone || 'gentle'}
+TARGET LENGTH: ${getWordCountRange(order.age).min}-${getWordCountRange(order.age).max} words
 
 REWRITE INSTRUCTIONS: ${order.rewriteInstructions}
 
-RULES:
-- Keep the same character appearance: ${characterDescription}
-- Maintain age-appropriate content for ${order.age} years old
-- Use child's name "${order.childName}" at least 4 times
-- Include interests: ${order.interests}
-- ${order.tone} tone throughout
-- No scary content, keep it magical and positive
-- Apply the specific changes requested in the rewrite instructions
-- Start with a short, charming TITLE line, then the story
+MASTER AUTHOR REQUIREMENTS:
+- Write in the style of a master children's author
+- Make the story unforgettable for kids, parents, and grandparents alike
+- Use child's name "${order.childName}" at least 4 times naturally
+- Weave 2-3 visual details from Character Visuals naturally (no lists)
+- Include exactly one clear life lesson
+- End with "The End."
+- Maintain age-appropriate vocabulary and complexity
+- Apply the specific changes requested while preserving what works well
+- Keep magical, positive, bedtime-safe tone
 - Structure with clear scenes for illustrations
 
-IMPORTANT: Make the requested changes while preserving what works well in the original story.
+IMPORTANT: Make the requested changes while elevating the story to master children's author standards.
       `.trim();
 
+      // Log model usage for admin tracking
+      logModelUsage({
+        plan,
+        model: selectedModel,
+        userId: order.userId,
+        orderId: order.id
+      });
+
+      console.log(`Making OpenAI rewrite API call for order ${order.id} using model: ${selectedModel}`);
       const storyResponse = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: selectedModel,
         messages: [{ role: "user", content: rewritePrompt }],
         max_tokens: 1500,
         temperature: 0.8,
       });
 
-      const newStoryContent = storyResponse.choices[0].message.content || "";
+      let newStoryContent = storyResponse.choices[0].message.content || "";
+      
+      // Enhanced quality validation for rewritten stories
+      const wordRange = getWordCountRange(order.age);
+      const qualityCheck = validateStoryQuality(newStoryContent, {
+        minWords: wordRange.min,
+        maxWords: wordRange.max,
+        minNameMentions: 4,
+        childName: order.childName,
+        visualDescriptor: visualDescriptor,
+        minVisualMentions: 2,
+        age: order.age,
+        isSample: false,
+        modelUsed: selectedModel
+      });
+      
+      console.log(`Enhanced quality check for rewritten story ${order.id}:`, qualityCheck);
+      
+      // If quality issues, retry once with enhanced directive
+      if (!qualityCheck.valid && (qualityCheck.visualMentions < 2 || !qualityCheck.hasLifeLesson || !qualityCheck.hasProperEnding)) {
+        console.log(`Retrying rewrite for order ${order.id} - quality issues:`, qualityCheck.issues);
+        
+        const retryPrompt = rewritePrompt + `\n\nREVISION REQUIRED: Ensure quality standards - ${wordRange.min}-${wordRange.max} words; natural visual descriptors; clear life lesson; proper ending "The End."; age-appropriate vocabulary.`;
+        
+        const retryResponse = await openai.chat.completions.create({
+          model: selectedModel,
+          messages: [{ role: "user", content: retryPrompt }],
+          max_tokens: 1500,
+          temperature: 0.8,
+        });
+        
+        newStoryContent = retryResponse.choices[0]?.message?.content || newStoryContent;
+        
+        // Re-validate
+        const retryQualityCheck = validateStoryQuality(newStoryContent, {
+          minWords: wordRange.min,
+          maxWords: wordRange.max,
+          minNameMentions: 4,
+          childName: order.childName,
+          visualDescriptor: visualDescriptor,
+          minVisualMentions: 2,
+          age: order.age,
+          isSample: false,
+          modelUsed: selectedModel
+        });
+        
+        console.log(`Retry enhanced quality check for rewritten story ${order.id}:`, retryQualityCheck);
+      }
       
       // Update with rewritten story
       await storage.updateStoryOrder(order.id, {
         storyContent: newStoryContent,
+        visualDescriptor: visualDescriptor, // Ensure visual descriptor is saved
         status: "completed"
       });
 
-      console.log(`Story rewrite completed for order ${order.id}`);
+      console.log(`Story rewrite completed for order ${order.id} with enhanced quality validation`);
     } catch (error: any) {
       console.error(`Error rewriting story for order ${order.id}:`, error);
       await storage.updateStoryOrder(order.id, { status: "failed" });
@@ -3730,6 +3924,255 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       message: 'Admin token version rotated. All cookie sessions invalidated.',
       newVersion: ADMIN_TOKEN_VERSION
     });
+  });
+
+  // Admin endpoint for quality analysis dashboard
+  app.get("/api/admin/quality", requireAdmin, async (req, res) => {
+    try {
+      const { validateStoryQuality } = await import('../lib/quality');
+      const { getTextModelFor } = await import('../lib/model_routing');
+      
+      // Get recent stories from trials and orders for quality analysis
+      const qualityResults = [];
+      
+      // Analyze recent free trials
+      const recentTrials = Array.from(freeTrials.values())
+        .filter(trial => trial.storyContent)
+        .slice(-10); // Last 10 trials
+      
+      for (const trial of recentTrials) {
+        const modelUsed = getTextModelFor('sample');
+        const qualityCheck = validateStoryQuality(trial.storyContent, {
+          minWords: 180,
+          maxWords: 220,
+          minNameMentions: 4,
+          childName: trial.childName,
+          visualDescriptor: trial.visualDescriptor,
+          minVisualMentions: 2,
+          age: trial.age,
+          isSample: true,
+          modelUsed
+        });
+        
+        qualityResults.push({
+          id: trial.id,
+          type: 'free_trial',
+          childName: trial.childName,
+          age: trial.age,
+          model: modelUsed,
+          wordCount: qualityCheck.wordCount,
+          nameMentions: qualityCheck.nameMentions,
+          visualMentions: qualityCheck.visualMentions,
+          hasLifeLesson: qualityCheck.hasLifeLesson,
+          hasProperEnding: qualityCheck.hasProperEnding,
+          ageAppropriate: qualityCheck.ageAppropriate,
+          score: qualityCheck.score,
+          valid: qualityCheck.valid,
+          issues: qualityCheck.issues,
+          createdAt: trial.createdAt || new Date().toISOString()
+        });
+      }
+      
+      // Get recent paid orders (if available)
+      try {
+        const recentOrders = await storage.getRecentStoryOrders?.(10) || [];
+        for (const order of recentOrders) {
+          if (order.storyContent) {
+            const plan = order.type?.includes('subscription') ? 'subscriber' : 
+                        order.type?.includes('pack') ? 'paid_oneoff' : 'paid_oneoff';
+            const modelUsed = getTextModelFor(plan);
+            
+            const qualityCheck = validateStoryQuality(order.storyContent, {
+              minWords: 400,
+              maxWords: 1000,
+              minNameMentions: 4,
+              childName: order.childName,
+              visualDescriptor: order.visualDescriptor,
+              minVisualMentions: 2,
+              age: order.age,
+              isSample: false,
+              modelUsed
+            });
+            
+            qualityResults.push({
+              id: order.id,
+              type: 'paid_order',
+              childName: order.childName,
+              age: order.age,
+              model: modelUsed,
+              wordCount: qualityCheck.wordCount,
+              nameMentions: qualityCheck.nameMentions,
+              visualMentions: qualityCheck.visualMentions,
+              hasLifeLesson: qualityCheck.hasLifeLesson,
+              hasProperEnding: qualityCheck.hasProperEnding,
+              ageAppropriate: qualityCheck.ageAppropriate,
+              score: qualityCheck.score,
+              valid: qualityCheck.valid,
+              issues: qualityCheck.issues,
+              createdAt: order.createdAt || new Date().toISOString()
+            });
+          }
+        }
+      } catch (error) {
+        console.warn('Could not fetch paid orders for quality analysis:', error);
+      }
+      
+      // Calculate summary statistics
+      const summary = {
+        totalAnalyzed: qualityResults.length,
+        averageScore: qualityResults.length > 0 ? 
+          Math.round(qualityResults.reduce((sum, r) => sum + r.score, 0) / qualityResults.length) : 0,
+        modelsUsed: [...new Set(qualityResults.map(r => r.model))],
+        validStories: qualityResults.filter(r => r.valid).length,
+        commonIssues: qualityResults
+          .flatMap(r => r.issues)
+          .reduce((acc, issue) => {
+            acc[issue] = (acc[issue] || 0) + 1;
+            return acc;
+          }, {} as Record<string, number>)
+      };
+      
+      res.json({
+        summary,
+        results: qualityResults.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      });
+      
+    } catch (error: any) {
+      console.error('Error in admin quality endpoint:', error);
+      res.status(500).json({ error: 'Failed to analyze story quality', message: error.message });
+    }
+  });
+
+  // Admin endpoint for story debug analysis
+  app.get("/api/admin/story-debug", requireAdmin, async (req, res) => {
+    try {
+      const { orderId } = req.query;
+      
+      if (!orderId || typeof orderId !== 'string') {
+        return res.status(400).json({ error: 'orderId parameter is required' });
+      }
+      
+      const { validateStoryQuality } = await import('../lib/quality');
+      const { getTextModelFor, loadSystemPrompt, createStoryPrompt, getSampleWordCountRange, getWordCountRange } = await import('../lib/model_routing');
+      
+      // Check if it's a free trial
+      const trial = freeTrials.get(orderId);
+      if (trial) {
+        const modelUsed = getTextModelFor('sample');
+        const systemPrompt = loadSystemPrompt('story');
+        
+        // Recreate the prompt that was used
+        const compiledPrompt = createStoryPrompt({
+          systemPrompt,
+          childName: trial.childName,
+          age: trial.age,
+          interests: trial.interests,
+          visualDescriptor: trial.visualDescriptor || 'friendly appearance',
+          tone: 'gentle',
+          isSample: true
+        });
+        
+        // Analyze current story quality
+        const wordRange = getSampleWordCountRange();
+        const qualityCheck = trial.storyContent ? validateStoryQuality(trial.storyContent, {
+          minWords: wordRange.min,
+          maxWords: wordRange.max,
+          minNameMentions: 4,
+          childName: trial.childName,
+          visualDescriptor: trial.visualDescriptor,
+          minVisualMentions: 2,
+          age: trial.age,
+          isSample: true,
+          modelUsed
+        }) : null;
+        
+        return res.json({
+          type: 'free_trial',
+          orderId: trial.id,
+          childName: trial.childName,
+          age: trial.age,
+          interests: trial.interests,
+          modelSelected: modelUsed,
+          systemPrompt,
+          compiledPrompt,
+          visualDescriptor: trial.visualDescriptor,
+          characterSeed: trial.characterSeed,
+          storyContent: trial.storyContent,
+          outputLength: trial.storyContent ? trial.storyContent.length : 0,
+          qualityScore: qualityCheck?.score || 0,
+          qualityAnalysis: qualityCheck,
+          wordCountRange: wordRange,
+          status: trial.status,
+          createdAt: trial.createdAt
+        });
+      }
+      
+      // Check if it's a paid order
+      try {
+        const order = await storage.getStoryOrder(orderId);
+        if (order) {
+          const plan = order.type?.includes('subscription') ? 'subscriber' : 
+                      order.type?.includes('pack') ? 'paid_oneoff' : 'paid_oneoff';
+          const modelUsed = getTextModelFor(plan);
+          const systemPrompt = loadSystemPrompt('story');
+          
+          // Recreate the prompt that would be used
+          const compiledPrompt = createStoryPrompt({
+            systemPrompt,
+            childName: order.childName,
+            age: order.age,
+            interests: order.interests,
+            visualDescriptor: order.visualDescriptor || 'friendly appearance',
+            tone: order.tone || 'gentle',
+            isSample: false
+          });
+          
+          // Analyze current story quality
+          const wordRange = getWordCountRange(order.age);
+          const qualityCheck = order.storyContent ? validateStoryQuality(order.storyContent, {
+            minWords: wordRange.min,
+            maxWords: wordRange.max,
+            minNameMentions: 4,
+            childName: order.childName,
+            visualDescriptor: order.visualDescriptor,
+            minVisualMentions: 2,
+            age: order.age,
+            isSample: false,
+            modelUsed
+          }) : null;
+          
+          return res.json({
+            type: 'paid_order',
+            orderId: order.id,
+            childName: order.childName,
+            age: order.age,
+            interests: order.interests,
+            tone: order.tone,
+            modelSelected: modelUsed,
+            systemPrompt,
+            compiledPrompt,
+            visualDescriptor: order.visualDescriptor,
+            characterSeed: order.characterSeed,
+            storyContent: order.storyContent,
+            outputLength: order.storyContent ? order.storyContent.length : 0,
+            qualityScore: qualityCheck?.score || 0,
+            qualityAnalysis: qualityCheck,
+            wordCountRange: wordRange,
+            status: order.status,
+            plan,
+            createdAt: order.createdAt
+          });
+        }
+      } catch (error) {
+        console.warn('Could not fetch paid order for debug:', error);
+      }
+      
+      return res.status(404).json({ error: 'Order not found', orderId });
+      
+    } catch (error: any) {
+      console.error('Error in admin story-debug endpoint:', error);
+      res.status(500).json({ error: 'Failed to debug story', message: error.message });
+    }
   });
 
   // Admin endpoint for sample image debug

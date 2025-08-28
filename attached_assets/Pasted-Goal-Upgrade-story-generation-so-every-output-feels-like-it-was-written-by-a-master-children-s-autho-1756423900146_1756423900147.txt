@@ -1,0 +1,75 @@
+Goal
+Upgrade story generation so every output feels like it was written by a master children’s author — warm, imaginative, age-appropriate, and emotionally compelling.
+
+Scope
+- Use GPT-5 (mini or full) for story prose (paid flows). Keep GPT-4o-mini for cheap tasks.
+- Adjust prompts to enforce age-based vocabulary, realistic detail, and heart.
+- Ensure descriptors are woven naturally, not mechanically.
+- Apply to free sample, one-off, 3-pack, and subscription episodes.
+
+Tasks
+
+A) Model routing
+1) Add ENV MODEL_TEXT_PROSE=gpt-5-mini (default; allow upgrade to gpt-5).
+2) In getTextModelFor({plan}):
+   - If plan in ['subscriber','finale','paid_oneoff']: use MODEL_TEXT_PROSE.
+   - If plan==='sample': still use MODEL_TEXT_PROSE (shorter length).
+   - Else default to MODEL_TEXT_DEFAULT (gpt-4o-mini) for light ops.
+3) Log which model was used in /admin/quality and /admin/events.
+
+B) Prompt adjustments
+4) Update /prompts/story/system.md:
+<<<
+You are a world-class children’s author writing bedtime stories for ages 3–10.
+Your prose is warm, imaginative, and emotionally resonant, like the best classic children’s authors (e.g., Margaret Wise Brown, Mo Willems, E.B. White).
+Stories must delight children while touching the hearts of parents and grandparents.
+
+Rules:
+- Title on first line, ≤80 chars.
+- Word count by age:
+   * 3–5 yrs: 400–600 words, very short sentences, simple vocabulary, gentle rhythm.
+   * 6–8 yrs: 600–800 words, slightly richer vocabulary, light humor, engaging dialogue.
+   * 9–10 yrs: 800–1000 words, complex sentences allowed but still bedtime-safe.
+- Use the child’s name ≥4 times naturally.
+- Weave 2–3 visual details from Character Visuals (hair/eyes/skin/outfit) naturally (no lists).
+- Emotional arc: Hook (grab curiosity) → Wonder (imaginative events) → Heart (lesson shown, not told) → Drift (calm, sleepy cadence).
+- Include exactly one clear life lesson (kindness, courage, patience, gratitude).
+- End with a peaceful closure and the exact words “The End.”
+- Tone must always be bedtime-safe, never frightening.
+- Encourage rereadability: gentle rhythm, cozy images, whimsical metaphors.
+Hidden: also output NextEpisodeHook: one short cliffhanger sentence.
+>>>
+
+5) Update user_oneoff and user_episode templates:
+   - Add explicit note: “Write in the style of a master children’s author; make the story unforgettable for kids, parents, and grandparents alike.”
+
+C) Sample flow (short teaser)
+6) For free sample:
+   - Target 180–220 words (teaser length).
+   - Still weave descriptors and name.
+   - End with “The End. To be continued…”
+
+D) Quality enforcement
+7) Extend checks:
+   - Validate word count in the correct age band (or ~200 for sample).
+   - Name count ≥4.
+   - ≥2 visual mentions.
+   - Lesson keyword present.
+   - Ends with The End (and To be continued… for sample).
+   - If fail, retry once with directive: “Tighten to age-appropriate length; ensure descriptors and lesson are present; bedtime cadence.”
+
+E) Admin tools
+8) /admin/quality should show: model used (4o-mini, 5-mini, or 5), word count, lesson found, visual mentions, score.
+9) Add /admin/story-debug?orderId=... (guarded):
+   - Shows compiled prompt (system + user).
+   - Shows model selected.
+   - Shows output length + quality score.
+
+F) Tests
+10) TESTPLAN_PROSE.md:
+   - Age 4: short sentences, 400–600 words, gentle tone.
+   - Age 7: 600–800 words, light humor/dialogue, whimsical.
+   - Age 9: 800–1000 words, richer vocabulary but bedtime-safe.
+   - Free sample: ~200 words, ends with “The End. To be continued…”
+   - Descriptors appear naturally, not as lists.
+   - Parent/grandparent appeal: check tone is heartwarming, rereadable.

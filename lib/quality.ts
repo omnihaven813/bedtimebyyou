@@ -217,3 +217,193 @@ export function buildVisualDescriptor(traits: {
   
   return parts.join('; ') || 'friendly appearance';
 }
+
+/**
+ * Enhanced quality validation for master children's author standards
+ */
+export interface EnhancedQualityResult {
+  valid: boolean;
+  wordCount: number;
+  nameMentions: number;
+  visualMentions: number;
+  hasLifeLesson: boolean;
+  hasProperEnding: boolean;
+  ageAppropriate: boolean;
+  issues: string[];
+  score: number; // 0-100 quality score
+  modelUsed?: string;
+}
+
+/**
+ * Check if story contains a life lesson
+ */
+export function detectLifeLesson(text: string): boolean {
+  const lessonKeywords = [
+    // Kindness
+    'kind', 'kindness', 'gentle', 'caring', 'helping', 'share', 'sharing', 'generous',
+    // Courage  
+    'brave', 'courage', 'fear', 'scared', 'try', 'trying', 'attempt',
+    // Patience
+    'patient', 'patience', 'wait', 'waiting', 'calm', 'slowly', 'careful',
+    // Gratitude
+    'thank', 'grateful', 'appreciate', 'lucky', 'blessed', 'thankful',
+    // Friendship
+    'friend', 'friendship', 'together', 'help', 'support', 'care',
+    // Learning/Growth
+    'learn', 'learned', 'practice', 'mistake', 'better', 'improve', 'grow',
+    // General positive values
+    'lesson', 'important', 'special', 'wonderful', 'love', 'heart'
+  ];
+  
+  const textLower = text.toLowerCase();
+  return lessonKeywords.some(keyword => textLower.includes(keyword));
+}
+
+/**
+ * Check if story has proper ending
+ */
+export function validateEnding(text: string, isSample: boolean = false): boolean {
+  if (isSample) {
+    return text.includes('The End. To be continued') || text.includes('To be continued... Unlock');
+  }
+  return text.trim().endsWith('The End.') || text.trim().endsWith('The End');
+}
+
+/**
+ * Check age appropriateness based on vocabulary complexity
+ */
+export function checkAgeAppropriateness(text: string, age: number): boolean {
+  const words = text.toLowerCase().split(/\s+/);
+  const complexWords = words.filter(word => word.length > 7).length;
+  const totalWords = words.length;
+  const complexRatio = complexWords / totalWords;
+  
+  // Age-based complexity thresholds
+  const maxComplexity = age <= 5 ? 0.05 : age <= 8 ? 0.15 : 0.25;
+  
+  return complexRatio <= maxComplexity;
+}
+
+/**
+ * Calculate overall quality score (0-100)
+ */
+export function calculateQualityScore(params: {
+  wordCountInRange: boolean;
+  nameMentionsOk: boolean;
+  visualMentionsOk: boolean;
+  hasLifeLesson: boolean;
+  hasProperEnding: boolean;
+  ageAppropriate: boolean;
+}): number {
+  let score = 0;
+  
+  if (params.wordCountInRange) score += 20;
+  if (params.nameMentionsOk) score += 15;
+  if (params.visualMentionsOk) score += 20;
+  if (params.hasLifeLesson) score += 20;
+  if (params.hasProperEnding) score += 15;
+  if (params.ageAppropriate) score += 10;
+  
+  return score;
+}
+
+/**
+ * Enhanced validation for master children's author quality
+ */
+export function validateStoryQuality(
+  text: string,
+  criteria: {
+    minWords?: number;
+    maxWords?: number;
+    minNameMentions?: number;
+    childName?: string;
+    visualDescriptor?: VisualDescriptor | string;
+    minVisualMentions?: number;
+    age: number;
+    isSample?: boolean;
+    modelUsed?: string;
+  }
+): EnhancedQualityResult {
+  const issues: string[] = [];
+  
+  // Count words
+  const wordCount = text.split(/\s+/).filter(word => word.length > 0).length;
+  
+  // Check word count
+  const wordCountInRange = (!criteria.minWords || wordCount >= criteria.minWords) && 
+                          (!criteria.maxWords || wordCount <= criteria.maxWords);
+  if (!wordCountInRange) {
+    if (criteria.minWords && wordCount < criteria.minWords) {
+      issues.push(`Story too short: ${wordCount} words (min: ${criteria.minWords})`);
+    }
+    if (criteria.maxWords && wordCount > criteria.maxWords) {
+      issues.push(`Story too long: ${wordCount} words (max: ${criteria.maxWords})`);
+    }
+  }
+  
+  // Count name mentions
+  let nameMentions = 0;
+  let nameMentionsOk = true;
+  if (criteria.childName) {
+    const nameRegex = new RegExp(criteria.childName, 'gi');
+    const matches = text.match(nameRegex);
+    nameMentions = matches ? matches.length : 0;
+    
+    nameMentionsOk = !criteria.minNameMentions || nameMentions >= criteria.minNameMentions;
+    if (!nameMentionsOk) {
+      issues.push(`Not enough name mentions: ${nameMentions} (min: ${criteria.minNameMentions})`);
+    }
+  }
+  
+  // Count visual mentions
+  const visualMentions = criteria.visualDescriptor 
+    ? visualMentionCount(text, criteria.visualDescriptor)
+    : 0;
+  
+  const visualMentionsOk = !criteria.minVisualMentions || visualMentions >= criteria.minVisualMentions;
+  if (!visualMentionsOk) {
+    issues.push(`Not enough visual details: ${visualMentions} (min: ${criteria.minVisualMentions})`);
+  }
+  
+  // Check life lesson
+  const hasLifeLesson = detectLifeLesson(text);
+  if (!hasLifeLesson) {
+    issues.push('Story missing clear life lesson');
+  }
+  
+  // Check proper ending
+  const hasProperEnding = validateEnding(text, criteria.isSample);
+  if (!hasProperEnding) {
+    const expectedEnding = criteria.isSample ? '"The End. To be continued..."' : '"The End."';
+    issues.push(`Story missing proper ending: ${expectedEnding}`);
+  }
+  
+  // Check age appropriateness
+  const ageAppropriate = checkAgeAppropriateness(text, criteria.age);
+  if (!ageAppropriate) {
+    issues.push(`Vocabulary too complex for age ${criteria.age}`);
+  }
+  
+  // Calculate quality score
+  const score = calculateQualityScore({
+    wordCountInRange,
+    nameMentionsOk,
+    visualMentionsOk,
+    hasLifeLesson,
+    hasProperEnding,
+    ageAppropriate
+  });
+  
+  return {
+    valid: issues.length === 0,
+    wordCount,
+    nameMentions,
+    visualMentions,
+    hasLifeLesson,
+    hasProperEnding,
+    ageAppropriate,
+    issues,
+    score,
+    modelUsed: criteria.modelUsed
+  };
+}
