@@ -1,0 +1,87 @@
+Goal
+Enhance the photo→Pixar pipeline quality and consistency:
+- Robust NLP-based visual descriptors with confidence scores
+- Visual similarity scoring vs. a series baseline (to avoid drift)
+- Smart retry policy when similarity/quality are low
+- Admin QA views for transparency
+
+Assumptions
+- Week 1 security (size/MIME, signed URLs, WebP, cache) is done.
+- We already generate: (a) a Pixar avatar from an uploaded photo, and (b) episodic images based on scene prompts.
+
+Part A — NLP Descriptor Extraction (Vision → Text)
+1) Add /lib/vision_describe.js that:
+   - Given an uploaded photo (or the Pixar avatar), calls a vision-capable LLM (e.g., gpt-4o-mini w/ vision) to extract a structured descriptor:
+     {
+       hair: { color, style, confidence },
+       eyes: { color, shape, confidence },
+       skinTone: { paletteName, confidence },
+       outfit: { colors: [..], items: [..], confidence },
+       accessories: [{ type, color }...],
+       ageGuess: { years, confidence },
+       overallStyle: { keywords: ["friendly", "curious", ...], confidence },
+       summaryText: "One short sentence capturing the look.",
+       confidenceOverall: 0..1
+     }
+   - Include a deterministic wording style so results are stable across reruns.
+   - Export a function buildCharacterDescriptor(json) that returns a single-line string suitable for prompts:
+     e.g., "brown wavy hair, hazel eyes, warm tan skin; blue hoodie + white sneakers; red wristband; cheerful, curious"
+2) Persist the structured descriptor + summary in series_bible.character_sheet.visual and keep the single-line descriptor in a separate field (visual_descriptor).
+
+Part B — Visual Similarity Scoring (CLIP or equivalent)
+3) Add /lib/similarity.js:
+   - Use a CLIP-like image embedding model (local or API) to compute a 512-D (or similar) embedding for:
+     a) The canonical series avatar (Pixarized portrait) — store as series_bible.avatar_embedding
+     b) Each generated episode image — store as episodes[i].image_embedding
+   - Provide compare(a,b) → { cosine: number } (−1..1, typically 0..1).
+   - ENV: SIM_THRESHOLD=0.86 (default). Anything below is considered drift.
+
+4) Baselines:
+   - On first avatar creation, compute and store avatar_embedding as the baseline.
+   - For each new episode image, compute embedding and compare to baseline; log cosine score.
+
+Part C — Smart Retry & Quality Policy
+5) Add /lib/image_quality.js:
+   - evaluateImage({ similarity, faceConfidence, backgroundClutterScore }) → { pass: boolean, reason, wantRetry: boolean }
+   - Defaults:
+     - pass if similarity >= SIM_THRESHOLD AND faceConfidence >= 0.75 AND backgroundClutterScore <= 0.4
+     - otherwise wantRetry=true
+6) Generation flow updates:
+   - After generating an episode image:
+     * Compute similarity vs baseline, estimate faceConfidence/backgroundClutter (use lightweight vision pass).
+     * If !pass and retryCount==0:
+         - Regenerate once with prompt modifiers:
+           "tight framing on face, subtle smile, bright eyes, soft lighting, minimal background detail; match hair/eye/outfit from descriptor; reuse same seed"
+     * If still under threshold, accept but tag status='low_similarity' and surface in admin.
+
+Part D — Admin QA
+7) /admin/similarity (x-admin-token):
+   - Table: last 50 episode images with similarity scores, faceConfidence, clutter, retryCount, final status.
+   - Filters for: < threshold, retried, low_similarity.
+   - Click-through to see original photo (if retained), Pixar avatar, final episode image, and prompts used.
+
+8) /admin/descriptor (x-admin-token):
+   - Show the structured descriptor JSON + the one-line visual_descriptor for a given series.
+   - Button: "Rebuild descriptor" (runs vision_describe on avatar) with compare diff; confirm before saving.
+
+Part E — Wiring & Storage
+9) DB changes:
+   - series_bible: add fields avatar_embedding (vector/JSON), visual_descriptor (text), descriptor_json (jsonb)
+   - episodes: add image_embedding (vector/JSON), image_quality (jsonb: { similarity, faceConf, clutter, retried })
+
+10) Cost/Latency logging:
+    - Log time per descriptor extraction, per embedding call.
+    - Extend /admin/costs to list image-related costs if applicable.
+
+Part F — Tests & Docs
+11) Create TESTPLAN_QUALITY.md:
+    - Upload avatar → generate descriptor → save to series_bible (verify descriptor_json + visual_descriptor).
+    - Generate an episode image; compute similarity vs baseline (expect ≥ SIM_THRESHOLD for a good case).
+    - Force a bad prompt (admin tool) → ensure one retry with modifiers; record retryCount=1.
+    - See the entry in /admin/similarity; filters work.
+    - Rebuild descriptor via /admin/descriptor and confirm diff.
+
+Notes
+- Keep all changes behind minimal code diffs; do NOT break existing routes.
+- If embedding model requires a separate API key, add ENV and a graceful fallback (skip similarity if not configured).
+- Maintain signed URL discipline; admin pages should not leak raw URLs without authentication.

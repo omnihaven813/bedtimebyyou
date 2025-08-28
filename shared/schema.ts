@@ -91,6 +91,20 @@ export const seriesBible = pgTable("series_bible", {
     theme: string;
     supportingCharacters?: string[];
   }>(),
+  // New quality tracking fields
+  visualDescriptor: text("visual_descriptor"), // Single-line descriptor for prompts
+  descriptorJson: json("descriptor_json").$type<{
+    hair: { color: string; style: string; confidence: number };
+    eyes: { color: string; shape: string; confidence: number };
+    skinTone: { paletteName: string; confidence: number };
+    outfit: { colors: string[]; items: string[]; confidence: number };
+    accessories: Array<{ type: string; color: string }>;
+    ageGuess: { years: number; confidence: number };
+    overallStyle: { keywords: string[]; confidence: number };
+    summaryText: string;
+    confidenceOverall: number;
+  }>(), // Structured NLP descriptor
+  avatarEmbedding: text("avatar_embedding"), // Serialized embedding vector for baseline
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
   updatedAt: timestamp("updated_at").default(sql`now()`).notNull(),
 });
@@ -107,6 +121,17 @@ export const episodes = pgTable("episodes", {
   status: text("status").notNull().default("pending"), // pending, completed, failed
   generationAttempts: integer("generation_attempts").default(0).notNull(),
   error: text("error"), // Store generation errors
+  // Quality tracking fields
+  imageEmbedding: text("image_embedding"), // Serialized embedding vector for similarity
+  imageQuality: json("image_quality").$type<{
+    similarity: number;
+    faceConfidence: number;
+    backgroundClutter: number;
+    retried: boolean;
+    retryCount: number;
+    status: string;
+    timestamp: string;
+  }>(), // Quality metrics and retry info
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
 });
 

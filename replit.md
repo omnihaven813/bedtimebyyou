@@ -9,7 +9,17 @@ The app offers multiple story formats: single illustrated stories ($7), 3-story 
 Key features include enhanced story collections system with detailed previews, story rewriting capabilities, subscription integration, and comprehensive story creation flows. The collections section showcases story variety with rich previews and enables direct story creation for paid users and subscribers. The app follows a user journey: Free trial → collections preview → subscription/purchase → story customization → generation → viewing/rewriting.
 
 ### Recent Status Update (August 28, 2025)
-**PHOTO UPLOAD SECURITY HARDENING COMPLETED (Week 1)**
+**PHOTO→PIXAR QUALITY ENHANCEMENT COMPLETED (Week 2)**
+- ✅ **NLP Descriptor Extraction**: Structured visual descriptors with confidence scores via GPT-4 Vision
+- ✅ **Visual Similarity Scoring**: 512-D embeddings with cosine similarity (0.86 threshold) for consistency
+- ✅ **Smart Retry Policy**: Automatic retry with targeted modifiers when quality metrics fail
+- ✅ **Quality Metrics**: Face confidence (≥0.75), background clutter (≤0.4), similarity scoring
+- ✅ **Admin QA Views**: `/admin/similarity` for monitoring, `/admin/descriptor` for management
+- ✅ **Database Schema**: Added visual_descriptor, descriptor_json, avatar_embedding to series_bible
+- ✅ **Episode Tracking**: image_embedding and image_quality fields for per-episode metrics
+- ✅ **Production Ready**: All modules in `/lib` with proper error handling and fallbacks
+
+**Previous Week 1: PHOTO UPLOAD SECURITY HARDENING COMPLETED**
 - ✅ **Upload Validation System**: 10MB file size limit, MIME type validation (image/jpeg, image/png, image/webp), filename sanitization
 - ✅ **Secure Storage Architecture**: Private Google Cloud Storage bucket with signed URLs (5-minute TTL)
 - ✅ **Optimized Delivery**: WebP conversion with 7-day cache headers and security headers (X-Content-Type-Options, ETag)

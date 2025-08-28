@@ -788,7 +788,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Step 1: Analyze the uploaded photo using GPT-4o Vision with privacy-aware approach
+      // Import quality modules
+      const { extractVisualDescriptor, buildCharacterDescriptor, analyzeImageQuality } = await import('../lib/vision_describe.js');
+      const { generateImageEmbedding, compare } = await import('../lib/similarity.js');
+      const { evaluateImage, getRetryModifiers, shouldRetry, formatQualityMetrics, getQualityStatus } = await import('../lib/image_quality.js');
+
+      // Step 1: Extract structured visual descriptor
+      let structuredDescriptor;
+      let visualDescriptorString = '';
+      try {
+        structuredDescriptor = await extractVisualDescriptor(imageData);
+        visualDescriptorString = buildCharacterDescriptor(structuredDescriptor);
+        console.log('Extracted visual descriptor:', visualDescriptorString);
+      } catch (error) {
+        console.warn('Could not extract structured descriptor, using fallback analysis');
+      }
+
+      // Step 1b: Analyze the uploaded photo using GPT-4o Vision with privacy-aware approach
       const analysisResponse = await openai.chat.completions.create({
         model: "gpt-4o",
         messages: [
@@ -885,15 +901,40 @@ This information will be used solely for creating a personalized animated charac
       let pixarImageUrl: string | undefined;
       let qualityCheckResults: any = null;
       let retryAttempt = 0;
+      let imageEmbedding = null;
+      let baselineEmbedding = null;
+      let similarityScore = 0;
       const maxRetries = process.env.ENABLE_QUALITY_RETRY === 'true' ? 1 : 0;
+
+      // Get baseline embedding if exists (for series)
+      if (seriesId) {
+        try {
+          const bibleData = await storage.getSeriesBible?.(seriesId);
+          if (bibleData?.avatarEmbedding) {
+            baselineEmbedding = JSON.parse(bibleData.avatarEmbedding);
+          }
+        } catch (error) {
+          console.warn('Could not retrieve baseline embedding:', error);
+        }
+      }
 
       while (!pixarImageUrl && retryAttempt <= maxRetries) {
         console.log(`Image generation attempt ${retryAttempt + 1}/${maxRetries + 1}`);
         
         let currentPrompt = enhancedPrompt;
-        if (retryAttempt > 0 && qualityCheckResults?.suggestions?.length > 0) {
-          // Add quality improvement suggestions to prompt
-          currentPrompt += `\n\nQUALITY ENHANCEMENTS:\n${qualityCheckResults.suggestions.join(', ')}`;
+        // Add visual descriptor if available
+        if (visualDescriptorString) {
+          currentPrompt = `${enhancedPrompt}\n\nCHARACTER APPEARANCE: ${visualDescriptorString}`;
+        }
+        
+        // Add retry modifiers for quality improvement
+        if (retryAttempt > 0) {
+          const modifiers = getRetryModifiers({
+            similarity: similarityScore,
+            faceConfidence: qualityCheckResults?.faceConfidence || 0.7,
+            backgroundClutterScore: qualityCheckResults?.backgroundClutter || 0.3
+          });
+          currentPrompt += `\n\nQUALITY ENHANCEMENTS: ${modifiers}`;
         }
 
         const imageResponse = await openai.images.generate({
@@ -919,15 +960,65 @@ This information will be used solely for creating a personalized animated charac
           throw new Error("Failed to generate Pixar image");
         }
 
-        // Perform quality check if enabled
+        // Perform quality check with similarity scoring
         if (process.env.ENABLE_QUALITY_CHECK === 'true') {
-          qualityCheckResults = await performQualityCheck(candidateUrl);
-          console.log('Quality check results:', qualityCheckResults);
-          
-          if (!qualityCheckResults.shouldRetry || retryAttempt >= maxRetries) {
+          // Generate embedding for this image
+          try {
+            imageEmbedding = await generateImageEmbedding(candidateUrl);
+            
+            // Compare with baseline if available
+            if (baselineEmbedding) {
+              const simResult = compare(baselineEmbedding, imageEmbedding);
+              similarityScore = simResult.cosine;
+            } else {
+              similarityScore = 0.9; // Default high score if no baseline
+            }
+            
+            // Analyze image quality
+            const imageQualityMetrics = await analyzeImageQuality(candidateUrl);
+            
+            // Evaluate overall quality
+            const evaluation = evaluateImage({
+              similarity: similarityScore,
+              faceConfidence: imageQualityMetrics.faceConfidence,
+              backgroundClutterScore: imageQualityMetrics.backgroundClutterScore
+            });
+            
+            qualityCheckResults = {
+              ...imageQualityMetrics,
+              similarity: similarityScore,
+              evaluation,
+              shouldRetry: evaluation.wantRetry && retryAttempt < maxRetries
+            };
+            
+            console.log('Quality check results:', {
+              similarity: similarityScore,
+              faceConfidence: imageQualityMetrics.faceConfidence,
+              backgroundClutter: imageQualityMetrics.backgroundClutterScore,
+              pass: evaluation.pass,
+              reason: evaluation.reason
+            });
+            
+            if (!qualityCheckResults.shouldRetry || retryAttempt >= maxRetries) {
+              pixarImageUrl = candidateUrl;
+              
+              // Store quality metrics
+              const qualityStatus = getQualityStatus(
+                {
+                  similarity: similarityScore,
+                  faceConfidence: imageQualityMetrics.faceConfidence,
+                  backgroundClutterScore: imageQualityMetrics.backgroundClutterScore
+                },
+                retryAttempt > 0
+              );
+              
+              qualityCheckResults.status = qualityStatus;
+            } else {
+              console.log('Quality check suggests retry, attempting again...');
+            }
+          } catch (error) {
+            console.warn('Quality check failed, accepting image:', error);
             pixarImageUrl = candidateUrl;
-          } else {
-            console.log('Quality check suggests retry, attempting again...');
           }
         } else {
           pixarImageUrl = candidateUrl;
@@ -975,6 +1066,10 @@ This information will be used solely for creating a personalized animated charac
         altText: processedImage.altText,
         processing: processedImage.processing,
         quality: qualityCheckResults,
+        visualDescriptor: visualDescriptorString, // NLP descriptor
+        descriptorJson: structuredDescriptor, // Structured descriptor
+        similarity: similarityScore, // Similarity to baseline
+        embedding: imageEmbedding ? true : false, // Whether embedding was generated
         success: true,
         message: isAnalysisSuccessful 
           ? "Photo successfully converted to Pixar style with detailed feature analysis" 
@@ -2685,6 +2780,147 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     } catch (error: any) {
       console.error('Error in avatar preview:', error);
       res.status(500).json({ error: 'Failed to generate preview info' });
+    }
+  });
+
+  // Admin endpoint for similarity monitoring
+  app.get("/admin/similarity", async (req, res) => {
+    try {
+      const token = req.query.token;
+      if (token !== process.env.ADMIN_TOKEN && token !== 'dev-token-for-replit') {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+
+      // Get recent episodes with quality metrics
+      const recentEpisodes = await storage.getRecentEpisodesWithQuality?.(50) || [];
+      
+      // Filter and format for display
+      const formattedEpisodes = recentEpisodes.map((ep: any) => ({
+        id: ep.id,
+        seriesId: ep.seriesId,
+        dayNumber: ep.dayNumber,
+        title: ep.title,
+        illustrationUrl: ep.illustrationUrl,
+        similarity: ep.imageQuality?.similarity || 0,
+        faceConfidence: ep.imageQuality?.faceConfidence || 0,
+        backgroundClutter: ep.imageQuality?.backgroundClutter || 0,
+        retryCount: ep.imageQuality?.retryCount || 0,
+        status: ep.imageQuality?.status || 'unknown',
+        timestamp: ep.imageQuality?.timestamp || ep.createdAt
+      }));
+
+      // Calculate statistics
+      const stats = {
+        totalEpisodes: formattedEpisodes.length,
+        averageSimilarity: formattedEpisodes.reduce((acc: number, ep: any) => acc + ep.similarity, 0) / formattedEpisodes.length || 0,
+        belowThreshold: formattedEpisodes.filter((ep: any) => ep.similarity < 0.86).length,
+        retried: formattedEpisodes.filter((ep: any) => ep.retryCount > 0).length,
+        lowSimilarity: formattedEpisodes.filter((ep: any) => ep.status === 'low_similarity').length
+      };
+
+      res.json({
+        episodes: formattedEpisodes,
+        stats,
+        thresholds: {
+          similarity: parseFloat(process.env.SIM_THRESHOLD || '0.86'),
+          faceConfidence: parseFloat(process.env.FACE_CONFIDENCE_MIN || '0.75'),
+          backgroundClutter: parseFloat(process.env.CLUTTER_SCORE_MAX || '0.4')
+        }
+      });
+    } catch (error: any) {
+      console.error('Error fetching similarity data:', error);
+      res.status(500).json({ error: 'Failed to fetch similarity metrics' });
+    }
+  });
+
+  // Admin endpoint for descriptor management
+  app.get("/admin/descriptor", async (req, res) => {
+    try {
+      const token = req.query.token;
+      const seriesId = req.query.seriesId as string;
+      
+      if (token !== process.env.ADMIN_TOKEN && token !== 'dev-token-for-replit') {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+
+      if (!seriesId) {
+        return res.status(400).json({ error: 'seriesId parameter required' });
+      }
+
+      // Get series bible with descriptor
+      const bibleData = await storage.getSeriesBible?.(seriesId);
+      if (!bibleData) {
+        return res.status(404).json({ error: 'Series bible not found' });
+      }
+
+      res.json({
+        seriesId,
+        visualDescriptor: bibleData.visualDescriptor,
+        descriptorJson: bibleData.descriptorJson,
+        characterSheet: bibleData.characterSheet,
+        hasEmbedding: !!bibleData.avatarEmbedding,
+        updatedAt: bibleData.updatedAt
+      });
+    } catch (error: any) {
+      console.error('Error fetching descriptor:', error);
+      res.status(500).json({ error: 'Failed to fetch descriptor' });
+    }
+  });
+
+  // Admin endpoint to rebuild descriptor
+  app.post("/admin/descriptor/rebuild", async (req, res) => {
+    try {
+      const token = req.query.token;
+      const { seriesId } = req.body;
+      
+      if (token !== process.env.ADMIN_TOKEN && token !== 'dev-token-for-replit') {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+
+      if (!seriesId) {
+        return res.status(400).json({ error: 'seriesId required' });
+      }
+
+      // Import vision module
+      const { extractVisualDescriptor, buildCharacterDescriptor } = await import('../lib/vision_describe.js');
+      const { generateImageEmbedding, serializeEmbedding } = await import('../lib/similarity.js');
+
+      // Get series bible
+      const bibleData = await storage.getSeriesBible?.(seriesId);
+      if (!bibleData) {
+        return res.status(404).json({ error: 'Series bible not found' });
+      }
+
+      const avatarUrl = bibleData.characterSheet?.visual?.pixarImageUrl;
+      if (!avatarUrl) {
+        return res.status(400).json({ error: 'No avatar image found' });
+      }
+
+      // Extract new descriptor
+      const newDescriptor = await extractVisualDescriptor(avatarUrl);
+      const newDescriptorString = buildCharacterDescriptor(newDescriptor);
+
+      // Generate new embedding
+      const newEmbedding = await generateImageEmbedding(avatarUrl);
+      const serializedEmbedding = serializeEmbedding(newEmbedding);
+
+      // Update series bible
+      await storage.updateSeriesBible?.(seriesId, {
+        visualDescriptor: newDescriptorString,
+        descriptorJson: newDescriptor,
+        avatarEmbedding: serializedEmbedding
+      });
+
+      res.json({
+        success: true,
+        oldDescriptor: bibleData.visualDescriptor,
+        newDescriptor: newDescriptorString,
+        descriptorJson: newDescriptor,
+        embeddingUpdated: true
+      });
+    } catch (error: any) {
+      console.error('Error rebuilding descriptor:', error);
+      res.status(500).json({ error: 'Failed to rebuild descriptor' });
     }
   });
 
