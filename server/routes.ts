@@ -1,3 +1,10 @@
+/**
+ * ADMIN AUTH DEBUG NOTES:
+ * - Remove or disable ALLOW_DEBUG_ADMIN in production
+ * - Debug routes are only available in development or when ALLOW_DEBUG_ADMIN=true
+ * - Query parameter fallback (?admin=...) is for development testing only
+ */
+
 import type { Express } from "express";
 import express from "express";
 import { createServer, type Server } from "http";
@@ -89,9 +96,23 @@ if (!process.env.STRIPE_WEBHOOK_SECRET) {
   console.warn('Warning: STRIPE_WEBHOOK_SECRET not set - webhook signature verification disabled');
 }
 
-// Admin guard middleware
+// Helper function to extract admin token with debug support
+function getAdminToken(req: any): string | undefined {
+  let adminToken = req.headers['x-admin-token'];
+  
+  // Task 2: Query parameter fallback for development/debug mode
+  if (!adminToken && (process.env.NODE_ENV !== 'production' || process.env.ALLOW_DEBUG_ADMIN === 'true')) {
+    // Accept query parameter as fallback when header is missing (dev only)
+    adminToken = req.query.admin;
+  }
+  
+  return adminToken;
+}
+
+// Admin guard middleware with debug support
 function adminGuard(req: any, res: any, next: any) {
-  const adminToken = req.headers['x-admin-token'];
+  const adminToken = getAdminToken(req);
+  
   if (!process.env.ADMIN_TOKEN || adminToken !== process.env.ADMIN_TOKEN) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
@@ -2786,7 +2807,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // Admin endpoint for similarity monitoring
   app.get("/admin/similarity", async (req, res) => {
     try {
-      const token = req.query.token;
+      const token = req.query.token || getAdminToken(req);
       if (token !== process.env.ADMIN_TOKEN && token !== 'dev-token-for-replit') {
         return res.status(401).json({ error: 'Unauthorized' });
       }
@@ -2836,7 +2857,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // Admin endpoint for descriptor management
   app.get("/admin/descriptor", async (req, res) => {
     try {
-      const token = req.query.token;
+      const token = req.query.token || getAdminToken(req);
       const seriesId = req.query.seriesId as string;
       
       if (token !== process.env.ADMIN_TOKEN && token !== 'dev-token-for-replit') {
@@ -2927,7 +2948,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // Admin endpoint for image generation events monitoring
   app.get("/admin/image-events", async (req, res) => {
     try {
-      const token = req.query.token;
+      const token = req.query.token || getAdminToken(req);
       if (token !== process.env.ADMIN_TOKEN && token !== 'dev-token-for-replit') {
         return res.status(401).json({ error: 'Unauthorized' });
       }
@@ -2989,7 +3010,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   app.post("/api/admin/generate-with-style", async (req, res) => {
     try {
       // Admin authentication
-      const adminToken = req.headers['x-admin-token'];
+      const adminToken = getAdminToken(req);
       if (adminToken !== process.env.ADMIN_TOKEN && adminToken !== 'dev-token-for-replit') {
         return res.status(401).json({ error: 'Unauthorized' });
       }
@@ -3077,7 +3098,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // Admin endpoint to save winning style seed
   app.post("/api/admin/save-style-seed", async (req, res) => {
     try {
-      const adminToken = req.headers['x-admin-token'];
+      const adminToken = getAdminToken(req);
       if (adminToken !== process.env.ADMIN_TOKEN && adminToken !== 'dev-token-for-replit') {
         return res.status(401).json({ error: 'Unauthorized' });
       }
@@ -3107,7 +3128,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // Admin endpoint to get episode prompt preview
   app.post("/api/admin/episode-prompt", async (req, res) => {
     try {
-      const adminToken = req.headers['x-admin-token'];
+      const adminToken = getAdminToken(req);
       if (adminToken !== process.env.ADMIN_TOKEN && adminToken !== 'dev-token-for-replit') {
         return res.status(401).json({ error: 'Unauthorized' });
       }
@@ -3234,6 +3255,28 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       console.error('Test webhook error:', error);
       res.status(500).json({ error: error.message });
     }
+  });
+
+  // Task 1: Debug route for admin authentication
+  app.get("/api/admin/debug-headers", async (req, res) => {
+    // Only allow if NODE_ENV!=='production' OR (process.env.ALLOW_DEBUG_ADMIN==='true')
+    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEBUG_ADMIN !== 'true') {
+      return res.status(404).json({ error: 'Not found' });
+    }
+    
+    const adminTokenHeader = req.headers['x-admin-token'] as string | undefined;
+    const queryParam = req.query.admin as string | undefined;
+    
+    res.json({
+      sawHeader: !!adminTokenHeader,
+      headerValuePreview: adminTokenHeader ? (adminTokenHeader.slice(0, 4) + '***') : '',
+      expectedSet: !!process.env.ADMIN_TOKEN,
+      // Additional debug info
+      queryParamPresent: !!queryParam,
+      queryParamPreview: queryParam ? (queryParam.slice(0, 4) + '***') : '',
+      nodeEnv: process.env.NODE_ENV || 'development',
+      allowDebugAdmin: process.env.ALLOW_DEBUG_ADMIN || 'false'
+    });
   });
 
   // Enhanced health check endpoint
