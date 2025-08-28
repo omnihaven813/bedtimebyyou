@@ -1042,6 +1042,13 @@ The character should be instantly recognizable as a Pixar animated child with ${
   app.post("/api/generate-free-trial", async (req, res) => {
     try {
       console.log('Free trial request body:', req.body);
+      console.log('Character image in request:', req.body.characterImage ? 'Present' : 'Missing');
+      console.log('Character customization fields:', {
+        skinTone: req.body.skinTone,
+        hairColor: req.body.hairColor,
+        eyeColor: req.body.eyeColor,
+        characterImage: req.body.characterImage ? 'URL provided' : 'No URL'
+      });
       
       // Validate email is provided
       if (!req.body.email || !req.body.email.includes('@')) {
@@ -1435,24 +1442,32 @@ RULES:
       // Fallback content if OpenAI returns empty
       const finalStoryContent = storyContent || `**${trial.childName}'s Magical Adventure**\n\nOnce upon a time, there was a wonderful child named ${trial.childName} who loved ${trial.interests}. Every day brought new adventures and joy.\n\n*This is a preview - unlock the full magical story!*`;
       
-      // Generate a sample illustration for the trial
+      // Use existing character preview image if available, otherwise generate new one
       let trialIllustration = null;
-      try {
-        console.log(`Generating sample illustration for trial ${trial.id}`);
-        const illustrationPrompt = `Beautiful children's book illustration: ${characterDescription} in a magical setting with ${trial.interests}, whimsical and heartwarming, Pixar animation style, bright colors, perfect for bedtime stories`;
-        
-        const imageResponse = await openai.images.generate({
-          model: "dall-e-3",
-          prompt: illustrationPrompt,
-          n: 1,
-          size: "1024x1024",
-          quality: "standard",
-        });
+      
+      if (trial.characterImage) {
+        // Use the character preview image that was already generated
+        trialIllustration = trial.characterImage;
+        console.log(`Using existing character preview image for trial ${trial.id}`);
+      } else {
+        // Generate a new illustration only if no character preview exists
+        try {
+          console.log(`Generating sample illustration for trial ${trial.id}`);
+          const illustrationPrompt = `Beautiful children's book illustration: ${characterDescription} in a magical setting with ${trial.interests}, whimsical and heartwarming, Pixar animation style, bright colors, perfect for bedtime stories`;
+          
+          const imageResponse = await openai.images.generate({
+            model: "dall-e-3",
+            prompt: illustrationPrompt,
+            n: 1,
+            size: "1024x1024",
+            quality: "standard",
+          });
 
-        trialIllustration = imageResponse.data?.[0]?.url || null;
-        console.log(`Sample illustration generated for trial ${trial.id}`);
-      } catch (illustrationError: any) {
-        console.log(`Sample illustration failed for trial ${trial.id}:`, illustrationError.message);
+          trialIllustration = imageResponse.data?.[0]?.url || null;
+          console.log(`Sample illustration generated for trial ${trial.id}`);
+        } catch (illustrationError: any) {
+          console.log(`Sample illustration failed for trial ${trial.id}:`, illustrationError.message);
+        }
       }
 
       // Update trial with generated content and illustration
