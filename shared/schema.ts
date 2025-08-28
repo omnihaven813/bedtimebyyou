@@ -241,6 +241,21 @@ export const storyOrders = pgTable("story_orders", {
   characterDescriptor: text("character_descriptor"), // Structured descriptor for consistency
   characterSeed: text("character_seed"), // Deterministic seed for image generation
   referenceImageUrl: text("reference_image_url"), // Reference image for consistency
+  // Visual descriptor fields for free samples
+  visualDescriptor: text("visual_descriptor"), // Single-line descriptor for consistency
+  descriptorJson: json("descriptor_json").$type<{
+    hair: { color: string; style: string; confidence: number };
+    eyes: { color: string; shape?: string; confidence: number };
+    skin: { tone: string; confidence: number };
+    outfit: { colors: string[]; items: string[]; confidence: number };
+    accessories?: Array<{ type: string; color: string }>;
+    overallConfidence: number;
+  }>(), // Structured descriptor JSON
+  avatarUrl: text("avatar_url"), // Pixarized avatar portrait URL
+  // Sample image consistency fields
+  sampleImageUrl: text("sample_image_url"), // Generated sample illustration
+  sampleImageEmbedding: text("sample_image_embedding"), // For similarity comparison
+  sampleImageSimilarity: integer("sample_image_similarity"), // Similarity score (0-100)
   skinTone: text("skin_tone"),
   hairColor: text("hair_color"),
   hairStyle: text("hair_style"),

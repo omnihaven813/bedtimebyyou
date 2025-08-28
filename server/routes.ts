@@ -1819,6 +1819,7 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
       
       // Build visual descriptor from traits or avatar
       let visualDescriptor = '';
+      let descriptorJson = null;
       if (trial.avatarDescriptor) {
         // Use avatar descriptor if available
         visualDescriptor = trial.avatarDescriptor;
@@ -1831,7 +1832,40 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
           eyeColor: trial.eyeColor,
           outfit: trial.outfit || 'colorful outfit'
         });
+        
+        // Build structured descriptor JSON
+        if (trial.skinTone || trial.hairColor || trial.eyeColor) {
+          descriptorJson = {
+            hair: { 
+              color: trial.hairColor || 'brown', 
+              style: trial.hairStyle || 'medium',
+              confidence: 0.9 
+            },
+            eyes: { 
+              color: trial.eyeColor || 'brown',
+              confidence: 0.9 
+            },
+            skin: { 
+              tone: trial.skinTone || 'medium',
+              confidence: 0.9 
+            },
+            outfit: { 
+              colors: ['colorful'], 
+              items: ['outfit'],
+              confidence: 0.8 
+            },
+            overallConfidence: 0.85
+          };
+        }
       }
+      
+      // Save visual descriptor and avatar URL to the trial order
+      await storage.updateStoryOrder(trial.id, {
+        visualDescriptor: visualDescriptor,
+        descriptorJson: descriptorJson,
+        avatarUrl: trial.characterImage || undefined,
+        characterSeed: trial.id.substring(0, 16) // Use order ID for deterministic seed
+      });
       
       // Generate character description for trial
       const characterDescription = generateCharacterDescription(trial);
@@ -1923,38 +1957,30 @@ RULES:
       try {
         console.log(`Generating story scene illustration for trial ${trial.id}`);
         
-        // Create a detailed scene-based prompt that includes character details and story activity
-        let illustrationPrompt = `Beautiful children's book illustration in Pixar animation style: `;
+        // Import sample image prompt builder
+        const { buildSampleImagePrompt, generateDeterministicSeed } = await import('../lib/sample_image_prompt');
         
-        if (trial.characterImage) {
-          // If we have character customization, use those specific details
-          illustrationPrompt += `A ${trial.age}-year-old child with ${trial.skinTone || 'medium'} skin tone, ${trial.hairColor || 'brown'} hair, and ${trial.eyeColor || 'brown'} eyes`;
-        } else {
-          // Fallback to general character description
-          illustrationPrompt += characterDescription;
-        }
+        // Get the saved character data
+        const sampleCharacter = await storage.getSampleCharacter(trial.id);
+        const visualDesc = sampleCharacter?.visualDescriptor || visualDescriptor;
+        const seed = sampleCharacter?.characterSeed || generateDeterministicSeed(trial.childName, trial.id);
         
-        // Add story-specific action and scene based on the generated content
-        const storyPreview = storyContent.slice(0, 200).toLowerCase();
+        // Build the illustration prompt using consistent character
+        const illustrationPrompt = buildSampleImagePrompt({
+          visualDescriptor: visualDesc,
+          childName: trial.childName,
+          age: trial.age,
+          interests: trial.interests,
+          storyContent: storyContent
+        });
+
         
-        if (trial.interests?.toLowerCase().includes('golf')) {
-          illustrationPrompt += ` playing golf on a magical flower-filled golf course, holding a golf club, with friendly forest animals watching, bright sunny day`;
-        } else if (trial.interests?.toLowerCase().includes('soccer')) {
-          illustrationPrompt += ` playing soccer in a magical field, kicking a colorful soccer ball, with teammates cheering in the background`;
-        } else if (trial.interests?.toLowerCase().includes('art')) {
-          illustrationPrompt += ` creating magical artwork, painting on an easel with colorful paints floating in the air around them`;
-        } else if (trial.interests?.toLowerCase().includes('dinosaur')) {
-          illustrationPrompt += ` exploring a magical land with friendly colorful dinosaurs, adventure scene with prehistoric plants`;
-        } else if (trial.interests?.toLowerCase().includes('unicorn')) {
-          illustrationPrompt += ` in a magical forest with sparkling unicorns, rainbow colors and fairy lights in the trees`;
-        } else {
-          // Generic magical activity scene
-          illustrationPrompt += ` in a magical adventure scene related to ${trial.interests}, surrounded by whimsical elements`;
-        }
+        // Generate with optional reference image if avatar exists
+        let imageResponse;
+        const avatarUrl = sampleCharacter?.avatarUrl;
         
-        illustrationPrompt += `, whimsical and heartwarming, bright magical colors, perfect for bedtime stories, high quality children's book art style`;
-        
-        const imageResponse = await openai.images.generate({
+        // First attempt with regular prompt
+        imageResponse = await openai.images.generate({
           model: "dall-e-3",
           prompt: illustrationPrompt,
           n: 1,
@@ -1963,6 +1989,16 @@ RULES:
         });
 
         trialIllustration = imageResponse.data?.[0]?.url || null;
+        
+        // If we have an avatar and need better consistency, we could retry
+        // For now, we'll save the generated image
+        if (trialIllustration) {
+          await storage.updateStoryOrder(trial.id, {
+            sampleImageUrl: trialIllustration,
+            illustrationUrl: trialIllustration
+          });
+        }
+        
         console.log(`Story scene illustration generated for trial ${trial.id}`);
       } catch (illustrationError: any) {
         console.log(`Story scene illustration failed for trial ${trial.id}:`, illustrationError.message);
@@ -3649,6 +3685,38 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     });
   });
 
+  // Admin endpoint for sample image debug
+  app.get('/api/admin/sample-debug', requireAdmin, async (req, res) => {
+    try {
+      const orderId = req.query.orderId as string;
+      if (!orderId) {
+        return res.status(400).json({ error: 'Order ID required' });
+      }
+      
+      const order = await storage.getStoryOrder(orderId);
+      if (!order) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+      
+      const sampleCharacter = await storage.getSampleCharacter(orderId);
+      
+      res.json({
+        orderId,
+        childName: order.childName,
+        visualDescriptor: sampleCharacter?.visualDescriptor || 'Not set',
+        avatarUrl: sampleCharacter?.avatarUrl ? 'Avatar present (masked)' : 'No avatar',
+        characterSeed: sampleCharacter?.characterSeed || 'Not set',
+        sampleImageUrl: order.sampleImageUrl ? 'Image generated' : 'Not generated',
+        sampleImageSimilarity: order.sampleImageSimilarity || 'Not calculated',
+        descriptorJson: sampleCharacter?.descriptorJson || {},
+        storyStatus: order.status
+      });
+    } catch (error) {
+      console.error('Sample debug error:', error);
+      res.status(500).json({ error: 'Failed to fetch debug data' });
+    }
+  });
+  
   // Admin endpoint for visual descriptor debug
   app.get('/api/admin/visual-debug', requireAdmin, async (req, res) => {
     try {

@@ -1,0 +1,58 @@
+Goal
+Ensure the Free Sample illustration always uses the same child character as the Free Sample story:
+- Reuse the saved visual_descriptor
+- Reuse the Pixarized avatar reference image (if available)
+- Keep prompts/style consistent with the series bible style seed
+
+Scope
+Only affects the Free Sample flow. Do not change one-off/3-pack/subscription episodes.
+
+Tasks
+
+A) Data contract for Free Sample
+1) When the user generates a character (via dropdown traits or photo→avatar):
+   - Persist:
+     - orders.visual_descriptor (string)
+     - orders.descriptor_json (jsonb)  // hair/eyes/skin/outfit/accessories with confidences
+     - orders.avatar_url (string, signed URL to Pixar avatar portrait)  // optional if no photo path
+2) Expose a helper getSampleCharacter(orderId) that returns:
+   { visualDescriptor, descriptorJson, avatarUrl }
+
+B) Compose sample IMAGE prompt using the same character
+3) Create /lib/sample_image_prompt.js:
+   - load style seed from /prompts/image/style_seed.md
+   - build scene snippet from the sample story context (or use a default like “first magical moment tied to the story’s hook”)
+   - final prompt = styleSeed + "\nCharacter: " + visualDescriptor + "\nScene: " + sceneSnippet + "\nPixar-inspired, expressive faces, soft lighting, warm palette, clean line art. No text."
+
+C) Generate with avatar reference (if available)
+4) In the sample illustration generation route:
+   - Call getSampleCharacter(orderId)
+   - If avatarUrl exists and the image API supports reference images, pass it as reference along with the text prompt
+   - Else generate from text prompt only (still using visualDescriptor)
+   - Use MODEL_IMAGE_DEFAULT and deterministic seeding (same seed as avatar if stored; otherwise user/series hashed seed)
+
+D) Quality & consistency checks
+5) After generation:
+   - Compute similarity vs the avatar baseline (embedding compare) if avatarUrl exists
+   - If similarity < SIM_THRESHOLD (e.g., 0.86), retry once with modifiers:
+     "tight framing on face; minimal background; match hair/eye/outfit from Character; soft lighting"
+   - Store: orders.sample_image_embedding, orders.sample_image_url (signed WebP), orders.sample_image_similarity
+
+E) Sample result page
+6) Ensure the same orderId is used for:
+   - story generation (injects visualDescriptor)
+   - sample image generation (reads the same visualDescriptor + avatarUrl)
+   - Display the image above the story on the Free Sample result
+   - Cache with CDN headers; provide LQIP while full image loads
+
+F) Admin debug (optional)
+7) Add /admin/sample-debug?orderId=... (guarded):
+   - Show visualDescriptor, avatarUrl (masked), image prompt (final composed), image similarity score, seed used
+   - Buttons: Regenerate image (same seed) / Regenerate (new seed)
+
+G) Tests
+8) Create TESTPLAN_SAMPLE_IMAGE.md:
+   - Traits only (no photo) → image uses visualDescriptor; story references ≥2 visual details
+   - Photo→avatar path → image similarity ≥ SIM_THRESHOLD to avatar; story references same details
+   - Retry triggers when similarity low; logs show retryCount=1
+   - Result page shows image + story aligned for the same orderId

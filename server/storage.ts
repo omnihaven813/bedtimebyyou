@@ -418,6 +418,24 @@ export class DatabaseStorage implements IStorage {
     
     return updated;
   }
+
+  // Helper to get sample character data for consistent image generation
+  async getSampleCharacter(orderId: string): Promise<{
+    visualDescriptor: string;
+    descriptorJson?: any;
+    avatarUrl?: string;
+    characterSeed?: string;
+  } | null> {
+    const order = await this.getStoryOrder(orderId);
+    if (!order) return null;
+    
+    return {
+      visualDescriptor: order.visualDescriptor || '',
+      descriptorJson: order.descriptorJson,
+      avatarUrl: order.avatarUrl,
+      characterSeed: order.characterSeed
+    };
+  }
 }
 
 export class MemStorage implements IStorage {

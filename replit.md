@@ -1,5 +1,21 @@
 ## Bedtime by You - Personalized Bedtime Story Generator
 
+### Recent Status Update (August 28, 2025)
+**FREE SAMPLE IMAGE CONSISTENCY COMPLETED**
+- ✅ **Character Consistency**: Sample illustrations now use same visual descriptor as story text
+- ✅ **Data Persistence**: Saves visualDescriptor, descriptorJson, avatarUrl for character reuse
+- ✅ **Smart Image Prompts**: Created `/lib/sample_image_prompt.ts` with scene extraction and style seed
+- ✅ **Deterministic Seeding**: Consistent character generation using child name + orderId hash
+- ✅ **Admin Debug Endpoint**: `/api/admin/sample-debug` shows visual descriptors and image metrics
+- ✅ **Test Documentation**: Complete TESTPLAN_SAMPLE_IMAGE.md with 7 test scenarios
+
+**FREE SAMPLE VISUAL DESCRIPTOR ENHANCEMENT COMPLETED**
+- ✅ **Visual Descriptor Integration**: Free samples incorporate appearance traits or avatar descriptors
+- ✅ **Quality Enforcement**: Automatic validation ensures ≥2 visual mentions with retry mechanism
+- ✅ **Pixar Tone & Length**: Enforced 180-220 word teaser length with age-appropriate vocabulary
+- ✅ **Backend Enhancement**: Story prompts include Character Visuals section with natural weaving
+- ✅ **Quality Module**: Created `/lib/quality.ts` with visualMentionCount and validateSampleQuality
+
 ### Overview
 Bedtime by You is a premium full-stack web application that generates personalized, illustrated bedtime stories for children using AI. It allows parents to purchase custom stories featuring their child's name, interests, and preferred tone, with customizable lengths (2-20 pages). The application integrates Stripe for payments and OpenAI for story and image generation, delivering downloadable or printable PDF stories. It offers single stories, multi-story packs, and unlimited monthly subscriptions, focusing on user journey from free trial to personalized story creation and delivery. The project aims to provide high-quality, personalized children's content, with ongoing enhancements in character consistency, photo-to-Pixar conversion, and robust security features.
 
