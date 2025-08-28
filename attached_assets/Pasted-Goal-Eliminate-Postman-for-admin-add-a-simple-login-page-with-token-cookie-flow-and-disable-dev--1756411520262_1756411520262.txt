@@ -1,0 +1,70 @@
+Goal
+Eliminate Postman for admin, add a simple login page with token → cookie flow, and disable dev fallbacks in production.
+
+Scope
+- Keep existing x-admin-token header support.
+- Add cookie-based auth for browsers.
+- Disable query-string admin auth and debug route in production.
+
+Tasks
+
+A) Admin Login UI
+1) Add GET /admin/login (HTML):
+   - Minimal page with a single password input labelled “Admin Token”.
+   - Submit button posts to /admin/login (POST).
+   - Nice-to-have: show “You’re already logged in” if cookie is valid.
+
+2) Add POST /admin/login:
+   - Read posted token; compare to process.env.ADMIN_TOKEN.
+   - If match: set cookie `admin_auth=1` with attributes:
+     - HttpOnly, Secure, SameSite=Strict, Path=/admin
+     - Max-Age = 7 days (ENV ADMIN_COOKIE_DAYS=7)
+   - Redirect to /admin/overview (or /admin/descriptor if overview missing).
+   - If not match: return 401 with friendly error on the login page.
+
+3) Add GET /admin/logout:
+   - Clear the cookie by setting Max-Age=0; redirect to /admin/login.
+
+B) Middleware for Admin Auth
+4) Create middleware requireAdmin(req,res,next):
+   - Checks either:
+     (a) header x-admin-token === ADMIN_TOKEN, or
+     (b) cookie admin_auth === '1'
+   - If neither, return 401 JSON for API routes, or 302 redirect to /admin/login for HTML admin pages.
+
+5) Apply requireAdmin to all existing admin routes:
+   - /admin/descriptor, /admin/similarity, /admin/events, /admin/costs, /admin/overview, /admin/referrals, /admin/prompts, /admin/image-prompt-preview, etc.
+
+C) Lockdown Dev Fallbacks in Production
+6) Remove/disable ?admin=… fallback and /api/admin/debug-headers when NODE_ENV==='production' and ENV ALLOW_DEBUG_ADMIN!=='true'.
+   - If ALLOW_DEBUG_ADMIN==='true', keep them enabled for dev only.
+   - Add a console.warn if they’re enabled.
+
+D) Rate Limiting & Audit
+7) Add simple rate limit to /admin/login:
+   - ENV ADMIN_RL_WINDOW_MS (default 60000) and ADMIN_RL_MAX (default 10).
+8) Append to an admin audit log table:
+   - admin_audit(id, at, ip, route, action, ok:boolean, meta json).
+   - Log login attempts (ok/fail), logout, and any sensitive admin actions (regenerations, descriptor rebuilds).
+
+E) Token Rotation Helper
+9) Add POST /admin/rotate-token (guarded; only when header x-admin-token is used)
+   - On call, invalidate current cookie sessions by bumping a server-side `ADMIN_TOKEN_VERSION` value stored in memory/kv.
+   - requireAdmin should also check the current version; mismatch = force re-login.
+   - Provide simple docs in the login page footer: “Changed your token? Click Logout and log back in.”
+
+F) UX Polish
+10) Add /admin header nav (Overview, Similarity, Descriptor, Costs, Logout).
+11) If a protected route is hit without auth from a browser, redirect to /admin/login (not JSON 401).
+
+Docs & Tests
+12) Create ADMIN_README.md with:
+   - How to set ADMIN_TOKEN in App Secrets + Deployment env.
+   - How to log in/out.
+   - How to enable dev debug (ALLOW_DEBUG_ADMIN=true) and why to keep it off in prod.
+   - How to rotate token and invalidate sessions.
+13) Test plan:
+   - With correct token: login sets cookie; admin pages load; APIs work.
+   - With wrong token: 401 on login; rate limit kicks in when exceeded.
+   - In prod (NODE_ENV=production, ALLOW_DEBUG_ADMIN not true): /api/admin/debug-headers and ?admin are disabled.
+   - Logout clears cookie; protected routes redirect to /admin/login.

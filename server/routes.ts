@@ -96,20 +96,66 @@ if (!process.env.STRIPE_WEBHOOK_SECRET) {
   console.warn('Warning: STRIPE_WEBHOOK_SECRET not set - webhook signature verification disabled');
 }
 
+// Admin token version for session invalidation
+let ADMIN_TOKEN_VERSION = Date.now();
+
+// Simple in-memory rate limiter for admin login
+const adminLoginAttempts = new Map<string, { count: number; resetAt: number }>();
+
 // Helper function to extract admin token with debug support
 function getAdminToken(req: any): string | undefined {
   let adminToken = req.headers['x-admin-token'];
   
-  // Task 2: Query parameter fallback for development/debug mode
-  if (!adminToken && (process.env.NODE_ENV !== 'production' || process.env.ALLOW_DEBUG_ADMIN === 'true')) {
-    // Accept query parameter as fallback when header is missing (dev only)
+  // Query parameter fallback - disabled in production unless explicitly allowed
+  if (!adminToken && process.env.NODE_ENV !== 'production') {
     adminToken = req.query.admin;
+    if (adminToken) {
+      console.warn('Using query parameter for admin auth - this is disabled in production');
+    }
+  } else if (!adminToken && process.env.ALLOW_DEBUG_ADMIN === 'true') {
+    adminToken = req.query.admin;
+    if (adminToken) {
+      console.warn('DEBUG MODE: Query parameter admin auth is enabled in production via ALLOW_DEBUG_ADMIN');
+    }
   }
   
   return adminToken;
 }
 
-// Admin guard middleware with debug support
+// Check if admin cookie is valid
+function hasValidAdminCookie(req: any): boolean {
+  const cookieValue = req.cookies?.admin_auth;
+  const cookieVersion = req.cookies?.admin_version;
+  return cookieValue === '1' && parseInt(cookieVersion) === ADMIN_TOKEN_VERSION;
+}
+
+// New middleware for admin authentication with cookie support
+function requireAdmin(req: any, res: any, next: any) {
+  // Check header token
+  const headerToken = req.headers['x-admin-token'];
+  const hasValidHeader = headerToken && headerToken === process.env.ADMIN_TOKEN;
+  
+  // Check cookie auth
+  const hasValidCookie = hasValidAdminCookie(req);
+  
+  if (!process.env.ADMIN_TOKEN) {
+    return res.status(500).json({ error: 'Admin token not configured' });
+  }
+  
+  if (hasValidHeader || hasValidCookie) {
+    return next();
+  }
+  
+  // For browser requests to admin pages, redirect to login
+  if (req.path.startsWith('/admin') && !req.path.includes('/login') && req.accepts('html')) {
+    return res.redirect('/admin/login');
+  }
+  
+  // For API requests, return 401
+  return res.status(401).json({ error: 'Unauthorized' });
+}
+
+// Old admin guard middleware (kept for backward compatibility, will be phased out)
 function adminGuard(req: any, res: any, next: any) {
   const adminToken = getAdminToken(req);
   
@@ -2709,13 +2755,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   });
 
   // Admin endpoint for webhook events monitoring
-  app.get("/admin/events", async (req, res) => {
+  app.get("/admin/events", requireAdmin, async (req, res) => {
     try {
-      // Simple token-based auth for webhook monitoring
-      const token = req.query.token;
-      if (token !== process.env.ADMIN_TOKEN && token !== 'dev-token-for-replit') {
-        return res.status(401).json({ error: 'Unauthorized' });
-      }
 
       const events = await webhookStorage.getWebhookEvents(50);
       
@@ -2805,12 +2846,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   });
 
   // Admin endpoint for similarity monitoring
-  app.get("/admin/similarity", async (req, res) => {
+  app.get("/admin/similarity", requireAdmin, async (req, res) => {
     try {
-      const token = req.query.token || getAdminToken(req);
-      if (token !== process.env.ADMIN_TOKEN && token !== 'dev-token-for-replit') {
-        return res.status(401).json({ error: 'Unauthorized' });
-      }
 
       // Get recent episodes with quality metrics
       const recentEpisodes = await storage.getRecentEpisodesWithQuality?.(50) || [];
@@ -2855,14 +2892,9 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   });
 
   // Admin endpoint for descriptor management
-  app.get("/admin/descriptor", async (req, res) => {
+  app.get("/admin/descriptor", requireAdmin, async (req, res) => {
     try {
-      const token = req.query.token || getAdminToken(req);
       const seriesId = req.query.seriesId as string;
-      
-      if (token !== process.env.ADMIN_TOKEN && token !== 'dev-token-for-replit') {
-        return res.status(401).json({ error: 'Unauthorized' });
-      }
 
       if (!seriesId) {
         return res.status(400).json({ error: 'seriesId parameter required' });
@@ -2946,12 +2978,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   });
 
   // Admin endpoint for image generation events monitoring
-  app.get("/admin/image-events", async (req, res) => {
+  app.get("/admin/image-events", requireAdmin, async (req, res) => {
     try {
-      const token = req.query.token || getAdminToken(req);
-      if (token !== process.env.ADMIN_TOKEN && token !== 'dev-token-for-replit') {
-        return res.status(401).json({ error: 'Unauthorized' });
-      }
 
       // Enhanced with security and delivery info
       const mockImageEvents = [
@@ -3257,7 +3285,291 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
-  // Task 1: Debug route for admin authentication
+  // ===== ADMIN AUTHENTICATION ROUTES =====
+  
+  // Admin Login Page (HTML)
+  app.get("/admin/login", (req, res) => {
+    const isLoggedIn = hasValidAdminCookie(req);
+    
+    res.send(`
+      <!DOCTYPE html>
+      <html lang="en">
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Admin Login - Starlight Stories</title>
+        <style>
+          * { margin: 0; padding: 0; box-sizing: border-box; }
+          body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+          }
+          .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+            max-width: 400px;
+            width: 100%;
+          }
+          h1 {
+            color: #1e3c72;
+            margin-bottom: 10px;
+            font-size: 28px;
+            text-align: center;
+          }
+          .subtitle {
+            color: #666;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 14px;
+          }
+          .status {
+            background: #e8f4fd;
+            color: #1e3c72;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+          }
+          .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+          }
+          form {
+            display: flex;
+            flex-direction: column;
+          }
+          label {
+            color: #333;
+            margin-bottom: 8px;
+            font-weight: 500;
+            font-size: 14px;
+          }
+          input[type="password"] {
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            margin-bottom: 20px;
+            transition: border-color 0.3s;
+          }
+          input[type="password"]:focus {
+            outline: none;
+            border-color: #2a5298;
+          }
+          button {
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+          }
+          button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 5px 15px rgba(30, 60, 114, 0.3);
+          }
+          button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+          }
+          .footer {
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #e0e0e0;
+            font-size: 12px;
+            color: #666;
+            text-align: center;
+          }
+          .footer a {
+            color: #2a5298;
+            text-decoration: none;
+          }
+          .nav-link {
+            display: inline-block;
+            margin-top: 20px;
+            color: #2a5298;
+            text-decoration: none;
+            font-weight: 500;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <h1>🔐 Admin Access</h1>
+          <p class="subtitle">Starlight Stories Administration</p>
+          
+          ${isLoggedIn ? `
+            <div class="status">
+              ✅ You're already logged in!
+              <a href="/admin/overview" class="nav-link">Go to Admin Dashboard →</a>
+            </div>
+          ` : `
+            ${req.query.error === '401' ? '<div class="error">❌ Invalid admin token. Please try again.</div>' : ''}
+            ${req.query.error === 'ratelimit' ? '<div class="error">⏰ Too many login attempts. Please wait before trying again.</div>' : ''}
+            
+            <form method="POST" action="/admin/login">
+              <label for="token">Admin Token</label>
+              <input type="password" id="token" name="token" required autofocus placeholder="Enter admin token">
+              <button type="submit">Sign In</button>
+            </form>
+          `}
+          
+          <div class="footer">
+            <p><strong>Security Notes:</strong></p>
+            <p>• Token is stored securely in environment variables</p>
+            <p>• Sessions expire after ${process.env.ADMIN_COOKIE_DAYS || 7} days</p>
+            <p>• Changed your token? <a href="/admin/logout">Logout</a> and sign in again</p>
+            <br>
+            <p><a href="https://github.com/yourusername/starlight-stories/blob/main/ADMIN_README.md" target="_blank">Admin Documentation →</a></p>
+          </div>
+        </div>
+      </body>
+      </html>
+    `);
+  });
+
+  // Admin Login Handler (POST)
+  app.post("/admin/login", express.urlencoded({ extended: false }), async (req, res) => {
+    const { token } = req.body;
+    const clientIp = req.ip || 'unknown';
+    
+    // Rate limiting
+    const windowMs = parseInt(process.env.ADMIN_RL_WINDOW_MS || '60000');
+    const maxAttempts = parseInt(process.env.ADMIN_RL_MAX || '10');
+    
+    const now = Date.now();
+    const attempts = adminLoginAttempts.get(clientIp);
+    
+    if (attempts) {
+      if (now < attempts.resetAt && attempts.count >= maxAttempts) {
+        // Log failed attempt due to rate limit
+        await storage.logAdminAudit?.({
+          ip: clientIp,
+          route: '/admin/login',
+          action: 'login_ratelimited',
+          ok: false,
+          meta: { reason: 'rate_limit_exceeded' }
+        });
+        return res.redirect('/admin/login?error=ratelimit');
+      }
+      
+      if (now >= attempts.resetAt) {
+        adminLoginAttempts.set(clientIp, { count: 1, resetAt: now + windowMs });
+      } else {
+        attempts.count++;
+      }
+    } else {
+      adminLoginAttempts.set(clientIp, { count: 1, resetAt: now + windowMs });
+    }
+    
+    // Validate token
+    if (!process.env.ADMIN_TOKEN || token !== process.env.ADMIN_TOKEN) {
+      // Log failed login attempt
+      await storage.logAdminAudit?.({
+        ip: clientIp,
+        route: '/admin/login',
+        action: 'login_failed',
+        ok: false,
+        meta: { reason: 'invalid_token' }
+      });
+      return res.redirect('/admin/login?error=401');
+    }
+    
+    // Success - set cookies
+    const maxAge = parseInt(process.env.ADMIN_COOKIE_DAYS || '7') * 24 * 60 * 60 * 1000; // days to ms
+    
+    res.cookie('admin_auth', '1', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/',
+      maxAge
+    });
+    
+    res.cookie('admin_version', ADMIN_TOKEN_VERSION.toString(), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      path: '/',
+      maxAge
+    });
+    
+    // Log successful login
+    await storage.logAdminAudit?.({
+      ip: clientIp,
+      route: '/admin/login',
+      action: 'login_success',
+      ok: true,
+      meta: {}
+    });
+    
+    // Redirect to admin overview or descriptor if overview doesn't exist
+    res.redirect('/admin/overview');
+  });
+
+  // Admin Logout
+  app.get("/admin/logout", (req, res) => {
+    const clientIp = req.ip || 'unknown';
+    
+    // Clear cookies
+    res.cookie('admin_auth', '', { maxAge: 0, path: '/' });
+    res.cookie('admin_version', '', { maxAge: 0, path: '/' });
+    
+    // Log logout
+    storage.logAdminAudit?.({
+      ip: clientIp,
+      route: '/admin/logout',
+      action: 'logout',
+      ok: true,
+      meta: {}
+    });
+    
+    res.redirect('/admin/login');
+  });
+
+  // Admin Token Rotation (requires header auth)
+  app.post("/admin/rotate-token", async (req, res) => {
+    const headerToken = req.headers['x-admin-token'];
+    
+    // Only allow with valid header token
+    if (!process.env.ADMIN_TOKEN || headerToken !== process.env.ADMIN_TOKEN) {
+      return res.status(401).json({ error: 'Header authentication required for token rotation' });
+    }
+    
+    // Bump version to invalidate all cookie sessions
+    ADMIN_TOKEN_VERSION = Date.now();
+    
+    // Log rotation
+    await storage.logAdminAudit?.({
+      ip: req.ip || 'unknown',
+      route: '/admin/rotate-token',
+      action: 'token_rotated',
+      ok: true,
+      meta: { newVersion: ADMIN_TOKEN_VERSION }
+    });
+    
+    res.json({
+      success: true,
+      message: 'Admin token version rotated. All cookie sessions invalidated.',
+      newVersion: ADMIN_TOKEN_VERSION
+    });
+  });
+
+  // Debug route for admin authentication (disabled in production unless allowed)
   app.get("/api/admin/debug-headers", async (req, res) => {
     // Only allow if NODE_ENV!=='production' OR (process.env.ALLOW_DEBUG_ADMIN==='true')
     if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEBUG_ADMIN !== 'true') {
@@ -3271,12 +3583,223 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       sawHeader: !!adminTokenHeader,
       headerValuePreview: adminTokenHeader ? (adminTokenHeader.slice(0, 4) + '***') : '',
       expectedSet: !!process.env.ADMIN_TOKEN,
-      // Additional debug info
       queryParamPresent: !!queryParam,
       queryParamPreview: queryParam ? (queryParam.slice(0, 4) + '***') : '',
       nodeEnv: process.env.NODE_ENV || 'development',
-      allowDebugAdmin: process.env.ALLOW_DEBUG_ADMIN || 'false'
+      allowDebugAdmin: process.env.ALLOW_DEBUG_ADMIN || 'false',
+      cookiePresent: !!req.cookies?.admin_auth,
+      cookieValid: hasValidAdminCookie(req)
     });
+  });
+
+  // Helper function to generate admin navigation header
+  function getAdminNavHTML(activePage: string = '') {
+    const pages = [
+      { path: '/admin/overview', label: 'Overview', id: 'overview' },
+      { path: '/admin/similarity', label: 'Similarity', id: 'similarity' },
+      { path: '/admin/descriptor', label: 'Descriptor', id: 'descriptor' },
+      { path: '/admin/costs', label: 'Costs', id: 'costs' },
+      { path: '/admin/events', label: 'Events', id: 'events' }
+    ];
+    
+    return `
+      <nav style="background: linear-gradient(135deg, #1e3c72, #2a5298); padding: 15px 30px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+        <div style="max-width: 1200px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; gap: 20px; align-items: center;">
+            <h2 style="color: white; margin: 0; font-size: 20px;">🌟 Admin Panel</h2>
+            ${pages.map(page => `
+              <a href="${page.path}" style="
+                color: ${activePage === page.id ? '#fff' : 'rgba(255,255,255,0.8)'};
+                text-decoration: none;
+                padding: 8px 16px;
+                border-radius: 8px;
+                background: ${activePage === page.id ? 'rgba(255,255,255,0.2)' : 'transparent'};
+                transition: all 0.3s;
+                font-weight: ${activePage === page.id ? '600' : '400'};
+              " onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='${activePage === page.id ? 'rgba(255,255,255,0.2)' : 'transparent'}'">
+                ${page.label}
+              </a>
+            `).join('')}
+          </div>
+          <a href="/admin/logout" style="
+            color: rgba(255,255,255,0.9);
+            text-decoration: none;
+            padding: 8px 16px;
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 8px;
+            transition: all 0.3s;
+          " onmouseover="this.style.background='rgba(255,255,255,0.1)'" onmouseout="this.style.background='transparent'">
+            Logout
+          </a>
+        </div>
+      </nav>
+    `;
+  }
+
+  // Admin Overview Page
+  app.get("/admin/overview", requireAdmin, async (req, res) => {
+    try {
+      // Gather overview statistics
+      const stats = {
+        totalOrders: 0,
+        totalUsers: 0,
+        recentEvents: [],
+        systemHealth: {
+          database: 'healthy',
+          stripe: !!process.env.STRIPE_SECRET_KEY,
+          openai: !!process.env.OPENAI_API_KEY,
+          storage: true
+        }
+      };
+      
+      // Try to get some basic stats
+      try {
+        const recentEvents = await webhookStorage.getWebhookEvents(5);
+        stats.recentEvents = recentEvents || [];
+      } catch (e) {
+        console.error('Failed to fetch webhook events:', e);
+      }
+      
+      res.send(`
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>Admin Overview - Starlight Stories</title>
+          <style>
+            * { margin: 0; padding: 0; box-sizing: border-box; }
+            body {
+              font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+              background: #f5f7fa;
+              min-height: 100vh;
+            }
+            .container {
+              max-width: 1200px;
+              margin: 30px auto;
+              padding: 0 20px;
+            }
+            .grid {
+              display: grid;
+              grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+              gap: 20px;
+              margin-bottom: 30px;
+            }
+            .card {
+              background: white;
+              border-radius: 12px;
+              padding: 20px;
+              box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            }
+            .card h3 {
+              color: #333;
+              margin-bottom: 15px;
+              font-size: 16px;
+              font-weight: 600;
+            }
+            .stat {
+              font-size: 32px;
+              font-weight: 700;
+              color: #1e3c72;
+            }
+            .status {
+              display: inline-block;
+              padding: 4px 12px;
+              border-radius: 20px;
+              font-size: 12px;
+              font-weight: 600;
+            }
+            .status.healthy {
+              background: #d4edda;
+              color: #155724;
+            }
+            .status.warning {
+              background: #fff3cd;
+              color: #856404;
+            }
+            .status.error {
+              background: #f8d7da;
+              color: #721c24;
+            }
+            .events-list {
+              list-style: none;
+              padding: 0;
+            }
+            .events-list li {
+              padding: 10px;
+              border-bottom: 1px solid #eee;
+              font-size: 14px;
+            }
+            .events-list li:last-child {
+              border-bottom: none;
+            }
+            h1 {
+              color: #1e3c72;
+              margin-bottom: 30px;
+              font-size: 28px;
+            }
+          </style>
+        </head>
+        <body>
+          ${getAdminNavHTML('overview')}
+          
+          <div class="container">
+            <h1>Dashboard Overview</h1>
+            
+            <div class="grid">
+              <div class="card">
+                <h3>System Health</h3>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                  <div>Database: <span class="status ${stats.systemHealth.database === 'healthy' ? 'healthy' : 'error'}">${stats.systemHealth.database}</span></div>
+                  <div>Stripe: <span class="status ${stats.systemHealth.stripe ? 'healthy' : 'warning'}">${stats.systemHealth.stripe ? 'Connected' : 'Not Configured'}</span></div>
+                  <div>OpenAI: <span class="status ${stats.systemHealth.openai ? 'healthy' : 'warning'}">${stats.systemHealth.openai ? 'Connected' : 'Not Configured'}</span></div>
+                  <div>Storage: <span class="status healthy">Active</span></div>
+                </div>
+              </div>
+              
+              <div class="card">
+                <h3>Quick Actions</h3>
+                <div style="display: flex; flex-direction: column; gap: 10px;">
+                  <a href="/admin/descriptor" style="color: #2a5298; text-decoration: none;">→ Manage Descriptors</a>
+                  <a href="/admin/similarity" style="color: #2a5298; text-decoration: none;">→ Check Similarity Scores</a>
+                  <a href="/admin/events" style="color: #2a5298; text-decoration: none;">→ View Webhook Events</a>
+                  <a href="/admin/costs" style="color: #2a5298; text-decoration: none;">→ Cost Analysis</a>
+                </div>
+              </div>
+              
+              <div class="card">
+                <h3>Environment</h3>
+                <div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px;">
+                  <div>Mode: <strong>${process.env.NODE_ENV || 'development'}</strong></div>
+                  <div>Admin Debug: <strong>${process.env.ALLOW_DEBUG_ADMIN === 'true' ? 'Enabled' : 'Disabled'}</strong></div>
+                  <div>Cookie Expiry: <strong>${process.env.ADMIN_COOKIE_DAYS || 7} days</strong></div>
+                  <div>Rate Limit: <strong>${process.env.ADMIN_RL_MAX || 10} attempts</strong></div>
+                </div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <h3>Recent Webhook Events</h3>
+              ${stats.recentEvents.length > 0 ? `
+                <ul class="events-list">
+                  ${stats.recentEvents.map((event: any) => `
+                    <li>
+                      <strong>${event.eventType}</strong> - 
+                      ${new Date(event.createdAt).toLocaleString()} - 
+                      <span class="status ${event.processed ? 'healthy' : 'warning'}">${event.processed ? 'Processed' : 'Pending'}</span>
+                    </li>
+                  `).join('')}
+                </ul>
+              ` : '<p style="color: #666; font-size: 14px;">No recent events</p>'}
+            </div>
+          </div>
+        </body>
+        </html>
+      `);
+    } catch (error: any) {
+      console.error('Error rendering admin overview:', error);
+      res.status(500).send('Error loading admin overview');
+    }
   });
 
   // Enhanced health check endpoint
