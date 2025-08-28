@@ -400,13 +400,14 @@ Format as a 500-word story that builds anticipation for the next episode.`;
     // Generate illustration
     let illustrationUrl = undefined;
     try {
-      const imagePrompt = `A beautiful, child-friendly illustration for a bedtime story featuring ${params.childName}, age ${params.age}, in a magical adventure setting. Style: soft, dreamy, colorful children's book illustration.`;
+      const imagePrompt = `PREMIUM PIXAR-STYLE EPISODE ILLUSTRATION: Beautiful high-quality children's book illustration featuring ${params.childName}, age ${params.age}, in a magical adventure setting. Soft, dreamy, colorful Pixar 3D animation style with perfect composition and centering. CRITICAL: Create a completely text-free illustration with NO WORDS, NO LETTERS, NO TEXT anywhere - pure visual storytelling only. Professional bedtime story quality.`;
       
       const imageResponse = await openai.images.generate({
         model: "dall-e-3",
         prompt: imagePrompt,
         size: "1024x1024",
-        quality: "standard",
+        quality: "hd",
+        style: "vivid",
         n: 1,
       });
       

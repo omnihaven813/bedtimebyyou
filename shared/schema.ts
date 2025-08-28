@@ -124,6 +124,7 @@ export const storyOrders = pgTable("story_orders", {
   characterImage: text("character_image"), // uploaded image URL
   skinTone: text("skin_tone"),
   hairColor: text("hair_color"),
+  hairStyle: text("hair_style"),
   eyeColor: text("eye_color"),
   // Story length and multi-page content
   storyLength: text("story_length").default("medium"), // short, medium, long
@@ -255,6 +256,7 @@ export const insertStoryOrderSchema = createInsertSchema(storyOrders).omit({
 export const characterCustomizationSchema = z.object({
   skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
   hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white", "curly brown", "wavy blonde", "straight black"]).optional(),
+  hairStyle: z.enum(["short", "medium", "long", "ponytail", "braids", "curly", "straight"]).optional(),
   eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
   characterImage: z.string().optional(), // Base64 encoded image or URL
 });
@@ -276,6 +278,7 @@ export const storyFormSchema = z.object({
   // Family & Character customization
   skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
   hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white", "curly brown", "wavy blonde", "straight black"]).optional(),
+  hairStyle: z.enum(["short", "medium", "long", "ponytail", "braids", "curly", "straight"]).optional(),
   eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
   characterImage: z.string().optional(),
   familyMembers: z.array(z.string()).default([]), // siblings, pets, relatives
@@ -290,6 +293,7 @@ export const freeTrialSchema = z.object({
   // Character customization for free trial
   skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
   hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white", "curly brown", "wavy blonde", "straight black"]).optional(),
+  hairStyle: z.enum(["short", "medium", "long", "ponytail", "braids", "curly", "straight"]).optional(),
   eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
   characterImage: z.string().optional(),
 });

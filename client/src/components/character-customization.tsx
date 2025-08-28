@@ -3,11 +3,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { User, Palette, Eye } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { User, Palette, Eye, Camera } from "lucide-react";
+import PhotoUpload from "@/components/photo-upload";
 
 interface CharacterCustomization {
   skinTone?: string;
   hairColor?: string;
+  hairStyle?: string;
   eyeColor?: string;
   characterImage?: string;
 }
@@ -37,6 +40,16 @@ const HAIR_COLORS = [
   { value: "auburn", label: "Auburn", preview: "#A52A2A" },
   { value: "gray", label: "Gray", preview: "#808080" },
   { value: "white", label: "White", preview: "#F5F5F5" }
+];
+
+const HAIR_STYLES = [
+  { value: "short", label: "Short Hair" },
+  { value: "medium", label: "Medium Length" },
+  { value: "long", label: "Long Hair" },
+  { value: "ponytail", label: "Ponytail" },
+  { value: "braids", label: "Braids" },
+  { value: "curly", label: "Curly" },
+  { value: "straight", label: "Straight" }
 ];
 
 const EYE_COLORS = [
@@ -95,10 +108,36 @@ export default function CharacterCustomizationComponent({
     return options.find(option => option.value === value);
   };
 
+  const handlePhotoProcessed = (pixarImageUrl: string) => {
+    const updated = { ...customization, characterImage: pixarImageUrl };
+    setCustomization(updated);
+    if (onChange) {
+      onChange(updated);
+    }
+    if (onCustomizationChange) {
+      onCustomizationChange(updated);
+    }
+    setPreviewGenerated(true);
+  };
+
   return (
     <div className="space-y-6" data-testid="character-customization">
+      {/* Character Creation Method Tabs */}
+      <Tabs defaultValue="customize" className="w-full">
+        <TabsList className="grid w-full grid-cols-2 bg-gray-800 border-gray-600">
+          <TabsTrigger value="customize" className="data-[state=active]:bg-gray-700 text-white">
+            <Palette className="h-4 w-4 mr-2" />
+            Customize Features
+          </TabsTrigger>
+          <TabsTrigger value="photo" className="data-[state=active]:bg-gray-700 text-white">
+            <Camera className="h-4 w-4 mr-2" />
+            Upload Photo
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="customize" className="space-y-6 mt-6">
       {/* Appearance Selections */}
-      <div className="grid md:grid-cols-3 gap-4">
+      <div className="grid md:grid-cols-4 gap-4">
         {/* Skin Tone */}
         <div className="space-y-2">
           <label className="text-white text-sm font-medium flex items-center gap-2">
@@ -157,6 +196,29 @@ export default function CharacterCustomizationComponent({
           </Select>
         </div>
 
+        {/* Hair Style */}
+        <div className="space-y-2">
+          <label className="text-white text-sm font-medium flex items-center gap-2">
+            <Palette className="h-4 w-4" />
+            Hair Style
+          </label>
+          <Select 
+            value={customization.hairStyle} 
+            onValueChange={(value) => updateCustomization('hairStyle', value)}
+          >
+            <SelectTrigger className="bg-gray-800 border-gray-600 text-white" data-testid="select-hair-style">
+              <SelectValue placeholder="Choose hair style" />
+            </SelectTrigger>
+            <SelectContent className="bg-gray-800 border-gray-600">
+              {HAIR_STYLES.map((style) => (
+                <SelectItem key={style.value} value={style.value} className="text-white">
+                  {style.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
         {/* Eye Color */}
         <div className="space-y-2">
           <label className="text-white text-sm font-medium flex items-center gap-2">
@@ -208,6 +270,11 @@ export default function CharacterCustomizationComponent({
                 {getSelectedOption(HAIR_COLORS, customization.hairColor)?.label} Hair
               </Badge>
             )}
+            {customization.hairStyle && (
+              <Badge variant="secondary" className="bg-yellow-600 text-white">
+                {getSelectedOption(HAIR_STYLES, customization.hairStyle)?.label}
+              </Badge>
+            )}
             {customization.eyeColor && (
               <Badge variant="secondary" className="bg-purple-600 text-white">
                 {getSelectedOption(EYE_COLORS, customization.eyeColor)?.label} Eyes
@@ -245,6 +312,44 @@ export default function CharacterCustomizationComponent({
           </div>
         </CardContent>
       </Card>
+
+        </TabsContent>
+
+        <TabsContent value="photo" className="space-y-6 mt-6">
+          <PhotoUpload
+            onPhotoProcessed={handlePhotoProcessed}
+            childName={childName}
+          />
+
+          {/* Show character preview for photo upload too */}
+          {customization.characterImage && (
+            <Card className="bg-gray-800 border-gray-600" data-testid="photo-character-preview">
+              <CardHeader>
+                <CardTitle className="text-white flex items-center gap-2">
+                  <Camera className="h-5 w-5" />
+                  Your Pixar Character
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center">
+                  <div className="w-32 h-32 mx-auto bg-gray-700 rounded-full border-2 border-green-500 flex items-center justify-center overflow-hidden">
+                    {customization.characterImage ? (
+                      <img 
+                        src={customization.characterImage} 
+                        alt="Character preview" 
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <User className="h-16 w-16 text-gray-400" />
+                    )}
+                  </div>
+                  <p className="text-green-400 text-sm mt-2">Character ready for story!</p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

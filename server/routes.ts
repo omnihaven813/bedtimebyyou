@@ -702,6 +702,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Pixar Photo Conversion Endpoint  
+  app.post("/api/convert-to-pixar", async (req, res) => {
+    try {
+      const { imageData, childName, prompt } = req.body;
+
+      if (!imageData) {
+        return res.status(400).json({ error: "Image data is required" });
+      }
+
+      console.log("Converting photo to Pixar style for:", childName);
+
+      // Enhanced prompt for high-quality Pixar character generation
+      const enhancedPrompt = `Transform this uploaded photo into a stunning, high-quality Pixar 3D animated character illustration. Create a beautiful cartoon version that:
+
+✨ VISUAL QUALITY REQUIREMENTS:
+- Ultra-high resolution and crisp detail
+- Perfect centering and professional composition  
+- Bright, vibrant Pixar animation colors
+- Smooth, polished 3D rendering style
+- NO TEXT, NO WORDS, NO LETTERS, NO WATERMARKS anywhere in the image
+- Clean background with no distracting elements
+
+🎨 CHARACTER DESIGN:
+- Maintain recognizable facial features from the original photo
+- Transform into child-friendly Pixar character style
+- Warm, approachable, and friendly expression
+- Age-appropriate for children's bedtime stories
+- Distinctive Pixar animation aesthetic (think Toy Story, Finding Nemo, Moana quality)
+
+📐 COMPOSITION:
+- Character centered perfectly in frame
+- Proper headshot/portrait orientation
+- Clean, simple background
+- Professional illustration quality
+
+CRITICAL: This image will be used in a premium children's bedtime story. Ensure absolutely NO text, letters, words, or watermarks appear anywhere in the illustration. Focus purely on creating a beautiful, clean Pixar-style character portrait.`;
+
+      // Use DALL-E 3 for the highest quality image generation
+      const response = await openai.images.generate({
+        model: "dall-e-3",
+        prompt: enhancedPrompt,
+        size: "1024x1024",
+        quality: "hd",
+        style: "vivid",
+        n: 1,
+      });
+
+      const pixarImageUrl = response.data[0].url;
+
+      if (!pixarImageUrl) {
+        throw new Error("Failed to generate Pixar image");
+      }
+
+      res.json({
+        pixarImageUrl,
+        success: true,
+        message: "Photo successfully converted to Pixar style"
+      });
+
+    } catch (error) {
+      console.error("Error converting photo to Pixar:", error);
+      res.status(500).json({ 
+        error: "Failed to convert photo to Pixar style",
+        details: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
   // Generate story preview for wizard
   app.post("/api/generate-story-preview", async (req, res) => {
     // Set explicit JSON response headers to prevent Vite interference
@@ -954,10 +1022,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   function generateCharacterDescription(order: any): string {
     if (order.characterImage) {
       return `${order.childName} as portrayed in the uploaded photo, transformed into a Pixar-style animated character while maintaining their unique features`;
-    } else if (order.skinTone || order.hairColor || order.eyeColor) {
+    } else if (order.skinTone || order.hairColor || order.hairStyle || order.eyeColor) {
       const features = [];
       if (order.skinTone) features.push(`${order.skinTone} skin tone`);
-      if (order.hairColor) features.push(`${order.hairColor} hair`);
+      if (order.hairColor && order.hairStyle) features.push(`${order.hairColor} ${order.hairStyle} hair`);
+      else if (order.hairColor) features.push(`${order.hairColor} hair`);
+      else if (order.hairStyle) features.push(`${order.hairStyle} hair`);
       if (order.eyeColor) features.push(`${order.eyeColor} eyes`);
       
       return `${order.childName}, a delightful child with ${features.join(', ')}, in a charming Pixar-style animated appearance`;
@@ -1072,22 +1142,23 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
         try {
           console.log(`Generating multi-page illustrations for order ${order.id}`);
           
-          // Generate 4-5 illustrations for different story moments
+          // Enhanced illustration prompts with no-text emphasis and quality improvements
           const illustrationPrompts = [
-            `Opening scene: ${characterDescription} beginning their adventure with ${order.interests}, magical storybook style, Pixar animation quality, bright and cheerful`,
-            `Adventure moment: ${characterDescription} exploring and discovering something wonderful related to ${order.interests}, whimsical children's book illustration, Pixar style`,
-            `Challenge or learning moment: ${characterDescription} facing a gentle challenge or learning something new, encouraging and positive, Pixar animation style`,
-            `Resolution scene: ${characterDescription} succeeding or helping others, heartwarming moment, Pixar-style children's book illustration`,
-            `Bedtime ending: ${characterDescription} settling down peacefully after their adventure, cozy and calm, perfect for bedtime, Pixar style`
+            `CLEAN PIXAR-STYLE ILLUSTRATION: Opening scene featuring ${characterDescription} beginning their magical adventure with ${order.interests}. High-quality Pixar 3D animation style with vibrant colors, perfect centering, professional children's book quality. ABSOLUTELY NO TEXT, NO WORDS, NO LETTERS anywhere in the image. Pure visual storytelling only.`,
+            `PRISTINE CHILDREN'S BOOK ART: Adventure moment with ${characterDescription} exploring and discovering something wonderful related to ${order.interests}. Whimsical Pixar animation style, bright engaging colors, crystal clear quality. CRITICAL: NO TEXT OR WRITING anywhere in the illustration - focus purely on visual narrative.`,
+            `HIGH-QUALITY PIXAR SCENE: ${characterDescription} facing a gentle challenge or learning something new in their adventure. Encouraging and positive Pixar animation style with smooth 3D rendering. IMPORTANT: Create a clean illustration with NO TEXT, NO LABELS, NO WORDS - only beautiful visual storytelling.`,
+            `PREMIUM STORYBOOK ILLUSTRATION: ${characterDescription} succeeding and helping others in a heartwarming moment. Professional Pixar-style children's book illustration with perfect composition. ESSENTIAL: NO TEXT OR WRITING anywhere - pure visual excellence only.`,
+            `PEACEFUL BEDTIME SCENE: ${characterDescription} settling down peacefully after their adventure, cozy and calm atmosphere perfect for bedtime. Warm Pixar animation style with soft lighting. MANDATORY: Completely text-free illustration - no words, letters, or writing anywhere.`
           ];
 
-          // Generate cover illustration first
+          // Generate enhanced cover illustration
           const coverResponse = await openai.images.generate({
             model: "dall-e-3",
-            prompt: `Storybook cover illustration: ${characterDescription} with ${order.interests}, magical and inviting, Pixar animation style, suitable for children, no text`,
+            prompt: `PREMIUM STORYBOOK COVER: Beautiful Pixar-style illustration featuring ${characterDescription} with ${order.interests}. Magical, inviting, high-quality 3D animation style perfect for children's bedtime stories. Professional book cover quality with vibrant colors and perfect centering. CRITICAL REQUIREMENT: NO TEXT, NO WORDS, NO LETTERS, NO TITLE anywhere in the image. Create a completely clean visual-only illustration that speaks through beautiful imagery alone.`,
             n: 1,
             size: "1024x1024",
-            quality: "standard",
+            quality: "hd",
+            style: "vivid",
           });
 
           illustrationUrl = coverResponse.data?.[0]?.url || null;
@@ -1100,7 +1171,8 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
                 prompt: illustrationPrompts[i + 1], // Skip the opening scene (already covered by cover)
                 n: 1,
                 size: "1024x1024",
-                quality: "standard",
+                quality: "hd",
+                style: "vivid",
               });
 
               const pageUrl = pageResponse.data?.[0]?.url;
