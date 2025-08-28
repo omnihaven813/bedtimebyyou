@@ -117,7 +117,8 @@ export default function CharacterCustomizationComponent({
       
       toast({
         title: "Character Preview Generated!",
-        description: "Your custom Pixar character is ready",
+        description: "Your custom Pixar character is ready. Complete the form to generate your story!",
+        duration: 5000,
       });
       
     } catch (error) {

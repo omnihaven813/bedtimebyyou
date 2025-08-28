@@ -86,8 +86,9 @@ IMPORTANT: Create a clean illustration with NO TEXT, NO WORDS, NO LETTERS, and N
       onPhotoProcessed(data.pixarImageUrl, data.characterAnalysis);
       
       toast({
-        title: "Photo Processed!",
-        description: "Your photo has been converted to a beautiful Pixar-style character",
+        title: "Character Created!",
+        description: "Photo converted to Pixar character. Now complete the form to generate your story!",
+        duration: 5000,
       });
     } catch (error) {
       console.error('Error processing photo:', error);
@@ -123,6 +124,12 @@ IMPORTANT: Create a clean illustration with NO TEXT, NO WORDS, NO LETTERS, and N
         <p className="text-gray-300 text-sm">
           Upload a photo to create a beautiful Pixar-style character illustration
         </p>
+        <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3 mt-2">
+          <p className="text-blue-300 text-xs flex items-center gap-1">
+            <Sparkles className="h-3 w-3" />
+            <strong>Note:</strong> This only creates your character. You'll still need to complete the form and click "Generate Free Story" to create your story.
+          </p>
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Upload Section */}

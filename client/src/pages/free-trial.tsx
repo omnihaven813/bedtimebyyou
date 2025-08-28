@@ -253,25 +253,40 @@ export default function FreeTrial() {
                 </div>
               </div>
 
-              <Button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full btn-primary text-lg py-6 disabled:opacity-50 disabled:cursor-not-allowed"
-                data-testid="button-generate-trial"
-              >
-                {isSubmitting ? (
-                  <>
-                    <SparklesIcon className="w-5 h-5 mr-2 animate-spin" />
-                    Creating Your Free Story...
-                  </>
-                ) : (
-                  <>
-                    <GiftIcon className="w-5 h-5 mr-2" />
-                    Generate Free Story
-                    <ArrowRight className="w-5 h-5 ml-2" />
-                  </>
-                )}
-              </Button>
+              <div className="space-y-4">
+                <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-4">
+                  <div className="flex items-start gap-3">
+                    <SparklesIcon className="w-5 h-5 text-yellow-400 mt-0.5 flex-shrink-0" />
+                    <div>
+                      <p className="text-yellow-200 font-medium text-sm mb-1">Ready to Generate Your Story?</p>
+                      <p className="text-yellow-300/80 text-xs">
+                        Make sure you've filled in your child's name, age, interests, and email address. 
+                        {characterCustomization.characterImage ? ' Your character is ready!' : ' Optionally, create a custom character above.'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                
+                <Button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full btn-primary text-lg py-6 disabled:opacity-50 disabled:cursor-not-allowed"
+                  data-testid="button-generate-trial"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <SparklesIcon className="w-5 h-5 mr-2 animate-spin" />
+                      Creating Your Free Story...
+                    </>
+                  ) : (
+                    <>
+                      <GiftIcon className="w-5 h-5 mr-2" />
+                      Generate Free Story
+                      <ArrowRight className="w-5 h-5 ml-2" />
+                    </>
+                  )}
+                </Button>
+              </div>
             </form>
           </Form>
         </div>
