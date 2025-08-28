@@ -18,7 +18,7 @@ export default function PrivacyDisclosure({
   compact = false 
 }: PrivacyDisclosureProps) {
   const [retainForSeries, setRetainForSeries] = React.useState(false);
-  const retentionDays = process.env.RAW_RETENTION_DAYS || 30;
+  const retentionDays = import.meta.env.VITE_RAW_RETENTION_DAYS || 30;
 
   const handleConsent = () => {
     if (onConsent) {

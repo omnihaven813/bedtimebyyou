@@ -971,6 +971,7 @@ This information will be used solely for creating a personalized animated charac
       let imageEmbedding = null;
       let baselineEmbedding = null;
       let similarityScore = 0;
+      let imageResponseData: any = null;
       const maxRetries = process.env.ENABLE_QUALITY_RETRY === 'true' ? 1 : 0;
 
       // Get baseline embedding if exists (for series)
@@ -1013,6 +1014,9 @@ This information will be used solely for creating a personalized animated charac
           n: 1,
         });
 
+        // Store the response data for later use
+        imageResponseData = imageResponse.data?.[0];
+
         // Log cost for image generation
         costTracker.logImageGeneration({
           userId,
@@ -1022,7 +1026,7 @@ This information will be used solely for creating a personalized animated charac
           prompt: currentPrompt
         });
 
-        const candidateUrl = imageResponse.data?.[0]?.url;
+        const candidateUrl = imageResponseData?.url;
         if (!candidateUrl) {
           throw new Error("Failed to generate Pixar image");
         }
@@ -1118,8 +1122,8 @@ This information will be used solely for creating a personalized animated charac
         qualityScore: qualityCheckResults?.confidence,
         upscaled: processedImage.processing.upscaled,
         webpConverted: processedImage.processing.webpConverted,
-        compressionSavings: processedImage.webpBuffer ? 
-          `${((imageResponse.data[0]!.url!.length - processedImage.webpBuffer.length) / imageResponse.data[0]!.url!.length * 100).toFixed(1)}%` : 
+        compressionSavings: processedImage.webpBuffer && imageResponseData?.url ? 
+          `${((imageResponseData.url.length - processedImage.webpBuffer.length) / imageResponseData.url.length * 100).toFixed(1)}%` : 
           'none'
       });
 
