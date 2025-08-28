@@ -1,150 +1,125 @@
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
-import { useToast } from '@/hooks/use-toast';
-import { Loader2, Upload, RefreshCw, Download } from 'lucide-react';
+import { useState } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { ArrowLeft, Upload, RefreshCw, Download, Loader2 } from "lucide-react";
+import { Link } from "wouter";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest } from "@/lib/queryClient";
 
-export default function AdminAvatarPreview() {
-  const { toast } = useToast();
-  const [adminToken, setAdminToken] = useState('');
+export default function AvatarPreview() {
+  const [adminToken, setAdminToken] = useState("");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [previewData, setPreviewData] = useState<any>(null);
-  const [metrics, setMetrics] = useState<any>(null);
+  const [imagePreview, setImagePreview] = useState("");
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [results, setResults] = useState<any>(null);
+  const { toast } = useToast();
 
-  const authenticate = () => {
-    // Simple token check - in production this would verify against backend
-    if (adminToken) {
-      setIsAuthenticated(true);
-      localStorage.setItem('x-admin-token', adminToken);
-    } else {
+  const handleAuth = () => {
+    if (!adminToken) {
       toast({
-        title: "Authentication Failed",
-        description: "Please enter a valid admin token",
+        title: "Error",
+        description: "Please enter admin token",
         variant: "destructive"
       });
+      return;
     }
+    setIsAuthenticated(true);
+    localStorage.setItem("adminToken", adminToken);
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.size > 10 * 1024 * 1024) {
-        toast({
-          title: "File too large",
-          description: "Please select an image under 10MB",
-          variant: "destructive"
-        });
-        return;
-      }
       setSelectedFile(file);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        setImagePreview(e.target?.result as string);
+      };
+      reader.readAsDataURL(file);
     }
   };
 
-  const uploadAndProcess = async (newSeed = false) => {
-    if (!selectedFile) {
+  const processImage = async (forceNewSeed = false) => {
+    if (!selectedFile || !imagePreview) {
       toast({
-        title: "No file selected",
-        description: "Please select an image to process",
+        title: "Error",
+        description: "Please select an image first",
         variant: "destructive"
       });
       return;
     }
 
-    setIsLoading(true);
+    setIsProcessing(true);
     const startTime = Date.now();
 
     try {
-      // Convert file to base64
-      const reader = new FileReader();
-      const base64Promise = new Promise<string>((resolve) => {
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.readAsDataURL(selectedFile);
-      });
-      const imageData = await base64Promise;
-
-      // Call the convert-to-pixar endpoint
-      const response = await fetch('/api/convert-to-pixar', {
-        method: 'POST',
+      const response = await fetch("/api/convert-to-pixar", {
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
-          'x-admin-token': localStorage.getItem('x-admin-token') || ''
+          "Content-Type": "application/json",
+          "x-admin-token": localStorage.getItem("adminToken") || adminToken
         },
         body: JSON.stringify({
-          imageData,
-          childName: 'admin-test',
-          userId: 'admin',
-          forceNewSeed: newSeed,
-          includeDebugInfo: true // Request additional debug info
+          imageData: imagePreview,
+          childName: "Test Child",
+          userId: "admin-test",
+          forceNewSeed,
+          includeDebugInfo: true
         })
       });
 
-      const endTime = Date.now();
-      const latency = ((endTime - startTime) / 1000).toFixed(2);
-
       if (!response.ok) {
-        throw new Error(`Failed to process image: ${response.statusText}`);
+        throw new Error(`Failed: ${response.statusText}`);
       }
 
       const data = await response.json();
+      const latency = ((Date.now() - startTime) / 1000).toFixed(2);
       
-      setPreviewData({
-        originalImage: imageData,
-        pixarImage: data.pixarImageUrl,
-        characterDescriptor: data.characterDescriptor,
-        characterAnalysis: data.characterAnalysis,
-        characterSeed: data.characterSeed,
-        enhancedPrompt: data.debugInfo?.enhancedPrompt || 'Not available',
-        processing: data.processing
-      });
-
-      setMetrics({
-        latency: `${latency}s`,
-        retryAttempts: data.debugInfo?.retryAttempts || 0,
-        seed: data.characterSeed,
-        qualityScore: data.quality?.confidence || 'N/A',
-        imageSize: data.debugInfo?.imageSize || 'N/A',
-        webpSavings: data.processing?.webpConverted ? '~35%' : 'N/A'
+      setResults({
+        ...data,
+        metrics: {
+          ...data.metrics,
+          latency: `${latency}s`
+        }
       });
 
       toast({
-        title: "Avatar generated successfully",
-        description: `Processed in ${latency} seconds`
+        title: "Success",
+        description: "Avatar generated successfully"
       });
-    } catch (error) {
-      console.error('Error processing image:', error);
+    } catch (error: any) {
       toast({
-        title: "Processing failed",
-        description: error instanceof Error ? error.message : "Unknown error occurred",
+        title: "Error",
+        description: error.message,
         variant: "destructive"
       });
     } finally {
-      setIsLoading(false);
+      setIsProcessing(false);
     }
   };
 
-  const downloadImage = async (url: string, filename: string) => {
+  const downloadImage = async () => {
+    if (!results?.pixarImageUrl) return;
+    
     try {
-      const response = await fetch(url);
+      const response = await fetch(results.pixarImageUrl);
       const blob = await response.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = objectUrl;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(objectUrl);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pixar-avatar-${Date.now()}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
     } catch (error) {
       toast({
-        title: "Download failed",
-        description: "Could not download the image",
+        title: "Error",
+        description: "Failed to download image",
         variant: "destructive"
       });
     }
@@ -152,31 +127,33 @@ export default function AdminAvatarPreview() {
 
   if (!isAuthenticated) {
     return (
-      <div className="container max-w-md mx-auto py-20">
+      <div className="container mx-auto max-w-md py-16">
         <Card>
           <CardHeader>
-            <CardTitle>Admin Authentication</CardTitle>
-            <CardDescription>Enter admin token to access avatar preview tools</CardDescription>
+            <CardTitle>Admin Authentication Required</CardTitle>
+            <CardDescription>Enter admin token to access avatar preview tool</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <Label htmlFor="admin-token">Admin Token</Label>
+              <Label htmlFor="token">Admin Token</Label>
               <Input
-                id="admin-token"
+                id="token"
                 type="password"
                 value={adminToken}
                 onChange={(e) => setAdminToken(e.target.value)}
-                placeholder="Enter admin token"
+                placeholder="Enter x-admin-token"
                 data-testid="input-admin-token"
               />
             </div>
-            <Button 
-              onClick={authenticate} 
-              className="w-full"
-              data-testid="button-authenticate"
-            >
+            <Button onClick={handleAuth} className="w-full" data-testid="button-authenticate">
               Authenticate
             </Button>
+            <Link href="/admin">
+              <Button variant="outline" className="w-full">
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Back to Admin Panel
+              </Button>
+            </Link>
           </CardContent>
         </Card>
       </div>
@@ -184,228 +161,178 @@ export default function AdminAvatarPreview() {
   }
 
   return (
-    <div className="container max-w-6xl mx-auto py-8 px-4">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold mb-2">Avatar Pipeline Preview</h1>
-        <p className="text-muted-foreground">Admin tool for testing photo-to-Pixar conversion</p>
+    <div className="container mx-auto max-w-7xl py-8 px-4">
+      <div className="flex items-center justify-between mb-8">
+        <h1 className="text-3xl font-bold">Avatar Upload Test</h1>
+        <Link href="/admin">
+          <Button variant="outline">
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back to Admin
+          </Button>
+        </Link>
       </div>
 
-      <div className="grid gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Upload Section */}
         <Card>
           <CardHeader>
             <CardTitle>Upload Test Photo</CardTitle>
-            <CardDescription>Select an image to test the avatar generation pipeline</CardDescription>
+            <CardDescription>Select a photo to test the Pixar conversion pipeline</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <Label htmlFor="photo-upload">Select Image (Max 10MB)</Label>
+              <Label htmlFor="photo">Choose Photo</Label>
               <Input
-                id="photo-upload"
+                id="photo"
                 type="file"
                 accept="image/*"
-                onChange={handleFileSelect}
-                disabled={isLoading}
+                onChange={handleFileChange}
                 data-testid="input-photo-upload"
               />
             </div>
-            
-            {selectedFile && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Upload className="w-4 h-4" />
-                <span>{selectedFile.name}</span>
-                <span>({(selectedFile.size / 1024).toFixed(1)} KB)</span>
+
+            {imagePreview && (
+              <div>
+                <Label>Original Photo</Label>
+                <img 
+                  src={imagePreview} 
+                  alt="Original" 
+                  className="w-full rounded-lg border"
+                />
               </div>
             )}
 
-            <div className="flex gap-3">
+            <div className="flex gap-2">
               <Button 
-                onClick={() => uploadAndProcess(false)}
-                disabled={!selectedFile || isLoading}
-                data-testid="button-process"
+                onClick={() => processImage(false)} 
+                disabled={!selectedFile || isProcessing}
+                className="flex-1"
+                data-testid="button-regenerate-same"
               >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Processing...
-                  </>
+                {isProcessing ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                 ) : (
-                  'Process Image'
+                  <RefreshCw className="w-4 h-4 mr-2" />
                 )}
+                Generate (Same Seed)
               </Button>
-              
-              {previewData && (
-                <>
-                  <Button 
-                    onClick={() => uploadAndProcess(false)}
-                    variant="outline"
-                    disabled={isLoading}
-                    data-testid="button-regenerate-same"
-                  >
-                    <RefreshCw className="mr-2 h-4 w-4" />
-                    Regenerate (Same Seed)
-                  </Button>
-                  
-                  <Button 
-                    onClick={() => uploadAndProcess(true)}
-                    variant="outline"
-                    disabled={isLoading}
-                    data-testid="button-regenerate-new"
-                  >
-                    <RefreshCw className="mr-2 h-4 w-4" />
-                    Regenerate (New Seed)
-                  </Button>
-                </>
-              )}
+              <Button 
+                onClick={() => processImage(true)} 
+                disabled={!selectedFile || isProcessing}
+                variant="outline"
+                className="flex-1"
+                data-testid="button-regenerate-new"
+              >
+                <RefreshCw className="w-4 h-4 mr-2" />
+                Generate (New Seed)
+              </Button>
             </div>
           </CardContent>
         </Card>
 
         {/* Results Section */}
-        {previewData && (
-          <>
-            {/* Metrics */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Generation Metrics</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Generation Results</CardTitle>
+            <CardDescription>Pixar conversion output and metrics</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {results && (
+              <>
+                {/* Generated Image */}
+                {results.pixarImageUrl && (
                   <div>
-                    <p className="text-sm text-muted-foreground">Latency</p>
-                    <Badge variant="secondary" className="mt-1">
-                      {metrics.latency}
-                    </Badge>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Retries</p>
-                    <Badge variant="secondary" className="mt-1">
-                      {metrics.retryAttempts}
-                    </Badge>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Seed</p>
-                    <Badge variant="secondary" className="mt-1 font-mono text-xs">
-                      {metrics.seed?.substring(0, 8)}...
-                    </Badge>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Quality</p>
-                    <Badge variant="secondary" className="mt-1">
-                      {metrics.qualityScore}
-                    </Badge>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Size</p>
-                    <Badge variant="secondary" className="mt-1">
-                      {metrics.imageSize}
-                    </Badge>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">WebP Savings</p>
-                    <Badge variant="secondary" className="mt-1">
-                      {metrics.webpSavings}
-                    </Badge>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Images Comparison */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Image Comparison</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid md:grid-cols-2 gap-6">
-                  <div>
-                    <h3 className="font-semibold mb-2">Original Photo</h3>
+                    <Label>Generated Pixar Avatar</Label>
                     <img 
-                      src={previewData.originalImage} 
-                      alt="Original" 
-                      className="w-full rounded-lg border"
-                      data-testid="img-original"
-                    />
-                  </div>
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <h3 className="font-semibold">Generated Pixar Avatar</h3>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => downloadImage(previewData.pixarImage, 'pixar-avatar.png')}
-                        data-testid="button-download"
-                      >
-                        <Download className="mr-2 h-4 w-4" />
-                        Download
-                      </Button>
-                    </div>
-                    <img 
-                      src={previewData.pixarImage} 
+                      src={results.pixarImageUrl} 
                       alt="Pixar Avatar" 
                       className="w-full rounded-lg border"
-                      data-testid="img-pixar"
                     />
+                    <Button 
+                      onClick={downloadImage}
+                      className="mt-2 w-full"
+                      variant="outline"
+                      data-testid="button-download"
+                    >
+                      <Download className="w-4 h-4 mr-2" />
+                      Download Image
+                    </Button>
+                  </div>
+                )}
+
+                {/* Metrics */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <Label className="text-sm text-muted-foreground">Latency</Label>
+                    <Badge variant="secondary">{results.metrics?.latency || 'N/A'}</Badge>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-sm text-muted-foreground">Image Size</Label>
+                    <Badge variant="secondary">1024x1024</Badge>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-sm text-muted-foreground">Quality Score</Label>
+                    <Badge variant="secondary">
+                      {results.quality?.confidence ? 
+                        `${(results.quality.confidence * 100).toFixed(1)}%` : 
+                        'N/A'}
+                    </Badge>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-sm text-muted-foreground">Retries</Label>
+                    <Badge variant="secondary">{results.debugInfo?.retryAttempts || 0}</Badge>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
 
-            {/* Character Descriptor */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Character Descriptor</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div>
-                    <Label>Structured Descriptor</Label>
-                    <div className="mt-1 p-3 bg-muted rounded-md font-mono text-sm">
-                      {previewData.characterDescriptor}
-                    </div>
-                  </div>
-                  
-                  <Separator />
-                  
-                  <div>
-                    <Label>Character Analysis</Label>
-                    <div className="mt-1 p-3 bg-muted rounded-md text-sm">
-                      {previewData.characterAnalysis}
-                    </div>
-                  </div>
+                {/* Character Descriptor */}
+                <div>
+                  <Label>Character Descriptor</Label>
+                  <pre className="text-xs bg-muted p-3 rounded-lg overflow-x-auto">
+                    {JSON.stringify(results.characterDescriptor, null, 2)}
+                  </pre>
+                </div>
 
-                  <Separator />
-                  
+                {/* Character Seed */}
+                <div>
+                  <Label>Character Seed</Label>
+                  <code className="text-xs bg-muted p-2 rounded block break-all">
+                    {results.characterSeed}
+                  </code>
+                </div>
+
+                {/* Debug Prompt */}
+                {results.debugInfo?.enhancedPrompt && (
+                  <div>
+                    <Label>Composed Prompt (First 500 chars)</Label>
+                    <pre className="text-xs bg-muted p-3 rounded-lg overflow-x-auto whitespace-pre-wrap">
+                      {results.debugInfo.enhancedPrompt.substring(0, 500)}...
+                    </pre>
+                  </div>
+                )}
+
+                {/* Processing Info */}
+                {results.processing && (
                   <div>
                     <Label>Processing Info</Label>
-                    <div className="mt-1 p-3 bg-muted rounded-md">
-                      <pre className="text-xs overflow-x-auto">
-                        {JSON.stringify(previewData.processing, null, 2)}
-                      </pre>
+                    <div className="space-y-1">
+                      {results.processing.upscaled && (
+                        <Badge variant="outline">Upscaled</Badge>
+                      )}
+                      {results.processing.webpConverted && (
+                        <Badge variant="outline">WebP Converted</Badge>
+                      )}
+                      {results.altText && (
+                        <div className="text-xs text-muted-foreground mt-2">
+                          Alt text: {results.altText}
+                        </div>
+                      )}
                     </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Composed Prompt */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Composed Prompt</CardTitle>
-                <CardDescription>Final prompt sent to DALL-E 3</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Textarea
-                  value={previewData.enhancedPrompt}
-                  readOnly
-                  rows={8}
-                  className="font-mono text-sm"
-                  data-testid="textarea-prompt"
-                />
-              </CardContent>
-            </Card>
-          </>
-        )}
+                )}
+              </>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
