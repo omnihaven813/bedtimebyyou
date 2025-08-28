@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Users, Gift, TrendingUp, Activity, ArrowLeft, Image, FlaskConical, Eye } from "lucide-react";
+import { Users, Gift, TrendingUp, Activity, ArrowLeft, Image, FlaskConical, Eye, DollarSign } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
@@ -166,10 +166,11 @@ export default function AdminPanel() {
       </div>
 
       <Tabs defaultValue="referrals" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="referrals">Referral Management</TabsTrigger>
           <TabsTrigger value="analytics">Analytics Debug</TabsTrigger>
           <TabsTrigger value="qa-tools">QA Tools</TabsTrigger>
+          <TabsTrigger value="costs">Cost Tracking</TabsTrigger>
         </TabsList>
 
         <TabsContent value="referrals" className="space-y-6">
@@ -409,6 +410,35 @@ export default function AdminPanel() {
                   </div>
                 </CardContent>
               </Card>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="costs" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Cost Analytics Dashboard</CardTitle>
+              <CardDescription>Track API usage costs and optimize spending</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link href="/admin/costs">
+                <Button className="w-full">
+                  <DollarSign className="w-4 h-4 mr-2" />
+                  Open Cost Analytics Dashboard
+                </Button>
+              </Link>
+              <div className="mt-4 p-4 bg-muted rounded-lg">
+                <p className="text-sm text-muted-foreground mb-2">
+                  The cost tracking system monitors:
+                </p>
+                <ul className="text-sm text-muted-foreground space-y-1">
+                  <li>• Real-time API usage costs (GPT-4, DALL-E 3, TTS)</li>
+                  <li>• Daily, weekly, and monthly spending trends</li>
+                  <li>• Per-user cost breakdown</li>
+                  <li>• Cost estimates per story type</li>
+                  <li>• Optimization recommendations</li>
+                </ul>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

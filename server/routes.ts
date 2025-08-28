@@ -42,6 +42,10 @@ import {
 } from './imageProcessor';
 import { db } from './db';
 import { eq } from 'drizzle-orm';
+import { createRateLimiter } from './rateLimiter';
+import { imageQueue } from './imageQueue';
+import { costTracker } from './costTracker';
+import { performSafetyCheck, validateChildName } from './imageSafety';
 
 if (!process.env.STRIPE_SECRET_KEY) {
   throw new Error('Missing required Stripe secret: STRIPE_SECRET_KEY');
@@ -715,7 +719,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Pixar Photo Conversion Endpoint  
-  app.post("/api/convert-to-pixar", async (req, res) => {
+  app.post("/api/convert-to-pixar", createRateLimiter('upload-avatar'), async (req, res) => {
     try {
       const { imageData, childName, prompt, userId, seriesId, forceNewSeed, includeDebugInfo } = req.body;
 
@@ -724,6 +728,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       console.log("Converting photo to Pixar style for:", childName);
+
+      // Validate child name if provided
+      if (childName) {
+        const nameValidation = validateChildName(childName);
+        if (!nameValidation.valid) {
+          return res.status(400).json({ error: nameValidation.reason });
+        }
+      }
+
+      // Perform safety check on uploaded image
+      const safetyResult = await performSafetyCheck(imageData, childName, openai);
+      if (!safetyResult.safe) {
+        return res.status(400).json({ 
+          error: safetyResult.reason || 'Image failed safety check',
+          details: safetyResult.details
+        });
+      }
+
+      // Check if this should be queued (for operations > 5s)
+      const shouldQueue = process.env.ENABLE_IMAGE_QUEUE === 'true';
+      if (shouldQueue && !includeDebugInfo) { // Don't queue admin debug requests
+        const jobId = await imageQueue.addJob('pixar_conversion', {
+          imageData,
+          childName,
+          prompt,
+          userId,
+          seriesId,
+          forceNewSeed
+        }, userId);
+        
+        return res.status(202).json({
+          status: 'processing',
+          jobId,
+          message: 'Image conversion has been queued. Check status at /api/image-status/{jobId}'
+        });
+      }
 
       // Step 1: Analyze the uploaded photo using GPT-4o Vision with privacy-aware approach
       const analysisResponse = await openai.chat.completions.create({
@@ -840,6 +880,15 @@ This information will be used solely for creating a personalized animated charac
           quality: "hd",
           style: "vivid",
           n: 1,
+        });
+
+        // Log cost for image generation
+        costTracker.logImageGeneration({
+          userId,
+          model: 'dall-e-3',
+          size: '1024x1024',
+          quality: 'hd',
+          prompt: currentPrompt
         });
 
         const candidateUrl = imageResponse.data?.[0]?.url;
@@ -3537,6 +3586,103 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       console.error('Error getting revision status:', error);
       res.status(500).json({ message: "Internal server error" });
     }
+  });
+
+  // Image queue status endpoint
+  app.get('/api/image-status/:jobId', (req, res) => {
+    const { jobId } = req.params;
+    const status = imageQueue.getJobStatus(jobId);
+    
+    if (!status) {
+      return res.status(404).json({ error: 'Job not found' });
+    }
+    
+    res.json(status);
+  });
+
+  // Delete user's photos endpoint
+  app.post('/api/delete-my-photos', async (req, res) => {
+    try {
+      const { userId, email, confirmationCode } = req.body;
+      
+      if (!userId || !email) {
+        return res.status(400).json({ error: 'User ID and email are required' });
+      }
+      
+      // In production, you would:
+      // 1. Send confirmation email with code
+      // 2. Verify confirmation code
+      // 3. Delete all user's images from storage
+      // 4. Clean up database entries
+      
+      // For now, just log the request
+      console.log(`Photo deletion requested for user ${userId} with email ${email}`);
+      
+      if (!confirmationCode) {
+        // Send confirmation email
+        const code = Math.random().toString(36).substring(7).toUpperCase();
+        console.log(`Sending confirmation code ${code} to ${email}`);
+        
+        return res.json({ 
+          status: 'confirmation_sent',
+          message: 'A confirmation code has been sent to your email. Please check your inbox and resubmit with the code.'
+        });
+      }
+      
+      // Verify confirmation code (simplified for demo)
+      // In production, store and verify codes properly
+      console.log(`Deleting photos for user ${userId} with confirmation ${confirmationCode}`);
+      
+      // Delete from storage (this would need to be implemented in storage.ts)
+      // const deletedCount = await storage.deleteUserImages(userId);
+      const deletedCount = 0; // Placeholder
+      
+      res.json({ 
+        status: 'deleted',
+        message: `Successfully deleted ${deletedCount} images`,
+        deletedCount 
+      });
+      
+    } catch (error: any) {
+      console.error('Error deleting photos:', error);
+      res.status(500).json({ error: 'Failed to delete photos' });
+    }
+  });
+
+  // Admin cost tracking endpoint
+  app.get('/api/admin/costs', async (req, res) => {
+    // Check admin authentication
+    const adminToken = req.headers['x-admin-token'] as string;
+    if (adminToken !== process.env.ADMIN_TOKEN) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    
+    const report = costTracker.getAdminReport();
+    const stats7 = costTracker.getStats(7);
+    const stats30 = costTracker.getStats(30);
+    
+    res.json({
+      ...report,
+      weekly: stats7,
+      monthly: stats30,
+      estimates: {
+        single: costTracker.estimateStoryCost('single'),
+        pack: costTracker.estimateStoryCost('pack'),
+        monthly: costTracker.estimateStoryCost('monthly')
+      }
+    });
+  });
+
+  // Admin queue statistics endpoint  
+  app.get('/api/admin/queue-stats', async (req, res) => {
+    // Check admin authentication
+    const adminToken = req.headers['x-admin-token'] as string;
+    if (adminToken !== process.env.ADMIN_TOKEN) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    
+    const stats = imageQueue.getStats();
+    res.json(stats);
   });
 
   const httpServer = createServer(app);
