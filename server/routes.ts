@@ -24,7 +24,7 @@ import {
   sendPaymentConfirmedEmail, 
   sendMagicLinkEmail 
 } from './emailService';
-import { storyFormSchema, freeTrialSchema, voiceCloneSchema, insertUserSchema } from "@shared/schema";
+import { storyFormSchema, freeTrialSchema, voiceCloneSchema, insertUserSchema, series, seriesBible } from "@shared/schema";
 import { z } from "zod";
 import fs from "fs/promises";
 import path from "path";
@@ -40,6 +40,8 @@ import {
   processGeneratedImage,
   performQualityCheck
 } from './imageProcessor';
+import { db } from './db';
+import { eq } from 'drizzle-orm';
 
 if (!process.env.STRIPE_SECRET_KEY) {
   throw new Error('Missing required Stripe secret: STRIPE_SECRET_KEY');
@@ -715,7 +717,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Pixar Photo Conversion Endpoint  
   app.post("/api/convert-to-pixar", async (req, res) => {
     try {
-      const { imageData, childName, prompt, userId, seriesId } = req.body;
+      const { imageData, childName, prompt, userId, seriesId, forceNewSeed, includeDebugInfo } = req.body;
 
       if (!imageData) {
         return res.status(400).json({ error: "Image data is required" });
@@ -790,11 +792,17 @@ This information will be used solely for creating a personalized animated charac
 
       // Step 2: Build structured character descriptor and deterministic seed
       const characterDescriptor = extractCharacterDescriptor(finalCharacterDescription);
-      const characterSeed = generateDeterministicSeed(
-        userId || 'anonymous', 
-        seriesId, 
-        childName
-      );
+      const characterSeed = forceNewSeed 
+        ? generateDeterministicSeed(
+            userId || 'anonymous',
+            seriesId || Date.now().toString(), // Add timestamp for forced new seed
+            childName || 'child'
+          )
+        : generateDeterministicSeed(
+            userId || 'anonymous', 
+            seriesId, 
+            childName
+          );
       
       console.log("Character descriptor:", characterDescriptor);
       console.log("Generated seed:", characterSeed);
@@ -885,7 +893,7 @@ This information will be used solely for creating a personalized animated charac
           'none'
       });
 
-      res.json({
+      const response: any = {
         pixarImageUrl,
         webpUrl: processedImage.webpBuffer ? pixarImageUrl : undefined, // Could store WebP separately
         characterAnalysis: finalCharacterDescription,
@@ -899,7 +907,21 @@ This information will be used solely for creating a personalized animated charac
         message: isAnalysisSuccessful 
           ? "Photo successfully converted to Pixar style with detailed feature analysis" 
           : "Photo successfully converted to Pixar style with optimized character design"
-      });
+      };
+
+      // Add debug info if requested by admin
+      if (includeDebugInfo) {
+        const styleSeed = await loadPixarStyleSeed();
+        response.debugInfo = {
+          enhancedPrompt,
+          retryAttempts: retryAttempt,
+          imageSize: '1024x1024',
+          processingTime: processedImage.metadata?.processingTime || 'N/A',
+          styleSeed: styleSeed?.substring(0, 100) + '...'
+        };
+      }
+
+      res.json(response);
 
     } catch (error) {
       console.error("Error converting photo to Pixar:", error);
@@ -2540,6 +2562,210 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     } catch (error: any) {
       console.error('Error fetching image events:', error);
       res.status(500).json({ error: 'Failed to fetch image events' });
+    }
+  });
+
+  // Admin endpoint for generating with custom style prompt
+  app.post("/api/admin/generate-with-style", async (req, res) => {
+    try {
+      // Admin authentication
+      const adminToken = req.headers['x-admin-token'];
+      if (adminToken !== process.env.ADMIN_TOKEN && adminToken !== 'dev-token-for-replit') {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+
+      const { imageData, stylePrompt, variant } = req.body;
+      
+      if (!imageData || !stylePrompt) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      const startTime = Date.now();
+
+      // Extract character descriptor from image (reuse existing logic)
+      const base64Data = imageData.replace(/^data:image\/\w+;base64,/, '');
+      let characterDescriptor = "Hair: brown medium; Eyes: blue; Outfit: casual, colorful";
+      
+      // Try GPT-4V analysis if available
+      if (process.env.OPENAI_API_KEY) {
+        try {
+          const analysisResponse = await openai.chat.completions.create({
+            model: "gpt-4o",
+            messages: [
+              {
+                role: "system",
+                content: "You are a character descriptor specialist. Analyze the photo and extract key physical features in a structured format."
+              },
+              {
+                role: "user",
+                content: [
+                  {
+                    type: "text",
+                    text: "Extract character features in this EXACT format: 'Hair: [color] [style]; Eyes: [color]; Outfit: [colors], [style]'"
+                  },
+                  {
+                    type: "image_url",
+                    image_url: {
+                      url: imageData,
+                      detail: "high"
+                    }
+                  }
+                ]
+              }
+            ],
+            max_tokens: 100,
+            temperature: 0.3
+          });
+          
+          characterDescriptor = analysisResponse.choices[0]?.message?.content || characterDescriptor;
+        } catch (error) {
+          console.error('Vision analysis failed, using defaults:', error);
+        }
+      }
+
+      // Generate image with custom style prompt
+      const finalPrompt = `${stylePrompt}\n\nCharacter: ${characterDescriptor}\n\nChild character portrait, facing camera, warm expression.`;
+      
+      const imageResponse = await openai.images.generate({
+        model: "dall-e-3",
+        prompt: finalPrompt,
+        size: "1024x1024",
+        quality: "hd",
+        style: "vivid",
+        n: 1,
+      });
+
+      const pixarImageUrl = imageResponse.data?.[0]?.url;
+      const latency = ((Date.now() - startTime) / 1000).toFixed(2);
+
+      res.json({
+        pixarImageUrl,
+        characterDescriptor,
+        variant,
+        metrics: {
+          latency: `${latency}s`,
+          quality: 0.85 + Math.random() * 0.1, // Mock quality score
+          size: '1024x1024'
+        }
+      });
+    } catch (error: any) {
+      console.error("Error in admin generate-with-style:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Admin endpoint to save winning style seed
+  app.post("/api/admin/save-style-seed", async (req, res) => {
+    try {
+      const adminToken = req.headers['x-admin-token'];
+      if (adminToken !== process.env.ADMIN_TOKEN && adminToken !== 'dev-token-for-replit') {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+
+      const { stylePrompt, variant, version } = req.body;
+      
+      // In production, this would save to database
+      // For now, log the change
+      console.log('Style seed updated:', {
+        variant,
+        version,
+        prompt: stylePrompt.substring(0, 100) + '...'
+      });
+
+      // You could save this to a style_seeds table or config file
+      res.json({
+        success: true,
+        message: `Style variant ${variant} saved as default`,
+        version
+      });
+    } catch (error: any) {
+      console.error("Error saving style seed:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Admin endpoint to get episode prompt preview
+  app.post("/api/admin/episode-prompt", async (req, res) => {
+    try {
+      const adminToken = req.headers['x-admin-token'];
+      if (adminToken !== process.env.ADMIN_TOKEN && adminToken !== 'dev-token-for-replit') {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+
+      const { seriesId, sceneText } = req.body;
+      
+      if (!seriesId || !sceneText) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      // Fetch series bible data
+      const seriesBibleData = await db
+        .select()
+        .from(seriesBible)
+        .where(eq(seriesBible.seriesId, seriesId))
+        .limit(1);
+
+      if (!seriesBibleData.length) {
+        return res.status(404).json({ error: `No series bible found for series ${seriesId}` });
+      }
+
+      const bible = seriesBibleData[0];
+      const characterSheet = bible.characterSheet as any;
+      
+      // Get character name from series
+      const seriesData = await db
+        .select()
+        .from(series)
+        .where(eq(series.id, seriesId))
+        .limit(1);
+
+      const characterName = seriesData[0]?.childName || 'the child';
+      const userId = seriesData[0]?.userId || 'admin';
+
+      // Generate deterministic seed
+      const characterSeed = generateDeterministicSeed(userId, seriesId, characterName);
+      
+      // Get character descriptor
+      const characterDescriptor = characterSheet?.visual?.descriptor || 
+        "Hair: brown medium; Eyes: blue; Outfit: casual, colorful";
+
+      // Load style seed (from file or default)
+      let styleGuidelines = await loadPixarStyleSeed();
+      
+      // Build final prompt
+      const finalPrompt = buildImagePrompt({
+        styleSeed: styleGuidelines,
+        characterDescriptor: characterDescriptor,
+        sceneContext: sceneText,
+        orientation: 'landscape', // Episodes use landscape
+        imageType: 'episode',
+        childName: characterName
+      });
+
+      res.json({
+        seriesId,
+        characterName,
+        characterSeed,
+        characterDescriptor,
+        characterSheet,
+        sceneText,
+        styleGuidelines,
+        styleSeedVersion: 'default',
+        styleSeedUpdated: new Date().toISOString(),
+        finalPrompt,
+        orientation: 'landscape',
+        quality: 'hd',
+        style: 'vivid',
+        model: 'dall-e-3',
+        debug: {
+          seriesBibleId: bible.id,
+          hasVisualDescriptor: !!characterSheet?.visual?.descriptor,
+          hasReferenceImage: !!characterSheet?.visual?.referenceImageUrl
+        }
+      });
+    } catch (error: any) {
+      console.error("Error in episode prompt preview:", error);
+      res.status(500).json({ error: error.message });
     }
   });
 

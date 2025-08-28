@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Users, Gift, TrendingUp, Activity, ArrowLeft } from "lucide-react";
+import { Users, Gift, TrendingUp, Activity, ArrowLeft, Image, FlaskConical, Eye } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
@@ -166,9 +166,10 @@ export default function AdminPanel() {
       </div>
 
       <Tabs defaultValue="referrals" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="referrals">Referral Management</TabsTrigger>
           <TabsTrigger value="analytics">Analytics Debug</TabsTrigger>
+          <TabsTrigger value="qa-tools">QA Tools</TabsTrigger>
         </TabsList>
 
         <TabsContent value="referrals" className="space-y-6">
@@ -316,6 +317,98 @@ export default function AdminPanel() {
                   ))}
                 </div>
               )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="qa-tools" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FlaskConical className="w-5 h-5" />
+                Avatar Pipeline QA Tools
+              </CardTitle>
+              <CardDescription>
+                Testing tools for the Photo→Pixar character conversion pipeline
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Avatar Preview Tool */}
+              <div className="p-4 border rounded-lg hover:bg-muted transition-colors">
+                <Link href="/admin/avatar-preview">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <Image className="w-10 h-10 text-blue-500" />
+                      <div>
+                        <h3 className="font-semibold">Avatar Upload Test</h3>
+                        <p className="text-sm text-muted-foreground">
+                          Test photo upload and Pixar conversion with regeneration controls
+                        </p>
+                      </div>
+                    </div>
+                    <Button variant="outline" size="sm">
+                      Open Tool
+                    </Button>
+                  </div>
+                </Link>
+              </div>
+
+              {/* A/B Testing Tool */}
+              <div className="p-4 border rounded-lg hover:bg-muted transition-colors">
+                <Link href="/admin/avatar-ab">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <FlaskConical className="w-10 h-10 text-purple-500" />
+                      <div>
+                        <h3 className="font-semibold">Style A/B Testing</h3>
+                        <p className="text-sm text-muted-foreground">
+                          Compare different style prompts and select winning variants
+                        </p>
+                      </div>
+                    </div>
+                    <Button variant="outline" size="sm">
+                      Open Tool
+                    </Button>
+                  </div>
+                </Link>
+              </div>
+
+              {/* Episode Prompt Preview */}
+              <div className="p-4 border rounded-lg hover:bg-muted transition-colors">
+                <Link href="/admin/image-prompt">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <Eye className="w-10 h-10 text-green-500" />
+                      <div>
+                        <h3 className="font-semibold">Episode Prompt Preview</h3>
+                        <p className="text-sm text-muted-foreground">
+                          Preview and test episode image prompts with series context
+                        </p>
+                      </div>
+                    </div>
+                    <Button variant="outline" size="sm">
+                      Open Tool
+                    </Button>
+                  </div>
+                </Link>
+              </div>
+
+              {/* Information Card */}
+              <Card className="bg-muted/50">
+                <CardContent className="p-4">
+                  <div className="flex items-start gap-3">
+                    <Activity className="w-5 h-5 text-amber-500 mt-1" />
+                    <div className="text-sm">
+                      <p className="font-medium mb-1">About QA Tools</p>
+                      <p className="text-muted-foreground">
+                        These tools are designed for internal testing only and require admin authentication. 
+                        They do not affect customer flows and provide comprehensive debugging information 
+                        for the avatar generation pipeline.
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
             </CardContent>
           </Card>
         </TabsContent>

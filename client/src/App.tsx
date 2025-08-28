@@ -29,6 +29,9 @@ import TermsOfService from "@/pages/terms-of-service";
 import PrivacyPolicy from "@/pages/privacy-policy";
 import Success from "@/pages/success";
 import CancelPage from "@/pages/cancel";
+import AdminAvatarPreview from "@/pages/admin/avatar-preview";
+import AdminAvatarAB from "@/pages/admin/avatar-ab";
+import AdminImagePrompt from "@/pages/admin/image-prompt";
 import ProgressStepper from "@/components/progress-stepper";
 import Navigation from "@/components/navigation";
 import { AuthProvider } from "@/components/auth-provider";
@@ -66,6 +69,9 @@ function Router() {
           <Route path="/episodes/today" component={EpisodesToday} />
           <Route path="/referrals" component={Referrals} />
           <Route path="/admin" component={AdminPanel} />
+          <Route path="/admin/avatar-preview" component={AdminAvatarPreview} />
+          <Route path="/admin/avatar-ab" component={AdminAvatarAB} />
+          <Route path="/admin/image-prompt" component={AdminImagePrompt} />
           <Route path="/terms" component={TermsOfService} />
           <Route path="/privacy" component={PrivacyPolicy} />
           <Route path="/success" component={Success} />
