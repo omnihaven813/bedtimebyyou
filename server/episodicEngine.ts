@@ -1,9 +1,12 @@
 import { db } from './db';
 import { series, episodes, generationJobs, subscriptions, users } from '@shared/schema';
 import { eq, and, desc } from 'drizzle-orm';
-// Import from the correct service that handles story generation
-// Note: We'll implement the generateEpisodeContent function directly here
+import OpenAI from 'openai';
 import { sendSubscriptionStartedEmail, sendAdventureFinaleEmail } from './emailService';
+
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+});
 
 interface SeriesTheme {
   childName: string;
@@ -407,7 +410,9 @@ Format as a 500-word story that builds anticipation for the next episode.`;
         n: 1,
       });
       
-      illustrationUrl = imageResponse.data[0]?.url;
+      if (imageResponse.data && imageResponse.data[0]) {
+        illustrationUrl = imageResponse.data[0].url;
+      }
     } catch (imageError) {
       console.warn('Image generation failed:', imageError);
       // Continue without image
@@ -420,7 +425,7 @@ Format as a 500-word story that builds anticipation for the next episode.`;
     // For finale, extract lessons learned
     let lessonsLearned: string[] | undefined;
     if (isLastEpisode) {
-      const lessonsMatch = storyText.match(/lessons learned:?\s*(.*?)$/ims);
+      const lessonsMatch = storyText.match(/lessons learned:?\s*(.*?)$/is);
       if (lessonsMatch) {
         lessonsLearned = lessonsMatch[1]
           .split(/[•\-\n]/)
