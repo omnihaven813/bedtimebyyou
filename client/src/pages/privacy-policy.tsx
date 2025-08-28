@@ -35,6 +35,7 @@ export default function PrivacyPolicy() {
                     <li>Email address for account creation and communication</li>
                     <li>Child's name, age, and interests for story personalization</li>
                     <li>Payment information processed securely through Stripe</li>
+                    <li>Photos uploaded for character creation (with your explicit consent)</li>
                     <li>Voice recordings if you use our voice cloning features</li>
                   </ul>
                 </div>
@@ -116,9 +117,52 @@ export default function PrivacyPolicy() {
             </section>
 
             <section>
-              <h2 className="text-lg font-semibold mb-3">7. Data Retention</h2>
-              <p>
-                We retain your information as long as your account is active or as needed to provide services. You may request account deletion, though we may retain certain information for legal compliance.
+              <h2 className="text-lg font-semibold mb-3">7. Data Retention & Photo Uploads</h2>
+              <div className="space-y-3">
+                <div>
+                  <h3 className="font-medium mb-2">Photo Upload Privacy</h3>
+                  <p>When you upload photos for character creation:</p>
+                  <ul className="list-disc pl-6 space-y-1 mt-2">
+                    <li>Photos are processed securely to extract character features</li>
+                    <li>Original photos are automatically deleted after 30 days unless you opt to retain them for series continuity</li>
+                    <li>Generated character illustrations are kept with your stories</li>
+                    <li>You can request immediate deletion of your photos at any time</li>
+                    <li>We never share or display your original photos to other users</li>
+                  </ul>
+                </div>
+                
+                <div>
+                  <h3 className="font-medium mb-2">Voice Cloning Files</h3>
+                  <p>Voice recordings for cloning are:</p>
+                  <ul className="list-disc pl-6 space-y-1 mt-2">
+                    <li>Processed securely to create voice models</li>
+                    <li>Stored only as long as needed for voice generation</li>
+                    <li>Deletable at your request through account settings</li>
+                  </ul>
+                </div>
+                
+                <div>
+                  <h3 className="font-medium mb-2">General Data Retention</h3>
+                  <p>
+                    We retain your account information as long as your account is active. Story content and generated materials are kept for your access. You may request complete account and data deletion at any time.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            <section>
+              <h2 className="text-lg font-semibold mb-3">8. Your Data Rights</h2>
+              <p>You have the right to:</p>
+              <ul className="list-disc pl-6 space-y-2 mt-2">
+                <li>Access the personal information we hold about you</li>
+                <li>Request correction of inaccurate information</li>
+                <li>Request deletion of your data ("right to be forgotten")</li>
+                <li>Object to certain uses of your information</li>
+                <li>Export your data in a portable format</li>
+                <li>Withdraw consent for photo and voice data processing</li>
+              </ul>
+              <p className="mt-3">
+                To exercise these rights, please visit your <Link href="/account" className="text-primary hover:underline">account settings</Link> or contact us at privacy@bedtimebyyou.com.
               </p>
             </section>
 

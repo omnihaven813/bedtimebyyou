@@ -163,6 +163,11 @@ export const imageGenerations = pgTable("image_generations", {
     totalUsd: string;
   }>(),
   error: text("error"),
+  // Privacy and retention fields
+  consentTimestamp: timestamp("consent_timestamp"),
+  retainForSeries: boolean("retain_for_series").default(false), // User opts to keep for series continuity
+  scheduledDeletionAt: timestamp("scheduled_deletion_at"), // When raw upload will be deleted
+  deletedAt: timestamp("deleted_at"), // When image was actually deleted
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
 });
 

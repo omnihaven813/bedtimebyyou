@@ -6,6 +6,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { 
   User, 
   Download, 
@@ -17,7 +27,9 @@ import {
   Mail,
   LogOut,
   Crown,
-  Zap
+  Zap,
+  Trash2,
+  AlertTriangle
 } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -51,6 +63,7 @@ export default function Account() {
   const [, setLocation] = useLocation();
   const [showMagicLinkForm, setShowMagicLinkForm] = useState(false);
   const [email, setEmail] = useState("");
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const queryClient = useQueryClient();
 
   // Get URL parameters for auth success/error states
@@ -95,6 +108,23 @@ export default function Account() {
     onError: (error) => {
       console.error('Magic link error:', error);
       alert('Failed to send magic link. Please try again.');
+    },
+  });
+
+  // Delete account mutation
+  const deleteAccountMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest('/api/user/delete-account', {
+        method: 'DELETE',
+      });
+    },
+    onSuccess: () => {
+      alert('Your account and all associated data has been deleted.');
+      setLocation('/');
+    },
+    onError: (error) => {
+      console.error('Delete account error:', error);
+      alert('Failed to delete account. Please try again or contact support.');
     },
   });
 
@@ -379,11 +409,68 @@ export default function Account() {
                   <p>Last sign in: {new Date(account.lastSignInAt).toLocaleDateString()}</p>
                 )}
               </div>
+
+              {/* Privacy and Data Section */}
+              <Separator />
+              <div className="space-y-4">
+                <h4 className="text-sm font-medium flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 text-yellow-500" />
+                  Privacy & Data Management
+                </h4>
+                <div className="space-y-2">
+                  <p className="text-xs text-gray-600">
+                    You have full control over your data. Photos are automatically deleted after 30 days, and you can request complete data deletion at any time.
+                  </p>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setShowDeleteDialog(true)}
+                    data-testid="button-delete-account"
+                    className="w-full md:w-auto"
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Delete My Data
+                  </Button>
+                </div>
+              </div>
             </CardContent>
           </Card>
 
         </div>
       </div>
+
+      {/* Delete Account Confirmation Dialog */}
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription className="space-y-3">
+              <p>This action cannot be undone. This will permanently delete:</p>
+              <ul className="list-disc pl-5 space-y-1 text-sm">
+                <li>Your account and all login information</li>
+                <li>All generated stories and PDFs</li>
+                <li>Any uploaded photos or voice recordings</li>
+                <li>Your subscription and order history</li>
+                <li>All personal information and preferences</li>
+              </ul>
+              <p className="font-semibold text-red-600">
+                You will not be able to recover any of this data.
+              </p>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => deleteAccountMutation.mutate()}
+              className="bg-red-600 hover:bg-red-700"
+              data-testid="button-confirm-delete"
+              disabled={deleteAccountMutation.isPending}
+            >
+              {deleteAccountMutation.isPending ? 'Deleting...' : 'Yes, Delete Everything'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

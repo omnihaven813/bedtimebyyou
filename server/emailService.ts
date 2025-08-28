@@ -240,6 +240,62 @@ export async function sendAdventureFinaleEmail(
 }
 
 /**
+ * Send account deletion confirmation email
+ */
+export async function sendAccountDeletionConfirmation(toEmail: string): Promise<boolean> {
+  const template: EmailTemplate = {
+    to: toEmail,
+    subject: 'Your Bedtime by You Account Has Been Deleted',
+    html: `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <style>
+            ${getEmailStyles()}
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <div class="header">
+              <div class="logo">
+                <h1>Bedtime by You</h1>
+              </div>
+              <p>Account Deletion Confirmation</p>
+            </div>
+            <div class="content">
+              <h2>Your Account Has Been Deleted</h2>
+              
+              <p>This confirms that your Bedtime by You account and all associated data has been permanently deleted, including:</p>
+              
+              <ul style="text-align: left; display: inline-block; padding-left: 20px;">
+                <li>All generated stories and PDFs</li>
+                <li>Uploaded photos and voice recordings</li>
+                <li>Personal information and preferences</li>
+                <li>Order and subscription history</li>
+              </ul>
+              
+              <p>This action cannot be undone. If you wish to use our service again in the future, you'll need to create a new account.</p>
+              
+              <p>Thank you for being part of the Bedtime by You family. We hope we brought magical moments to your child's bedtime routine.</p>
+              
+              <p>If you have any questions or didn't request this deletion, please contact us immediately at support@bedtimebyyou.com.</p>
+              
+              <p>Sweet dreams,</p>
+              <p>The Bedtime by You Team</p>
+            </div>
+            <div class="footer">
+              <p>© 2025 Bedtime by You. Making bedtime magical, one story at a time.</p>
+            </div>
+          </div>
+        </body>
+      </html>
+    `
+  };
+  
+  return sendEmail(template);
+}
+
+/**
  * Core email sending function
  */
 async function sendEmail(template: EmailTemplate): Promise<boolean> {

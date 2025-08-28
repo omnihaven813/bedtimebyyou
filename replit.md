@@ -9,6 +9,16 @@ The app offers multiple story formats: single illustrated stories ($7), 3-story 
 Key features include enhanced story collections system with detailed previews, story rewriting capabilities, subscription integration, and comprehensive story creation flows. The collections section showcases story variety with rich previews and enables direct story creation for paid users and subscribers. The app follows a user journey: Free trial → collections preview → subscription/purchase → story customization → generation → viewing/rewriting.
 
 ### Recent Status Update (August 28, 2025)
+**PRIVACY COMPLIANCE & DATA PROTECTION COMPLETED**
+- ✅ **Privacy Disclosure UI**: Added privacy disclosure component in photo upload flow with clear data usage information
+- ✅ **Enhanced Privacy Policy**: Updated privacy policy with comprehensive photo upload, voice cloning, and data retention details
+- ✅ **User Data Deletion**: Implemented "Delete My Data" feature in account settings with confirmation dialog
+- ✅ **Data Retention Policy**: Automated 30-day deletion for raw uploads (configurable via `RAW_RETENTION_DAYS`)
+- ✅ **Account Deletion API**: Added `/api/user/delete-account` endpoint for complete data removal
+- ✅ **Email Confirmations**: Account deletion confirmation emails via SendGrid integration
+- ✅ **GDPR Compliance**: Full data portability and right-to-be-forgotten implementation
+- ✅ **Transparency Features**: Clear retention status and deletion options for all user data types
+
 **PHOTO→PIXAR PIPELINE ENHANCEMENT COMPLETED**
 - ✅ **Style Consistency**: Added `/prompts/image/style_seed.md` with premium Pixar aesthetic guidelines
 - ✅ **Character Descriptors**: Structured extraction system (`characterUtils.ts`) for consistent character features

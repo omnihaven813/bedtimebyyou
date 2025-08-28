@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Upload, Image, Sparkles, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import PrivacyDisclosure from "@/components/privacy-disclosure";
 
 interface PhotoUploadProps {
   onPhotoProcessed: (pixarImageUrl: string, characterAnalysis?: string) => void;
@@ -129,6 +130,13 @@ IMPORTANT: Create a clean illustration with NO TEXT, NO WORDS, NO LETTERS, and N
             <Sparkles className="h-3 w-3" />
             <strong>Note:</strong> This only creates your character. You'll still need to complete the form and click "Generate Free Story" to create your story.
           </p>
+        </div>
+        {/* Privacy Disclosure */}
+        <div className="mt-3">
+          <PrivacyDisclosure 
+            compact={true} 
+            showRetentionOption={true}
+          />
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
