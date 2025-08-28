@@ -1297,19 +1297,40 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
         try {
           console.log(`Generating multi-page illustrations for order ${order.id}`);
           
-          // Enhanced illustration prompts with no-text emphasis and quality improvements
+          // Enhanced illustration prompts with character-specific details and scene-based activities
+          let baseCharacterDescription = characterDescription;
+          
+          // If we have character customization data, use specific details for consistency
+          if (order.characterImage || order.skinTone || order.hairColor || order.eyeColor) {
+            baseCharacterDescription = `A ${order.age}-year-old child with ${order.skinTone || 'medium'} skin tone, ${order.hairColor || 'brown'} hair, and ${order.eyeColor || 'brown'} eyes`;
+          }
+          
+          // Generate activity-specific scene descriptions based on interests
+          const getActivityDescription = (interests: string) => {
+            const interestsLower = interests.toLowerCase();
+            if (interestsLower.includes('golf')) return 'playing golf on a magical course, holding a golf club';
+            if (interestsLower.includes('soccer')) return 'kicking a colorful soccer ball, in soccer gear';
+            if (interestsLower.includes('art')) return 'painting on an easel with magical floating colors';
+            if (interestsLower.includes('dinosaur')) return 'exploring with friendly dinosaurs in a prehistoric landscape';
+            if (interestsLower.includes('unicorn')) return 'riding or playing with sparkling unicorns in an enchanted forest';
+            if (interestsLower.includes('music')) return 'playing musical instruments with magical notes floating around';
+            if (interestsLower.includes('dance')) return 'dancing gracefully with sparkles and motion lines';
+            if (interestsLower.includes('cooking')) return 'cooking in a magical kitchen with floating ingredients';
+            return `engaging in magical activities related to ${interests}`;
+          };
+          
           const illustrationPrompts = [
-            `CLEAN PIXAR-STYLE ILLUSTRATION: Opening scene featuring ${characterDescription} beginning their magical adventure with ${order.interests}. High-quality Pixar 3D animation style with vibrant colors, perfect centering, professional children's book quality. ABSOLUTELY NO TEXT, NO WORDS, NO LETTERS anywhere in the image. Pure visual storytelling only.`,
-            `PRISTINE CHILDREN'S BOOK ART: Adventure moment with ${characterDescription} exploring and discovering something wonderful related to ${order.interests}. Whimsical Pixar animation style, bright engaging colors, crystal clear quality. CRITICAL: NO TEXT OR WRITING anywhere in the illustration - focus purely on visual narrative.`,
-            `HIGH-QUALITY PIXAR SCENE: ${characterDescription} facing a gentle challenge or learning something new in their adventure. Encouraging and positive Pixar animation style with smooth 3D rendering. IMPORTANT: Create a clean illustration with NO TEXT, NO LABELS, NO WORDS - only beautiful visual storytelling.`,
-            `PREMIUM STORYBOOK ILLUSTRATION: ${characterDescription} succeeding and helping others in a heartwarming moment. Professional Pixar-style children's book illustration with perfect composition. ESSENTIAL: NO TEXT OR WRITING anywhere - pure visual excellence only.`,
-            `PEACEFUL BEDTIME SCENE: ${characterDescription} settling down peacefully after their adventure, cozy and calm atmosphere perfect for bedtime. Warm Pixar animation style with soft lighting. MANDATORY: Completely text-free illustration - no words, letters, or writing anywhere.`
+            `CLEAN PIXAR-STYLE ILLUSTRATION: Opening scene featuring ${baseCharacterDescription} beginning their magical adventure, ${getActivityDescription(order.interests)}. High-quality Pixar 3D animation style with vibrant colors, perfect centering, professional children's book quality. ABSOLUTELY NO TEXT, NO WORDS, NO LETTERS anywhere in the image. Pure visual storytelling only.`,
+            `PRISTINE CHILDREN'S BOOK ART: Adventure moment with ${baseCharacterDescription} actively ${getActivityDescription(order.interests)} while exploring and discovering something wonderful. Whimsical Pixar animation style, bright engaging colors, crystal clear quality. CRITICAL: NO TEXT OR WRITING anywhere in the illustration - focus purely on visual narrative.`,
+            `HIGH-QUALITY PIXAR SCENE: ${baseCharacterDescription} ${getActivityDescription(order.interests)} while facing a gentle challenge or learning something new. Encouraging and positive Pixar animation style with smooth 3D rendering. IMPORTANT: Create a clean illustration with NO TEXT, NO LABELS, NO WORDS - only beautiful visual storytelling.`,
+            `PREMIUM STORYBOOK ILLUSTRATION: ${baseCharacterDescription} succeeding and helping others while ${getActivityDescription(order.interests)} in a heartwarming moment. Professional Pixar-style children's book illustration with perfect composition. ESSENTIAL: NO TEXT OR WRITING anywhere - pure visual excellence only.`,
+            `PEACEFUL BEDTIME SCENE: ${baseCharacterDescription} settling down peacefully after their adventure, cozy and calm atmosphere perfect for bedtime. Warm Pixar animation style with soft lighting. MANDATORY: Completely text-free illustration - no words, letters, or writing anywhere.`
           ];
 
-          // Generate enhanced cover illustration
+          // Generate enhanced cover illustration with character-specific details
           const coverResponse = await openai.images.generate({
             model: "dall-e-3",
-            prompt: `PREMIUM STORYBOOK COVER: Beautiful Pixar-style illustration featuring ${characterDescription} with ${order.interests}. Magical, inviting, high-quality 3D animation style perfect for children's bedtime stories. Professional book cover quality with vibrant colors and perfect centering. CRITICAL REQUIREMENT: NO TEXT, NO WORDS, NO LETTERS, NO TITLE anywhere in the image. Create a completely clean visual-only illustration that speaks through beautiful imagery alone.`,
+            prompt: `PREMIUM STORYBOOK COVER: Beautiful Pixar-style illustration featuring ${baseCharacterDescription} ${getActivityDescription(order.interests)}. Magical, inviting, high-quality 3D animation style perfect for children's bedtime stories. Professional book cover quality with vibrant colors and perfect centering. CRITICAL REQUIREMENT: NO TEXT, NO WORDS, NO LETTERS, NO TITLE anywhere in the image. Create a completely clean visual-only illustration that speaks through beautiful imagery alone.`,
             n: 1,
             size: "1024x1024",
             quality: "hd",
@@ -1442,31 +1463,59 @@ RULES:
       // Fallback content if OpenAI returns empty
       const finalStoryContent = storyContent || `**${trial.childName}'s Magical Adventure**\n\nOnce upon a time, there was a wonderful child named ${trial.childName} who loved ${trial.interests}. Every day brought new adventures and joy.\n\n*This is a preview - unlock the full magical story!*`;
       
-      // Use existing character preview image if available, otherwise generate new one
+      // Generate a story-specific illustration with the character in scene
       let trialIllustration = null;
       
-      if (trial.characterImage) {
-        // Use the character preview image that was already generated
-        trialIllustration = trial.characterImage;
-        console.log(`Using existing character preview image for trial ${trial.id}`);
-      } else {
-        // Generate a new illustration only if no character preview exists
-        try {
-          console.log(`Generating sample illustration for trial ${trial.id}`);
-          const illustrationPrompt = `Beautiful children's book illustration: ${characterDescription} in a magical setting with ${trial.interests}, whimsical and heartwarming, Pixar animation style, bright colors, perfect for bedtime stories`;
-          
-          const imageResponse = await openai.images.generate({
-            model: "dall-e-3",
-            prompt: illustrationPrompt,
-            n: 1,
-            size: "1024x1024",
-            quality: "standard",
-          });
+      try {
+        console.log(`Generating story scene illustration for trial ${trial.id}`);
+        
+        // Create a detailed scene-based prompt that includes character details and story activity
+        let illustrationPrompt = `Beautiful children's book illustration in Pixar animation style: `;
+        
+        if (trial.characterImage) {
+          // If we have character customization, use those specific details
+          illustrationPrompt += `A ${trial.age}-year-old child with ${trial.skinTone || 'medium'} skin tone, ${trial.hairColor || 'brown'} hair, and ${trial.eyeColor || 'brown'} eyes`;
+        } else {
+          // Fallback to general character description
+          illustrationPrompt += characterDescription;
+        }
+        
+        // Add story-specific action and scene based on the generated content
+        const storyPreview = storyContent.slice(0, 200).toLowerCase();
+        
+        if (trial.interests?.toLowerCase().includes('golf')) {
+          illustrationPrompt += ` playing golf on a magical flower-filled golf course, holding a golf club, with friendly forest animals watching, bright sunny day`;
+        } else if (trial.interests?.toLowerCase().includes('soccer')) {
+          illustrationPrompt += ` playing soccer in a magical field, kicking a colorful soccer ball, with teammates cheering in the background`;
+        } else if (trial.interests?.toLowerCase().includes('art')) {
+          illustrationPrompt += ` creating magical artwork, painting on an easel with colorful paints floating in the air around them`;
+        } else if (trial.interests?.toLowerCase().includes('dinosaur')) {
+          illustrationPrompt += ` exploring a magical land with friendly colorful dinosaurs, adventure scene with prehistoric plants`;
+        } else if (trial.interests?.toLowerCase().includes('unicorn')) {
+          illustrationPrompt += ` in a magical forest with sparkling unicorns, rainbow colors and fairy lights in the trees`;
+        } else {
+          // Generic magical activity scene
+          illustrationPrompt += ` in a magical adventure scene related to ${trial.interests}, surrounded by whimsical elements`;
+        }
+        
+        illustrationPrompt += `, whimsical and heartwarming, bright magical colors, perfect for bedtime stories, high quality children's book art style`;
+        
+        const imageResponse = await openai.images.generate({
+          model: "dall-e-3",
+          prompt: illustrationPrompt,
+          n: 1,
+          size: "1024x1024",
+          quality: "standard",
+        });
 
-          trialIllustration = imageResponse.data?.[0]?.url || null;
-          console.log(`Sample illustration generated for trial ${trial.id}`);
-        } catch (illustrationError: any) {
-          console.log(`Sample illustration failed for trial ${trial.id}:`, illustrationError.message);
+        trialIllustration = imageResponse.data?.[0]?.url || null;
+        console.log(`Story scene illustration generated for trial ${trial.id}`);
+      } catch (illustrationError: any) {
+        console.log(`Story scene illustration failed for trial ${trial.id}:`, illustrationError.message);
+        // Fallback to character preview image if scene generation fails
+        if (trial.characterImage) {
+          trialIllustration = trial.characterImage;
+          console.log(`Falling back to character preview image for trial ${trial.id}`);
         }
       }
 
