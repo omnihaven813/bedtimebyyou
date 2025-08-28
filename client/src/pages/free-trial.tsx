@@ -39,6 +39,9 @@ export default function FreeTrial() {
     hairStyle: form.watch('hairStyle'),
     eyeColor: form.watch('eyeColor'),
     characterImage: form.watch('characterImage'),
+    visualDescriptor: form.watch('visualDescriptor'),
+    characterSeed: form.watch('characterSeed'),
+    descriptorJson: form.watch('descriptorJson'),
   });
 
   const handleCharacterCustomizationChange = (newCustomization: any) => {
@@ -48,6 +51,9 @@ export default function FreeTrial() {
     form.setValue('hairStyle', newCustomization.hairStyle);
     form.setValue('eyeColor', newCustomization.eyeColor);
     form.setValue('characterImage', newCustomization.characterImage);
+    form.setValue('visualDescriptor', newCustomization.visualDescriptor);
+    form.setValue('characterSeed', newCustomization.characterSeed);
+    form.setValue('descriptorJson', newCustomization.descriptorJson);
   };
 
   const onSubmit = async (data: FreeTrialData) => {

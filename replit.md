@@ -1,6 +1,14 @@
 ## Bedtime by You - Personalized Bedtime Story Generator
 
 ### Recent Status Update (August 28, 2025)
+**PHOTO UPLOAD CHARACTER CONSISTENCY FIX COMPLETED**
+- ✅ **Photo Upload Fixed**: Multipart form data properly handled for image uploads
+- ✅ **Character Data Flow**: Visual descriptor, character seed, and descriptor JSON now passed from photo upload through story generation
+- ✅ **Component Updates**: PhotoUpload, CharacterCustomization, and FreeTrial components updated to handle full character data
+- ✅ **Backend Consistency**: Free trial generation now uses exact character data from photo upload for story and illustration
+- ✅ **Schema Updates**: Added visualDescriptor, characterSeed, descriptorJson to freeTrialSchema for data persistence
+- ✅ **Prompt Enhancement**: Image prompts now include strong character matching directives and consistency seeds
+
 **FREE SAMPLE IMAGE CONSISTENCY COMPLETED**
 - ✅ **Character Consistency**: Sample illustrations now use same visual descriptor as story text
 - ✅ **Data Persistence**: Saves visualDescriptor, descriptorJson, avatarUrl for character reuse

@@ -95,21 +95,32 @@ export function buildSampleImagePrompt(params: {
   age: number;
   interests: string;
   storyContent?: string;
+  characterSeed?: string;
 }): string {
   const styleSeed = loadStyleSeed();
   
   // Extract or build scene snippet
   const scene = params.sceneSnippet || extractSceneSnippet(params.storyContent || '', params.interests);
   
+  // If we have a character seed, add consistency directive
+  const consistencyDirective = params.characterSeed 
+    ? `\nCONSISTENCY SEED: ${params.characterSeed}\nMUST EXACTLY MATCH the previously generated character with this seed.`
+    : '';
+  
   // Build the complete prompt
   const prompt = `${styleSeed}
 
 CHARACTER: ${params.age}-year-old child with ${params.visualDescriptor}
 NAME: ${params.childName}
-SCENE: ${scene}
+SCENE: ${scene}${consistencyDirective}
 
-IMPORTANT RULES:
-- Focus on the child character with clear facial features matching the visual descriptor
+CRITICAL CHARACTER MATCHING RULES:
+- EXACT MATCH REQUIRED: Every detail from the visual descriptor MUST be precisely reproduced
+- Hair: EXACT color (${params.visualDescriptor.match(/(\w+) hair/)?.[1] || 'specified'}) and style as described
+- Eyes: EXACT color (${params.visualDescriptor.match(/(\w+) eyes/)?.[1] || 'specified'}) as described
+- Skin: EXACT tone as described in the visual descriptor
+- Outfit: EXACT colors and style as described
+- This is the SAME CHARACTER from any previous images - maintain perfect consistency
 - Pixar-inspired 3D animation style with expressive, friendly face
 - Soft, warm lighting that highlights the character
 - Clean, uncluttered composition suitable for young children

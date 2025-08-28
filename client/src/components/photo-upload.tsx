@@ -6,7 +6,12 @@ import { useToast } from "@/hooks/use-toast";
 import PrivacyDisclosure from "@/components/privacy-disclosure";
 
 interface PhotoUploadProps {
-  onPhotoProcessed: (pixarImageUrl: string, characterAnalysis?: string) => void;
+  onPhotoProcessed: (pixarImageUrl: string, characterData: {
+    characterAnalysis?: string;
+    visualDescriptor?: string;
+    characterSeed?: string;
+    descriptorJson?: any;
+  }) => void;
   childName?: string;
   className?: string;
 }
@@ -88,7 +93,12 @@ IMPORTANT: Create a clean illustration with NO TEXT, NO WORDS, NO LETTERS, and N
 
       const data = await response.json();
       setProcessedImage(data.pixarImageUrl);
-      onPhotoProcessed(data.pixarImageUrl, data.characterAnalysis);
+      onPhotoProcessed(data.pixarImageUrl, {
+        characterAnalysis: data.characterAnalysis,
+        visualDescriptor: data.visualDescriptor,
+        characterSeed: data.characterSeed,
+        descriptorJson: data.descriptorJson
+      });
       
       toast({
         title: "Character Created!",

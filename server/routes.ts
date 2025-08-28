@@ -1840,16 +1840,31 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
   async function generateFreeTrialAsync(trial: any) {
     try {
       console.log(`Generating free trial story for ${trial.id}`);
+      console.log('Trial has photo-based character data:', {
+        hasCharacterImage: !!trial.characterImage,
+        hasVisualDescriptor: !!trial.visualDescriptor,
+        hasCharacterSeed: !!trial.characterSeed,
+        hasDescriptorJson: !!trial.descriptorJson
+      });
       
       // Import quality module
       const { buildVisualDescriptor, validateSampleQuality } = await import('../lib/quality');
       
-      // Build visual descriptor from traits or avatar
+      // Use character data from photo upload if available, otherwise build from traits
       let visualDescriptor = '';
       let descriptorJson = null;
-      if (trial.avatarDescriptor) {
+      let characterSeed = '';
+      
+      if (trial.visualDescriptor && trial.characterSeed) {
+        // Use the exact character data from photo upload for consistency
+        console.log('Using photo-based character data for consistency');
+        visualDescriptor = trial.visualDescriptor;
+        descriptorJson = trial.descriptorJson;
+        characterSeed = trial.characterSeed;
+      } else if (trial.avatarDescriptor) {
         // Use avatar descriptor if available
         visualDescriptor = trial.avatarDescriptor;
+        characterSeed = trial.id.substring(0, 16);
       } else {
         // Build from individual traits
         visualDescriptor = buildVisualDescriptor({
@@ -1859,6 +1874,8 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
           eyeColor: trial.eyeColor,
           outfit: trial.outfit || 'colorful outfit'
         });
+        
+        characterSeed = trial.id.substring(0, 16);
         
         // Build structured descriptor JSON
         if (trial.skinTone || trial.hairColor || trial.eyeColor) {
@@ -1890,7 +1907,7 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
       trial.visualDescriptor = visualDescriptor;
       trial.descriptorJson = descriptorJson;
       trial.avatarUrl = trial.characterImage || undefined;
-      trial.characterSeed = trial.id.substring(0, 16); // Use trial ID for deterministic seed
+      trial.characterSeed = characterSeed;
       
       // Update the in-memory trial
       freeTrials.set(trial.id, trial);
@@ -1988,9 +2005,12 @@ RULES:
         // Import sample image prompt builder
         const { buildSampleImagePrompt, generateDeterministicSeed } = await import('../lib/sample_image_prompt');
         
-        // Use the trial's saved character data
+        // Use the exact same character data for consistency
         const visualDesc = trial.visualDescriptor || visualDescriptor;
-        const seed = trial.characterSeed || generateDeterministicSeed(trial.childName, trial.id);
+        const seed = characterSeed; // Use the same seed that was used for the character
+        
+        console.log(`Using character seed for illustration: ${seed}`);
+        console.log(`Using visual descriptor: ${visualDesc}`);
         
         // Build the illustration prompt using consistent character
         const illustrationPrompt = buildSampleImagePrompt({
@@ -1998,7 +2018,8 @@ RULES:
           childName: trial.childName,
           age: trial.age,
           interests: trial.interests,
-          storyContent: storyContent
+          storyContent: storyContent,
+          characterSeed: seed // Pass the seed for consistency
         });
 
         

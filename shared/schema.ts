@@ -441,6 +441,9 @@ export const freeTrialSchema = z.object({
   eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
   characterImage: z.string().optional(),
   characterAnalysis: z.string().optional(), // Detailed analysis from photo upload
+  visualDescriptor: z.string().optional(), // Visual descriptor for character consistency
+  characterSeed: z.string().optional(), // Seed for consistent character generation
+  descriptorJson: z.any().optional(), // Structured descriptor JSON
 });
 
 export const voiceCloneSchema = z.object({

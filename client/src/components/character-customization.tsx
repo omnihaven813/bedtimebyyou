@@ -15,6 +15,9 @@ interface CharacterCustomization {
   eyeColor?: string;
   characterImage?: string;
   characterAnalysis?: string;
+  visualDescriptor?: string;
+  characterSeed?: string;
+  descriptorJson?: any;
 }
 
 interface CharacterCustomizationProps {
@@ -159,11 +162,19 @@ export default function CharacterCustomizationComponent({
     return options.find(option => option.value === value);
   };
 
-  const handlePhotoProcessed = (pixarImageUrl: string, characterAnalysis?: string) => {
+  const handlePhotoProcessed = (pixarImageUrl: string, characterData: {
+    characterAnalysis?: string;
+    visualDescriptor?: string;
+    characterSeed?: string;
+    descriptorJson?: any;
+  }) => {
     const updated = { 
       ...customization, 
       characterImage: pixarImageUrl,
-      characterAnalysis: characterAnalysis || undefined
+      characterAnalysis: characterData.characterAnalysis,
+      visualDescriptor: characterData.visualDescriptor,
+      characterSeed: characterData.characterSeed,
+      descriptorJson: characterData.descriptorJson
     };
     setCustomization(updated);
     if (onChange) {
