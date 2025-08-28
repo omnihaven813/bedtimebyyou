@@ -350,6 +350,7 @@ export default function CharacterCustomizationComponent({
                 </div>
                 <p className="text-gray-300 text-sm">Character preview generated!</p>
                 <Button
+                  type="button"
                   onClick={generatePreview}
                   disabled={isGeneratingPreview || !childName}
                   className="bg-purple-600 hover:bg-purple-700 text-white text-xs"
@@ -369,6 +370,7 @@ export default function CharacterCustomizationComponent({
                   <User className="h-16 w-16 text-gray-400" />
                 </div>
                 <Button
+                  type="button"
                   onClick={generatePreview}
                   disabled={isGeneratingPreview || !childName || (!customization.skinTone && !customization.hairColor && !customization.eyeColor)}
                   className="bg-purple-600 hover:bg-purple-700 text-white"

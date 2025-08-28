@@ -140,6 +140,7 @@ IMPORTANT: Create a clean illustration with NO TEXT, NO WORDS, NO LETTERS, and N
               Upload a clear photo of your child
             </p>
             <Button
+              type="button"
               onClick={handleUploadClick}
               className="btn-secondary"
               data-testid="button-upload-photo"
@@ -178,6 +179,7 @@ IMPORTANT: Create a clean illustration with NO TEXT, NO WORDS, NO LETTERS, and N
             </div>
             <div className="flex gap-2 justify-center">
               <Button
+                type="button"
                 onClick={processToPixarStyle}
                 disabled={isProcessing}
                 className="btn-primary"
@@ -196,6 +198,7 @@ IMPORTANT: Create a clean illustration with NO TEXT, NO WORDS, NO LETTERS, and N
                 )}
               </Button>
               <Button
+                type="button"
                 onClick={resetUpload}
                 variant="outline"
                 className="border-gray-600 text-gray-300 hover:bg-gray-700"
