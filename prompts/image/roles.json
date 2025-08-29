@@ -1,7 +1,11 @@
 {
-  "cover": "Pixar-style portrait of {{childName}} with {{visualDescriptor}}. Head-and-shoulders close-up, expressive face, warm smile. Background softly blurred, dreamy lighting. No text.",
-  "lifestyle": "Pixar-style illustration of {{childName}} with {{visualDescriptor}}. Scene: {{sceneSnippet}}. Full body or ¾ view, playful action, environment/props. Cinematic, soft whimsical lighting. No text.",
-  "conflict": "Pixar-style illustration of {{childName}} with {{visualDescriptor}}. Scene: safe conflict moment (e.g., ball stuck, toy missing, silly obstacle). Determined/curious expression, props show challenge. No text.",
-  "resolution": "Pixar-style illustration of {{childName}} with {{visualDescriptor}}. Scene: solving the problem with kindness, courage, patience, or gratitude. Joyful body language; environment reflects harmony. Soft glow. No text.",
-  "drift": "Pixar-style illustration of {{childName}} with {{visualDescriptor}}. Scene: cozy nighttime wind-down (relaxing, stars, lamp light). Calm and peaceful. Warm pastel palette. No text."
+  "cover": "Pixar-style portrait of {{childName}} with {{visualDescriptor}}. Head-and-shoulders close-up, expressive face, warm smile. Background softly blurred, dreamy lighting. Style: 3D animation, child-friendly, magical atmosphere. No text.",
+  
+  "lifestyle": "Pixar-style illustration of {{childName}} with {{visualDescriptor}}. Scene: {{sceneSnippet}}. Full body or ¾ view, playful action, environment/props showing the activity. Cinematic composition, soft whimsical lighting, rich colors. Style: 3D animation, detailed background. No text.",
+  
+  "conflict": "Pixar-style illustration of {{childName}} with {{visualDescriptor}}. Scene: safe conflict moment (e.g., ball stuck in tree, toy missing, silly obstacle, puzzle to solve). Determined/curious expression, props clearly show the challenge. Style: 3D animation, encouraging mood, problem-solving focus. No text.",
+  
+  "resolution": "Pixar-style illustration of {{childName}} with {{visualDescriptor}}. Scene: solving the problem with kindness, courage, patience, or gratitude. Joyful body language, success pose, environment reflects harmony and accomplishment. Soft glow, warm lighting. Style: 3D animation, triumphant mood. No text.",
+  
+  "drift": "Pixar-style illustration of {{childName}} with {{visualDescriptor}}. Scene: cozy nighttime wind-down (relaxing by campfire, looking at stars, soft lamp light, peaceful bedroom). Calm and peaceful expression. Warm pastel palette, sleepy atmosphere. Style: 3D animation, bedtime mood. No text."
 }
