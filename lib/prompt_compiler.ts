@@ -67,9 +67,24 @@ Create a safe, age-appropriate adventure with a gentle life lesson.`;
 
     // Add sample-specific directive
     if (type === 'sample') {
-      const sampleDirective = `\n\nThis is a Free Sample teaser. Target ~180–220 words. Mention the child's name ≥4 times.
-Weave at least 2 visual details from Character Visuals. Include a small, safe conflict and a cozy resolution.
-End with: "The End. To be continued…"`;
+      const sampleDirective = `\n\n**FREE SAMPLE TEASER REQUIREMENTS:**
+Write a miniature but complete story for ${variables.childName}, age ${variables.age}.
+
+**Strict Constraints:**
+- Word count: 180-220 words (no more, no less)
+- Mention "${variables.childName}" at least 4 times naturally
+- Weave at least 2 visual details from Character Visuals naturally (no lists)
+- Include a small, safe conflict (lost item, tricky puzzle, helping someone)
+- Provide a cozy resolution that shows growth
+- End with EXACTLY: "The End. To be continued..."
+
+**Quality Standards:**
+- Use master children's author prose with warm, imaginative language
+- Age-appropriate vocabulary for ${variables.age}-year-old
+- Include sensory details and gentle emotions
+- Make it feel complete yet tantalizingly brief
+
+Create a delightful teaser that showcases the full story quality.`;
       
       return {
         system: systemPrompt,

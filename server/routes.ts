@@ -2029,8 +2029,9 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
       // Update the in-memory trial
       freeTrials.set(trial.id, trial);
       
-      // Use enhanced model routing for master children's author quality
-      const selectedModel = getTextModelFor('sample');
+      // Force GPT-5 usage for samples (no fallback to DEFAULT model)
+      const selectedModel = process.env.MODEL_TEXT_PROSE || 'gpt-5-mini';
+      console.log(`[SAMPLE] Using model ${selectedModel} for sample generation (trial ${trial.id})`);
       
       // Compile story prompt using new template system (returns system and user messages)
       const storyPrompts = compileStoryPrompt('sample', {
@@ -2064,9 +2065,9 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
         { role: "user" as const, content: storyPrompts.user }
       ];
       
-      const storyResponse = await openai.chat.completions.create(
-        createOpenAIParams(selectedModel, messages, 500, 0.8)
-      );
+      const apiParams = createOpenAIParams(selectedModel, messages, 5000, 0.8); // GPT-5 needs ~3000 for reasoning + story
+      console.log(`[SAMPLE] OpenAI API params:`, JSON.stringify(apiParams, null, 2));
+      const storyResponse = await openai.chat.completions.create(apiParams);
 
       console.log(`Full API response for ${trial.id}:`, JSON.stringify(storyResponse, null, 2));
 
@@ -2096,9 +2097,13 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
       
       console.log(`Enhanced quality check for ${trial.id}:`, qualityCheck);
       
+      // Track retry count
+      let retryCount = 0;
+      
       // If quality issues, retry once with enhanced directive
       if (!qualityCheck.valid && (qualityCheck.visualMentions < 2 || !qualityCheck.hasLifeLesson || !qualityCheck.hasProperEnding || !hasConflict)) {
         console.log(`Retrying story generation for ${trial.id} - quality issues:`, qualityCheck.issues);
+        retryCount++;
         
         const retryUserPrompt = storyPrompts.user + `\n\nREVISION REQUIRED: Tighten to age-appropriate length (${wordRange.min}-${wordRange.max} words); include safe conflict and 2 visual details; bedtime cadence; end with "The End. To be continued..."`;
         
@@ -2108,7 +2113,7 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
         ];
         
         const retryResponse = await openai.chat.completions.create(
-          createOpenAIParams(selectedModel, retryMessages, 500, 0.8)
+          createOpenAIParams(selectedModel, retryMessages, 5000, 0.8) // GPT-5 needs ~3000 for reasoning + story
         );
         
         storyContent = retryResponse.choices[0]?.message?.content || storyContent;
@@ -2142,8 +2147,38 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
       console.log(`Story content length: ${storyContent.length}`);
       console.log(`Story preview: ${storyContent.substring(0, 100)}`);
       
-      // Fallback content if OpenAI returns empty
-      const finalStoryContent = storyContent || `**${trial.childName}'s Magical Adventure**\n\nOnce upon a time, there was a wonderful child named ${trial.childName} who loved ${trial.interests}. Every day brought new adventures and joy.\n\n*This is a preview - unlock the full magical story!*`;
+      // Never use fallback text - retry if GPT-5 fails or returns empty
+      if (!storyContent || storyContent.length < 100) {
+        console.error(`[SAMPLE] GPT-5 returned empty/insufficient content for trial ${trial.id}, retrying once...`);
+        retryCount++;
+        
+        // Retry with the same compiled prompt
+        const retryMessages = [
+          { role: "system" as const, content: storyPrompts.system },
+          { role: "user" as const, content: storyPrompts.user + "\n\nIMPORTANT: Generate a complete 180-220 word story with safe conflict and cozy ending." }
+        ];
+        
+        try {
+          const retryResponse = await openai.chat.completions.create(
+            createOpenAIParams(selectedModel, retryMessages, 5000, 0.8) // GPT-5 needs ~3000 for reasoning + story
+          );
+          storyContent = retryResponse.choices[0]?.message?.content || '';
+          console.log(`[SAMPLE] Retry response length: ${storyContent.length}`);
+        } catch (retryError) {
+          console.error(`[SAMPLE] GPT-5 retry also failed for trial ${trial.id}:`, retryError);
+        }
+        
+        // If still no content after retry, mark as error
+        if (!storyContent || storyContent.length < 100) {
+          trial.status = "error";
+          trial.error = "Story generation temporarily unavailable. Please try again in a moment.";
+          freeTrials.set(trial.id, trial);
+          console.error(`[SAMPLE] Failed to generate story after retry for trial ${trial.id}`);
+          return;
+        }
+      }
+      
+      const finalStoryContent = storyContent;
       
       // Generate a story-specific illustration with the character in scene
       let trialIllustration = null;
@@ -2209,19 +2244,22 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
       trial.storyContent = finalStoryContent;
       trial.illustrationUrl = trialIllustration;
       trial.status = "completed";
+      trial.retryCount = retryCount;
       freeTrials.set(trial.id, trial);
 
       console.log(`Free trial story generation completed for ${trial.id}`);
     } catch (error: any) {
       console.error(`Error generating free trial story for ${trial.id}:`, error);
       
-      // If OpenAI is unavailable (quota exceeded, etc), provide a fallback story
+      // Never use fallback story - mark as error and inform user
       if (error.code === 'insufficient_quota' || error.status === 429 || error.code === 'rate_limit_exceeded') {
-        console.log(`Using fallback story for ${trial.id} due to API quota limit`);
-        trial.storyContent = generateFallbackStory(trial);
-        trial.status = "completed";
+        console.error(`[SAMPLE] API quota limit for trial ${trial.id}`);
+        trial.status = "error";
+        trial.error = "Service temporarily unavailable due to high demand. Please try again later.";
       } else {
-        trial.status = "failed";
+        trial.status = "error";
+        trial.error = "Story generation failed. Please try again.";
+        console.error(`[SAMPLE] Error details:`, error.message);
       }
       freeTrials.set(trial.id, trial);
     }
@@ -4086,25 +4124,26 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         return res.status(400).json({ error: 'orderId parameter is required' });
       }
       
-      const { validateStoryQuality } = await import('../lib/quality');
+      const { validateStoryQuality, detectConflict } = await import('../lib/quality');
       const { getTextModelFor, loadSystemPrompt, createStoryPrompt, getSampleWordCountRange, getWordCountRange } = await import('../lib/model_routing');
+      const { compileStoryPrompt } = await import('../lib/prompt_compiler');
       
       // Check if it's a free trial
       const trial = freeTrials.get(orderId);
       if (trial) {
-        const modelUsed = getTextModelFor('sample');
-        const systemPrompt = loadSystemPrompt('story');
+        // Force GPT-5 for samples
+        const modelUsed = process.env.MODEL_TEXT_PROSE || 'gpt-5-mini';
         
-        // Recreate the prompt that was used
-        const compiledPrompt = createStoryPrompt({
-          systemPrompt,
+        // Recreate the prompt using the new compiler
+        const prompts = compileStoryPrompt('sample', {
           childName: trial.childName,
           age: trial.age,
           interests: trial.interests,
           visualDescriptor: trial.visualDescriptor || 'friendly appearance',
-          tone: 'gentle',
-          isSample: true
+          occasion: trial.occasion
         });
+        
+        const compiledPrompt = `SYSTEM:\n${prompts.system}\n\nUSER:\n${prompts.user}`;
         
         // Analyze current story quality
         const wordRange = getSampleWordCountRange();
@@ -4120,6 +4159,9 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
           modelUsed
         }) : null;
         
+        // Check for conflict detection
+        const hasConflict = trial.storyContent ? detectConflict(trial.storyContent) : false;
+        
         return res.json({
           type: 'free_trial',
           orderId: trial.id,
@@ -4127,16 +4169,22 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
           age: trial.age,
           interests: trial.interests,
           modelSelected: modelUsed,
-          systemPrompt,
+          modelNote: 'Using GPT-5 for all samples (no fallback)',
+          systemPrompt: prompts.system,
+          userPrompt: prompts.user,
           compiledPrompt,
           visualDescriptor: trial.visualDescriptor,
           characterSeed: trial.characterSeed,
           storyContent: trial.storyContent,
           outputLength: trial.storyContent ? trial.storyContent.length : 0,
+          wordCount: trial.storyContent ? trial.storyContent.split(/\s+/).length : 0,
           qualityScore: qualityCheck?.score || 0,
           qualityAnalysis: qualityCheck,
+          hasConflict,
           wordCountRange: wordRange,
+          retryCount: trial.retryCount || 0,
           status: trial.status,
+          error: trial.error,
           createdAt: trial.createdAt
         });
       }
