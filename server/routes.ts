@@ -1933,14 +1933,18 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
     const params: any = {
       model,
       messages,
-      temperature,
     };
     
-    // GPT-5 models use max_completion_tokens, older models use max_tokens
+    // GPT-5 models have different parameter requirements
     if (model.includes('gpt-5')) {
+      // GPT-5 uses max_completion_tokens instead of max_tokens
       params.max_completion_tokens = maxTokens;
+      // GPT-5 only supports default temperature (1), not custom values
+      // Don't set temperature parameter to use the default
     } else {
+      // Older models use max_tokens and support custom temperature
       params.max_tokens = maxTokens;
+      params.temperature = temperature;
     }
     
     return params;
