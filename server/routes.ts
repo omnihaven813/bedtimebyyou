@@ -1344,22 +1344,20 @@ Return JSON with:
 
 Write with the quality of classic children's authors - every word should delight children and touch parents' hearts.`;
 
-      const response = await openai.chat.completions.create({
-        model: selectedModel,
-        messages: [
-          {
-            role: "system",
-            content: "You are a world-class children's story writer creating previews with master author quality. Write beautifully and respond only with valid JSON."
-          },
-          {
-            role: "user",
-            content: prompt
-          }
-        ],
-        response_format: { type: "json_object" },
-        max_tokens: 600,
-        temperature: 0.8
-      });
+      const apiParams = createOpenAIParams(selectedModel, [
+        {
+          role: "system",
+          content: "You are a world-class children's story writer creating previews with master author quality. Write beautifully and respond only with valid JSON."
+        },
+        {
+          role: "user",
+          content: prompt
+        }
+      ], 600, 0.8);
+      
+      apiParams.response_format = { type: "json_object" };
+      
+      const response = await openai.chat.completions.create(apiParams);
 
       const previewData = JSON.parse(response.choices[0].message.content);
       res.json(previewData);
@@ -1753,12 +1751,9 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
 
       // Use selected model for master children's author quality
       console.log(`Making OpenAI API call for order ${order.id} using model: ${selectedModel}`);
-      const storyResponse = await openai.chat.completions.create({
-        model: selectedModel,
-        messages: [{ role: "user", content: enhancedPrompt }],
-        max_tokens: 1500,
-        temperature: 0.8,
-      });
+      const storyResponse = await openai.chat.completions.create(
+        createOpenAIParams(selectedModel, [{ role: "user", content: enhancedPrompt }], 1500, 0.8)
+      );
 
       let storyContent = storyResponse.choices[0].message.content || "";
       
@@ -1784,12 +1779,9 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
         
         const retryPrompt = enhancedPrompt + `\n\nREVISION REQUIRED: Tighten to age-appropriate length (${wordRange.min}-${wordRange.max} words); ensure descriptors and lesson are present; bedtime cadence; end with "The End."`;
         
-        const retryResponse = await openai.chat.completions.create({
-          model: selectedModel,
-          messages: [{ role: "user", content: retryPrompt }],
-          max_tokens: 1500,
-          temperature: 0.8,
-        });
+        const retryResponse = await openai.chat.completions.create(
+          createOpenAIParams(selectedModel, [{ role: "user", content: retryPrompt }], 1500, 0.8)
+        );
         
         storyContent = retryResponse.choices[0]?.message?.content || storyContent;
         
@@ -1936,6 +1928,24 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
     }
   }
 
+  // Helper function to create model-compatible API parameters
+  function createOpenAIParams(model: string, messages: any[], maxTokens: number = 1000, temperature: number = 0.7): any {
+    const params: any = {
+      model,
+      messages,
+      temperature,
+    };
+    
+    // GPT-5 models use max_completion_tokens, older models use max_tokens
+    if (model.includes('gpt-5')) {
+      params.max_completion_tokens = maxTokens;
+    } else {
+      params.max_tokens = maxTokens;
+    }
+    
+    return params;
+  }
+
   // Free trial story generation function
   async function generateFreeTrialAsync(trial: any) {
     try {
@@ -2037,12 +2047,10 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
 
       // Use selected model for story generation
       console.log(`Making OpenAI API call for trial ${trial.id} using model: ${selectedModel}`);
-      const storyResponse = await openai.chat.completions.create({
-        model: selectedModel,
-        messages: [{ role: "user", content: storyPrompt }],
-        max_tokens: 500,
-        temperature: 0.8,
-      });
+      
+      const storyResponse = await openai.chat.completions.create(
+        createOpenAIParams(selectedModel, [{ role: "user", content: storyPrompt }], 500, 0.8)
+      );
 
       console.log(`Full API response for ${trial.id}:`, JSON.stringify(storyResponse, null, 2));
 
@@ -2078,12 +2086,9 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
         
         const retryPrompt = storyPrompt + `\n\nREVISION REQUIRED: Tighten to age-appropriate length (${wordRange.min}-${wordRange.max} words); include safe conflict and 2 visual details; bedtime cadence; end with "The End. To be continued..."`;
         
-        const retryResponse = await openai.chat.completions.create({
-          model: selectedModel,
-          messages: [{ role: "user", content: retryPrompt }],
-          max_tokens: 500,
-          temperature: 0.8,
-        });
+        const retryResponse = await openai.chat.completions.create(
+          createOpenAIParams(selectedModel, [{ role: "user", content: retryPrompt }], 500, 0.8)
+        );
         
         storyContent = retryResponse.choices[0]?.message?.content || storyContent;
         
@@ -2732,12 +2737,9 @@ IMPORTANT: Make the requested changes while elevating the story to master childr
       });
 
       console.log(`Making OpenAI rewrite API call for order ${order.id} using model: ${selectedModel}`);
-      const storyResponse = await openai.chat.completions.create({
-        model: selectedModel,
-        messages: [{ role: "user", content: rewritePrompt }],
-        max_tokens: 1500,
-        temperature: 0.8,
-      });
+      const storyResponse = await openai.chat.completions.create(
+        createOpenAIParams(selectedModel, [{ role: "user", content: rewritePrompt }], 1500, 0.8)
+      );
 
       let newStoryContent = storyResponse.choices[0].message.content || "";
       
@@ -2763,12 +2765,9 @@ IMPORTANT: Make the requested changes while elevating the story to master childr
         
         const retryPrompt = rewritePrompt + `\n\nREVISION REQUIRED: Ensure quality standards - ${wordRange.min}-${wordRange.max} words; natural visual descriptors; clear life lesson; proper ending "The End."; age-appropriate vocabulary.`;
         
-        const retryResponse = await openai.chat.completions.create({
-          model: selectedModel,
-          messages: [{ role: "user", content: retryPrompt }],
-          max_tokens: 1500,
-          temperature: 0.8,
-        });
+        const retryResponse = await openai.chat.completions.create(
+          createOpenAIParams(selectedModel, [{ role: "user", content: retryPrompt }], 1500, 0.8)
+        );
         
         newStoryContent = retryResponse.choices[0]?.message?.content || newStoryContent;
         
