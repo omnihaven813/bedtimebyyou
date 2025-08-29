@@ -1,0 +1,7 @@
+{
+  "cover": "Pixar-style portrait of {{childName}} with {{visualDescriptor}}. Head-and-shoulders close-up, expressive face, warm smile. Background softly blurred, dreamy lighting. No text.",
+  "lifestyle": "Pixar-style illustration of {{childName}} with {{visualDescriptor}}. Scene: {{sceneSnippet}}. Full body or ¾ view, playful action, environment/props. Cinematic, soft whimsical lighting. No text.",
+  "conflict": "Pixar-style illustration of {{childName}} with {{visualDescriptor}}. Scene: safe conflict moment (e.g., ball stuck, toy missing, silly obstacle). Determined/curious expression, props show challenge. No text.",
+  "resolution": "Pixar-style illustration of {{childName}} with {{visualDescriptor}}. Scene: solving the problem with kindness, courage, patience, or gratitude. Joyful body language; environment reflects harmony. Soft glow. No text.",
+  "drift": "Pixar-style illustration of {{childName}} with {{visualDescriptor}}. Scene: cozy nighttime wind-down (relaxing, stars, lamp light). Calm and peaceful. Warm pastel palette. No text."
+}

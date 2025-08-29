@@ -1,0 +1,157 @@
+Goal
+Implement the complete “premium prose + consistent visuals” stack:
+- Page-turning, fun-adventurous bedtime stories (age-tuned, safe conflict, cozy resolution)
+- GPT-5 prose for paid flows AND for the free sample (short teaser)
+- Store & reuse character visual descriptors across story + images
+- Lifestyle Pixar illustrations (not just headshots), with 5-image sets for the $7 story
+- Quality guardrails (visual mentions, conflict presence, word counts)
+- Minimal admin previews for verification
+
+Assumptions
+- Webhooks, episodic engine, basic image pipeline, SendGrid already in place.
+- You can create/modify files in /prompts, /lib, routes, and admin pages.
+
+PART A — Model routing (GPT-5 prose for wow factor)
+1) Add env defaults (create if not present):
+   MODEL_TEXT_DEFAULT=gpt-4o-mini
+   MODEL_TEXT_PROSE=gpt-5-mini
+   MODEL_IMAGE_DEFAULT=gpt-image-1
+2) In model resolver (e.g., /lib/models.js or equivalent):
+   - getTextModelFor({plan}):
+       if plan in ['subscriber','finale','paid_oneoff','sample']: return process.env.MODEL_TEXT_PROSE || 'gpt-5-mini'
+       else return process.env.MODEL_TEXT_DEFAULT || 'gpt-4o-mini'
+   - Log model used per generation to admin logs.
+
+PART B — Story prompts (system + user templates)
+3) Create/replace /prompts/story/system.md with EXACT text:
+<<<
+You are a master children’s author writing bedtime stories for ages 3–10.
+
+Tone:
+- Fun, adventurous, engaging.
+- Like a page-turning bedtime adventure, with lively dialogue and action.
+- Touch the hearts of parents and grandparents, but keep kids at the center.
+- Never scary; conflict should always feel safe and end calmly.
+
+Rules:
+- Title on first line, ≤80 chars.
+- Word count by age:
+   * 3–5 yrs: 400–600 words, simple sentences, easy vocabulary.
+   * 6–8 yrs: 600–800 words, snappy dialogue, light humor, short scenes.
+   * 9–10 yrs: 800–1000 words, more adventurous detail, still bedtime-safe.
+- Child’s name ≥ 4 times.
+- Weave 2–3 visual details from Character Visuals (hair/eyes/skin/outfit) naturally (no lists).
+- Always include a small, safe conflict (lost item, tricky puzzle, or silly mix-up).
+- Show the child overcoming the challenge with one clear life lesson (kindness, courage, patience, or gratitude).
+- End with a calm, sleepy cadence and the exact words “The End.”
+Hidden: Also output NextEpisodeHook: one short cliffhanger sentence.
+>>>
+
+4) Ensure /prompts/story/user_oneoff.md contains:
+<<<
+Write a bedtime story for {{childName}}, age {{age}}.
+Interests: {{interests}}. Occasion (optional): {{occasion}}.
+Character Visuals: {{visualDescriptor}}
+
+Write in the style of a master children’s author; fun and adventurous with lively dialogue, safe conflict, and cozy ending. Follow the System Rules. Weave 2–3 visual details naturally (hair/eyes/outfit). Make it unforgettable for kids, parents, and grandparents.
+>>>
+
+5) Ensure /prompts/story/user_episode.md contains:
+<<<
+Series Bible:
+{{seriesBible}}
+
+Last Episode Recap:
+{{lastRecap}}
+
+Today’s Episode (Day {{dayNumber}} of 30) for {{childName}} (age {{age}}).
+Interests: {{interests}}
+Character Visuals: {{visualDescriptor}}
+
+Write in the style of a master children’s author; fun and adventurous with lively dialogue, a safe, small conflict, and a cozy ending. Follow the System Rules. Weave visual details naturally. Make it unforgettable for kids, parents, and grandparents.
+>>>
+
+PART C — Free Sample (teaser ~200 words)
+6) For the Free Sample plan:
+   - Always use MODEL_TEXT_PROSE.
+   - Add runtime directives before sending to the model:
+     “This is a Free Sample teaser. Target ~180–220 words. Mention the child’s name ≥4 times.
+      Weave at least 2 visual details from Character Visuals. Include a small, safe conflict and a cozy resolution.
+      End with: “The End. To be continued…” ”
+   - Keep paid one-off/episodes using the full age-based word counts.
+
+PART D — Store & reuse the descriptor (text + optional avatar)
+7) When avatar is generated OR dropdown traits are selected:
+   - Build one-line descriptor (e.g., “medium-light skin; brown ponytail hair; bright blue eyes; sporty outfit”).
+   - Store:
+     * Subscriptions → series_bible.character_sheet.visual_descriptor (text) + character_descriptor_json (json)
+     * One-off/3-pack/Sample → orders.visual_descriptor (text) + descriptor_json (json)
+   - If avatar exists, also store orders.avatar_url or series_bible.avatar_url (signed URL).
+8) In story generation (sample, one-off, episode, finale):
+   - Inject “Character Visuals: {{visualDescriptor}}” into the compiled user prompt.
+
+PART E — Lifestyle Pixar illustrations (not just headshots)
+9) Update /prompts/image/episode.md with EXACT text:
+<<<
+Pixar-style illustration of {{childName}} with {{visualDescriptor}}.
+Scene: {{sceneSnippet}} (from story or child’s interests).
+Show full body or ¾ view, in-action or surrounded by relevant environment or props.
+Cinematic composition, expressive face, whimsical, bedtime-safe lighting.
+No text in the image.
+>>>
+10) Use episode.md for:
+   - Free Sample illustration (1 lifestyle image)
+   - One-off/3-pack/Subscription episode images
+
+11) Compose sceneSnippet from:
+   - The story’s current scene/recap (preferred), else
+   - The child’s main interest (e.g., “playing golf on a green fairway after a great shot”)
+12) If avatar_url exists and API supports reference, pass it as reference. Use deterministic seeding.
+
+PART F — $7 story = deliver 5 images (market as 3)
+13) Add /prompts/image/roles.json with keys & snippets:
+
+{
+  "cover": "Pixar-style portrait of {{childName}} with {{visualDescriptor}}. Head-and-shoulders close-up, expressive face, warm smile. Background softly blurred, dreamy lighting. No text.",
+  "lifestyle": "Pixar-style illustration of {{childName}} with {{visualDescriptor}}. Scene: {{sceneSnippet}}. Full body or ¾ view, playful action, environment/props. Cinematic, soft whimsical lighting. No text.",
+  "conflict": "Pixar-style illustration of {{childName}} with {{visualDescriptor}}. Scene: safe conflict moment (e.g., ball stuck, toy missing, silly obstacle). Determined/curious expression, props show challenge. No text.",
+  "resolution": "Pixar-style illustration of {{childName}} with {{visualDescriptor}}. Scene: solving the problem with kindness, courage, patience, or gratitude. Joyful body language; environment reflects harmony. Soft glow. No text.",
+  "drift": "Pixar-style illustration of {{childName}} with {{visualDescriptor}}. Scene: cozy nighttime wind-down (relaxing, stars, lamp light). Calm and peaceful. Warm pastel palette. No text."
+}
+
+14) Image counts (configurable). Add env JSON or code defaults:
+   sample: 1
+   oneoff: 5
+   pack: 5
+   subscription_default: 2
+   subscription_milestone: 5
+   subscription_milestone_days: [7,14,21,30]
+
+15) For one-off/pack → generate images for roles [cover,lifestyle,conflict,resolution,drift]. Save as orders.images[] with {role,url,similarity,retryCount,status}. For subscription, 1–2 images daily; generate all 5 on milestone days.
+
+PART G — Quality guardrails (text + images)
+16) /lib/quality.js (or equivalent) — extend checks:
+   - text:
+     * wordCount: age-based (or 180–220 for sample)
+     * child name count ≥4
+     * ≥2 visual mentions (hair/eye/outfit words)
+     * presence of one lesson keyword (kindness|courage|patience|gratitude)
+     * ends with “The End.” (and “To be continued…” for sample)
+     * conflict presence: detect using keywords such as lost|stuck|problem|solve|fix|find|tricky|puzzle
+     If fail, retry once with “Tighten to age-appropriate length; include safe conflict and 2 visual details; bedtime cadence.”
+   - images:
+     * similarity vs avatar baseline ≥ SIM_THRESHOLD (e.g., 0.86) when avatar exists; else skip
+     * headshot-only detector for lifestyle images: if headshot again on first try, retry with “full-body or ¾ view, avoid simple headshot; show environment/props.”
+
+PART H — Admin previews
+17) Add:
+   - /admin/story-debug?orderId=... → shows compiled system+user prompts, model used, QC stats
+   - /admin/image-prompt-preview?orderId=... → shows compiled lifestyle prompt (visualDescriptor + sceneSnippet + role), retry/quality info
+   Protect with existing cookie admin middleware.
+
+PART I — Tests/docs
+18) TESTPLAN_STORY_VISUALS.md:
+   - Sample: ~200 words, name ≥4, ≥2 visual mentions, safe conflict, cozy end + “To be continued…”, uses GPT-5 prose.
+   - One-off (age 8): 600–800 words, fun action/dialogue, safe conflict + resolution, 5 images with roles, lifestyle not headshot.
+   - Subscription (Day 5): 1–2 images; (Day 7): 5 images.
+   - Descriptors are reused in both text + images consistently.

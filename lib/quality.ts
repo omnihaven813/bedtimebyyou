@@ -83,7 +83,7 @@ export function visualMentionCount(text: string, visualDescriptor: VisualDescrip
     
     // Check hair style
     if (visualDescriptor.hairStyle) {
-      const hairStyleSynonyms = {
+      const hairStyleSynonyms: { [key: string]: string[] } = {
         'ponytail': ['pony tail', 'tied back'],
         'pigtails': ['pig tails', 'twin tails'],
         'braids': ['braided', 'plaits'],
@@ -114,6 +114,24 @@ export function visualMentionCount(text: string, visualDescriptor: VisualDescrip
   }
   
   return mentionCount;
+}
+
+/**
+ * Detect presence of safe conflict in story
+ * @param text - The story text to analyze
+ * @returns True if conflict detected
+ */
+export function detectConflict(text: string): boolean {
+  if (!text) return false;
+  
+  const textLower = text.toLowerCase();
+  const conflictKeywords = [
+    'lost', 'stuck', 'problem', 'solve', 'fix', 'find', 'tricky', 'puzzle',
+    'missing', 'disappeared', 'broken', 'trouble', 'difficulty', 'challenge',
+    'mix-up', 'confused', 'wrong', 'mistake', 'obstacle', 'blocked'
+  ];
+  
+  return conflictKeywords.some(keyword => textLower.includes(keyword));
 }
 
 /**

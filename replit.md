@@ -1,13 +1,15 @@
 ## Bedtime by You - Personalized Bedtime Story Generator
 
-### Recent Status Update (August 28, 2025)
-**MASTER CHILDREN'S AUTHOR QUALITY UPGRADE COMPLETED**
-- ✅ **Model Routing System**: Created `/lib/model_routing.ts` with environment-controlled model selection (MODEL_TEXT_PROSE defaults to gpt-4o for premium quality)
-- ✅ **Enhanced Quality Validation**: Extended `/lib/quality.ts` with comprehensive validation including life lesson detection, proper ending validation, age-appropriate vocabulary checking, and 0-100 quality scoring
-- ✅ **Master-Level System Prompts**: Created `prompts/story/system.md` with professional children's author standards for warm, imaginative, emotionally resonant prose
-- ✅ **All Story Generation Updated**: Updated generateStoryAsync (paid), rewriteStoryAsync (revisions), generateFreeTrialAsync (samples), and story preview generation with enhanced model routing and quality validation
-- ✅ **Admin Debug Tools**: Added `/api/admin/quality` dashboard and `/api/admin/story-debug?orderId=...` for comprehensive story analysis and debugging
-- ✅ **Comprehensive Test Plan**: Created `TESTPLAN_PROSE.md` with detailed testing scenarios for age-appropriate content, life lesson integration, and parent/grandparent appeal
+### Recent Status Update (August 29, 2025)
+**PREMIUM PROSE + CONSISTENT VISUALS STACK COMPLETED**
+- ✅ **GPT-5 Model Routing**: Updated to use gpt-5-mini for all premium content (samples, paid stories, previews) with environment-controlled defaults
+- ✅ **Template System**: Created comprehensive prompt system with `/prompts/story/system.md`, `user_oneoff.md`, `user_episode.md` for master children's author quality
+- ✅ **Enhanced Quality Validation**: Added conflict detection with safe conflict keywords, comprehensive scoring (0-100), and automatic retry logic for quality assurance
+- ✅ **5-Image Generation System**: Implemented lifestyle Pixar illustrations with role-based prompts (cover, lifestyle, conflict, resolution, drift) for $7 stories
+- ✅ **Visual Descriptor Consistency**: Store and reuse character descriptors across story text and image generation for perfect consistency
+- ✅ **Free Sample Optimization**: 180-220 word teasers using GPT-5 prose with natural visual integration and safe conflicts
+- ✅ **Admin Debug Endpoints**: Created `/admin/story-debug` and `/admin/image-prompt-preview` for comprehensive analysis and debugging
+- ✅ **Comprehensive Test Plan**: Created `TESTPLAN_STORY_VISUALS.md` with detailed scenarios for premium prose and image generation testing
 
 **PHOTO UPLOAD CHARACTER CONSISTENCY FIX COMPLETED**
 - ✅ **Photo Upload Fixed**: Multipart form data properly handled for image uploads

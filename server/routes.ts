@@ -1948,8 +1948,10 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
       });
       
       // Import enhanced quality and model routing modules
-      const { buildVisualDescriptor, validateStoryQuality } = await import('../lib/quality');
-      const { getTextModelFor, loadSystemPrompt, createStoryPrompt, logModelUsage, getSampleWordCountRange } = await import('../lib/model_routing');
+      const { buildVisualDescriptor, validateStoryQuality, detectConflict } = await import('../lib/quality');
+      const { getTextModelFor, logModelUsage, getSampleWordCountRange } = await import('../lib/model_routing');
+      const { compileStoryPrompt } = await import('../lib/prompt_compiler');
+      const { generateSceneSnippet, loadImageRoles, getImageCount, getImageRoles: getImageRolesList, compileImagePrompt } = await import('../lib/image_generation');
       
       // Use character data from photo upload if available, otherwise build from traits
       let visualDescriptor = '';
@@ -2015,17 +2017,14 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
       
       // Use enhanced model routing for master children's author quality
       const selectedModel = getTextModelFor('sample');
-      const systemPrompt = loadSystemPrompt('story');
       
-      // Create master-level story prompt
-      const storyPrompt = createStoryPrompt({
-        systemPrompt,
+      // Compile story prompt using new template system
+      const storyPrompt = compileStoryPrompt('sample', {
         childName: trial.childName,
         age: trial.age,
         interests: trial.interests,
         visualDescriptor,
-        tone: 'gentle',
-        isSample: true
+        occasion: trial.occasion
       });
 
       // Log model usage for admin tracking
@@ -2049,7 +2048,7 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
 
       let storyContent = storyResponse.choices[0]?.message?.content || "";
       
-      // Enhanced quality validation
+      // Enhanced quality validation with conflict detection
       const wordRange = getSampleWordCountRange();
       const qualityCheck = validateStoryQuality(storyContent, {
         minWords: wordRange.min,
@@ -2063,13 +2062,21 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
         modelUsed: selectedModel
       });
       
+      // Add conflict detection to quality check
+      const hasConflict = detectConflict(storyContent);
+      qualityCheck.hasConflict = hasConflict;
+      if (!hasConflict) {
+        qualityCheck.issues.push('No safe conflict detected');
+        qualityCheck.valid = false;
+      }
+      
       console.log(`Enhanced quality check for ${trial.id}:`, qualityCheck);
       
       // If quality issues, retry once with enhanced directive
-      if (!qualityCheck.valid && (qualityCheck.visualMentions < 2 || !qualityCheck.hasLifeLesson || !qualityCheck.hasProperEnding)) {
+      if (!qualityCheck.valid && (qualityCheck.visualMentions < 2 || !qualityCheck.hasLifeLesson || !qualityCheck.hasProperEnding || !hasConflict)) {
         console.log(`Retrying story generation for ${trial.id} - quality issues:`, qualityCheck.issues);
         
-        const retryPrompt = storyPrompt + `\n\nREVISION REQUIRED: Tighten to age-appropriate length (${wordRange.min}-${wordRange.max} words); ensure descriptors and lesson are present; bedtime cadence; end with "The End. To be continued..."`;
+        const retryPrompt = storyPrompt + `\n\nREVISION REQUIRED: Tighten to age-appropriate length (${wordRange.min}-${wordRange.max} words); include safe conflict and 2 visual details; bedtime cadence; end with "The End. To be continued..."`;
         
         const retryResponse = await openai.chat.completions.create({
           model: selectedModel,
@@ -2080,7 +2087,7 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
         
         storyContent = retryResponse.choices[0]?.message?.content || storyContent;
         
-        // Re-validate with enhanced system
+        // Re-validate with enhanced system including conflict detection
         const retryQualityCheck = validateStoryQuality(storyContent, {
           minWords: wordRange.min,
           maxWords: wordRange.max,
@@ -2092,6 +2099,13 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
           isSample: true,
           modelUsed: selectedModel
         });
+        
+        const retryHasConflict = detectConflict(storyContent);
+        retryQualityCheck.hasConflict = retryHasConflict;
+        if (!retryHasConflict) {
+          retryQualityCheck.issues.push('No safe conflict detected');
+          retryQualityCheck.valid = false;
+        }
         
         console.log(`Retry enhanced quality check for ${trial.id}:`, retryQualityCheck);
       }

@@ -7,7 +7,7 @@ import fs from 'fs';
 import path from 'path';
 
 // Model configuration with fallbacks
-const MODEL_TEXT_PROSE = process.env.MODEL_TEXT_PROSE || 'gpt-4o';
+const MODEL_TEXT_PROSE = process.env.MODEL_TEXT_PROSE || 'gpt-5-mini';
 const MODEL_TEXT_DEFAULT = process.env.MODEL_TEXT_DEFAULT || 'gpt-4o-mini';
 
 export type StoryPlan = 'subscriber' | 'finale' | 'paid_oneoff' | 'sample' | 'preview' | 'default';
@@ -21,6 +21,7 @@ export function getTextModelFor(plan: StoryPlan): string {
     case 'finale':
     case 'paid_oneoff':
     case 'sample': // Use high-quality model even for samples
+    case 'preview': // Use high-quality model for previews too
       return MODEL_TEXT_PROSE;
     default:
       return MODEL_TEXT_DEFAULT;
