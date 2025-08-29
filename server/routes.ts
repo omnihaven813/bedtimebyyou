@@ -2032,13 +2032,20 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
       // Use enhanced model routing for master children's author quality
       const selectedModel = getTextModelFor('sample');
       
-      // Compile story prompt using new template system
-      const storyPrompt = compileStoryPrompt('sample', {
+      // Compile story prompt using new template system (returns system and user messages)
+      const storyPrompts = compileStoryPrompt('sample', {
         childName: trial.childName,
         age: trial.age,
         interests: trial.interests,
         visualDescriptor,
         occasion: trial.occasion
+      });
+
+      console.log('Compiled prompts:', {
+        systemLength: storyPrompts.system.length,
+        userLength: storyPrompts.user.length,
+        systemPreview: storyPrompts.system.substring(0, 100),
+        userPreview: storyPrompts.user.substring(0, 200)
       });
 
       // Log model usage for admin tracking
@@ -2049,11 +2056,16 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
         orderId: trial.id
       });
 
-      // Use selected model for story generation
+      // Use selected model for story generation with proper message roles
       console.log(`Making OpenAI API call for trial ${trial.id} using model: ${selectedModel}`);
       
+      const messages = [
+        { role: "system" as const, content: storyPrompts.system },
+        { role: "user" as const, content: storyPrompts.user }
+      ];
+      
       const storyResponse = await openai.chat.completions.create(
-        createOpenAIParams(selectedModel, [{ role: "user", content: storyPrompt }], 500, 0.8)
+        createOpenAIParams(selectedModel, messages, 500, 0.8)
       );
 
       console.log(`Full API response for ${trial.id}:`, JSON.stringify(storyResponse, null, 2));
@@ -2088,10 +2100,15 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
       if (!qualityCheck.valid && (qualityCheck.visualMentions < 2 || !qualityCheck.hasLifeLesson || !qualityCheck.hasProperEnding || !hasConflict)) {
         console.log(`Retrying story generation for ${trial.id} - quality issues:`, qualityCheck.issues);
         
-        const retryPrompt = storyPrompt + `\n\nREVISION REQUIRED: Tighten to age-appropriate length (${wordRange.min}-${wordRange.max} words); include safe conflict and 2 visual details; bedtime cadence; end with "The End. To be continued..."`;
+        const retryUserPrompt = storyPrompts.user + `\n\nREVISION REQUIRED: Tighten to age-appropriate length (${wordRange.min}-${wordRange.max} words); include safe conflict and 2 visual details; bedtime cadence; end with "The End. To be continued..."`;
+        
+        const retryMessages = [
+          { role: "system" as const, content: storyPrompts.system },
+          { role: "user" as const, content: retryUserPrompt }
+        ];
         
         const retryResponse = await openai.chat.completions.create(
-          createOpenAIParams(selectedModel, [{ role: "user", content: retryPrompt }], 500, 0.8)
+          createOpenAIParams(selectedModel, retryMessages, 500, 0.8)
         );
         
         storyContent = retryResponse.choices[0]?.message?.content || storyContent;

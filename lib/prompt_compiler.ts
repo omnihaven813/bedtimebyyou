@@ -19,18 +19,22 @@ export interface PromptVariables {
 }
 
 /**
- * Load and compile story prompt with variables
+ * Load and compile story prompts with variables
+ * Returns separate system and user messages for proper API formatting
  */
 export function compileStoryPrompt(
   type: 'oneoff' | 'episode' | 'sample',
   variables: PromptVariables
-): string {
+): { system: string; user: string } {
   try {
     // Load system prompt
     const systemPath = path.join(process.cwd(), 'prompts', 'story', 'system.md');
     let systemPrompt = '';
     if (fs.existsSync(systemPath)) {
       systemPrompt = fs.readFileSync(systemPath, 'utf-8').trim();
+    } else {
+      console.warn('System prompt not found, using default');
+      systemPrompt = 'You are a master children\'s author writing bedtime stories with warm, imaginative prose.';
     }
 
     // Load user prompt template
@@ -47,6 +51,17 @@ export function compileStoryPrompt(
       }
     }
 
+    // Fallback if template not found
+    if (!userTemplate) {
+      console.warn('User template not found, using fallback');
+      userTemplate = `Write a magical bedtime story for {{childName}}, age {{age}}, who loves {{interests}}.
+Character Visuals: {{visualDescriptor}}
+
+Include the child's name naturally throughout the story.
+Weave in visual details about their appearance.
+Create a safe, age-appropriate adventure with a gentle life lesson.`;
+    }
+
     // Compile user prompt with variables
     const userPrompt = compileTemplate(userTemplate, variables);
 
@@ -56,13 +71,22 @@ export function compileStoryPrompt(
 Weave at least 2 visual details from Character Visuals. Include a small, safe conflict and a cozy resolution.
 End with: "The End. To be continued…"`;
       
-      return `${systemPrompt}\n\n${userPrompt}${sampleDirective}`;
+      return {
+        system: systemPrompt,
+        user: userPrompt + sampleDirective
+      };
     }
 
-    return `${systemPrompt}\n\n${userPrompt}`;
+    return {
+      system: systemPrompt,
+      user: userPrompt
+    };
   } catch (error) {
     console.error('Error compiling story prompt:', error);
-    return `Write a bedtime story for ${variables.childName}, age ${variables.age}, who loves ${variables.interests}.`;
+    return {
+      system: 'You are a master children\'s author writing bedtime stories.',
+      user: `Write a magical bedtime story for ${variables.childName}, age ${variables.age}, who loves ${variables.interests}.`
+    };
   }
 }
 
