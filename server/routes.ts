@@ -2033,13 +2033,25 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
       const selectedModel = process.env.MODEL_TEXT_PROSE || 'gpt-5-mini';
       console.log(`[SAMPLE] Using model ${selectedModel} for sample generation (trial ${trial.id})`);
       
+      // Import gender utilities
+      const { getPronouns, getOutfitDescriptor } = await import('../lib/gender_outfit_utils');
+      
+      // Get pronouns based on gender
+      const pronouns = trial.childGender ? getPronouns(trial.childGender) : undefined;
+      
+      // Get outfit descriptor based on interests
+      const outfitDescriptor = getOutfitDescriptor(trial.interests, undefined, trial.age);
+      
       // Compile story prompt using new template system (returns system and user messages)
-      const storyPrompts = compileStoryPrompt('sample', {
+      const storyPrompts = await compileStoryPrompt('sample', {
         childName: trial.childName,
         age: trial.age,
         interests: trial.interests,
         visualDescriptor,
-        occasion: trial.occasion
+        occasion: trial.occasion,
+        gender: trial.childGender,
+        pronouns,
+        outfitDescriptor
       });
 
       console.log('Compiled prompts:', {
@@ -2203,7 +2215,8 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
           age: trial.age,
           interests: trial.interests,
           storyContent: storyContent,
-          characterSeed: seed // Pass the seed for consistency
+          characterSeed: seed, // Pass the seed for consistency
+          outfitDescriptor // Pass the outfit descriptor for consistency
         });
 
         
@@ -4135,7 +4148,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         const modelUsed = process.env.MODEL_TEXT_PROSE || 'gpt-5-mini';
         
         // Recreate the prompt using the new compiler
-        const prompts = compileStoryPrompt('sample', {
+        const prompts = await compileStoryPrompt('sample', {
           childName: trial.childName,
           age: trial.age,
           interests: trial.interests,
@@ -4333,6 +4346,79 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     } catch (error) {
       console.error('Visual debug error:', error);
       res.status(500).json({ error: 'Failed to fetch debug data' });
+    }
+  });
+  
+  // Admin endpoint for character management with gender and outfit
+  app.get('/api/admin/character/:orderId', requireAdmin, async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      const order = await storage.getStoryOrder(orderId);
+      
+      if (!order) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+      
+      // Import gender and outfit utilities
+      const { getPronouns, getOutfitDescriptor } = await import('../lib/gender_outfit_utils');
+      const outfitTemplates = await import('../prompts/image/outfit_templates.json');
+      
+      // Get current character data
+      const pronouns = order.childGender ? getPronouns(order.childGender) : getPronouns('prefer-not-to-say');
+      const currentOutfit = order.outfitDescriptor || getOutfitDescriptor(order.interests, undefined, order.age);
+      
+      res.json({
+        orderId,
+        childName: order.childName,
+        age: order.age,
+        interests: order.interests,
+        gender: order.childGender || 'prefer-not-to-say',
+        pronouns,
+        outfitDescriptor: currentOutfit,
+        availableOutfits: Object.keys(outfitTemplates),
+        visualDescriptor: order.visualDescriptor || order.characterDescriptor,
+        descriptorJson: order.descriptorJson
+      });
+    } catch (error) {
+      console.error('Character admin error:', error);
+      res.status(500).json({ error: 'Failed to fetch character data' });
+    }
+  });
+  
+  // Admin endpoint to update character gender and outfit
+  app.post('/api/admin/character/:orderId', requireAdmin, async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      const { gender, outfitDescriptor } = req.body;
+      
+      const order = await storage.getStoryOrder(orderId);
+      if (!order) {
+        return res.status(404).json({ error: 'Order not found' });
+      }
+      
+      // Import utilities
+      const { getPronouns } = await import('../lib/gender_outfit_utils');
+      
+      // Update character data
+      const updates: any = {};
+      if (gender) {
+        updates.childGender = gender;
+        updates.childPronouns = getPronouns(gender);
+      }
+      if (outfitDescriptor) {
+        updates.outfitDescriptor = outfitDescriptor;
+      }
+      
+      await storage.updateStoryOrder(orderId, updates);
+      
+      res.json({ 
+        success: true, 
+        message: 'Character updated successfully',
+        updatedFields: Object.keys(updates)
+      });
+    } catch (error) {
+      console.error('Character update error:', error);
+      res.status(500).json({ error: 'Failed to update character' });
     }
   });
   

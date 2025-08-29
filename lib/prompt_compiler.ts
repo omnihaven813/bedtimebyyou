@@ -16,16 +16,19 @@ export interface PromptVariables {
   seriesBible?: string;
   lastRecap?: string;
   dayNumber?: number;
+  gender?: string;
+  pronouns?: { subj: string; obj: string; possAdj: string; poss: string };
+  outfitDescriptor?: string;
 }
 
 /**
  * Load and compile story prompts with variables
  * Returns separate system and user messages for proper API formatting
  */
-export function compileStoryPrompt(
+export async function compileStoryPrompt(
   type: 'oneoff' | 'episode' | 'sample',
   variables: PromptVariables
-): { system: string; user: string } {
+): Promise<{ system: string; user: string }> {
   try {
     // Load system prompt
     const systemPath = path.join(process.cwd(), 'prompts', 'story', 'system.md');
@@ -62,8 +65,34 @@ Weave in visual details about their appearance.
 Create a safe, age-appropriate adventure with a gentle life lesson.`;
     }
 
-    // Compile user prompt with variables
-    const userPrompt = compileTemplate(userTemplate, variables);
+    // Import gender and outfit utilities
+    const { getPronouns, getOutfitDescriptor, enhanceDescriptorWithOutfit } = await import('./gender_outfit_utils');
+    
+    // Compute pronouns if gender is provided
+    const pronouns = variables.pronouns || (variables.gender ? getPronouns(variables.gender) : undefined);
+    
+    // Compute outfit descriptor if not provided
+    const outfitDescriptor = variables.outfitDescriptor || getOutfitDescriptor(
+      variables.interests,
+      variables.sceneSnippet,
+      variables.age
+    );
+    
+    // Enhance visual descriptor with outfit if not already included
+    const enhancedVisualDescriptor = enhanceDescriptorWithOutfit(
+      variables.visualDescriptor,
+      variables.interests,
+      variables.sceneSnippet,
+      variables.age
+    );
+    
+    // Compile user prompt with enhanced variables
+    const userPrompt = compileTemplate(userTemplate, {
+      ...variables,
+      visualDescriptor: enhancedVisualDescriptor,
+      pronouns: pronouns ? `${pronouns.subj}/${pronouns.obj}` : 'they/them',
+      outfitDescriptor
+    });
 
     // Add sample-specific directive
     if (type === 'sample') {

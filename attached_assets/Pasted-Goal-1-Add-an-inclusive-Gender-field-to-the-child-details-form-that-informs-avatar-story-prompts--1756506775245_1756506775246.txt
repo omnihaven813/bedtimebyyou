@@ -1,0 +1,113 @@
+Goal
+1) Add an inclusive "Gender" field to the child details form that informs avatar/story prompts without forcing disclosure.
+2) Make Pixar character clothing reflect the child’s interests and/or the active story scene, with age-appropriate defaults.
+3) Implement with minimal diffs; do not break existing flows (sample, one-off, 3-pack, subscription).
+
+Scope
+- Frontend: child form UI
+- Backend: descriptor storage, prompt composition
+- Image pipeline: outfit logic, safety/appropriateness
+- Backward compatible defaults
+- Admin overrides + tests
+
+PART A — Child Form (inclusive Gender)
+1) Update child details form (sample + paid flows) to include:
+   Label: "Gender"
+   Options:
+     - "Girl"
+     - "Boy"
+     - "Non-binary / Another"
+     - "Prefer not to say"
+   Notes:
+     - Field is optional; default = "Prefer not to say".
+     - Add subtle helper text: “This helps with pronouns and outfit style; optional.”
+
+2) Persist childGender in the same record as other child attributes:
+   - For subscription: series_bible.child_profile.gender
+   - For one-off/3-pack/sample: orders.child_profile.gender
+
+3) Pronouns map (used only if provided; otherwise neutral):
+   genderPronouns = {
+     girl: { subj: "she", obj: "her", possAdj: "her", poss: "hers" },
+     boy: { subj: "he", obj: "him", possAdj: "his", poss: "his" },
+     nb: { subj: "they", obj: "them", possAdj: "their", poss: "theirs" },
+     unknown: { subj: "they", obj: "them", possAdj: "their", poss: "theirs" }
+   }
+   Store computed pronouns alongside the child profile for prompt convenience.
+
+PART B — Descriptor + Outfit Injection (safe defaults)
+4) Extend the character descriptor builder to include an outfitDescriptor derived from:
+   a) Declared interests (e.g., golf, soccer, art, dance, science, animals)
+   b) Current scene (if story sceneSnippet is available)
+   c) Gender preference only for style hints (e.g., cut/fit), never for stereotypes.
+   Example outfitDescriptor strings:
+     - Golf: “sporty golf outfit with a polo and shorts; comfy sneakers”
+     - Soccer: “soccer kit with jersey and shorts; athletic shoes”
+     - Art: “paint-splattered apron over comfy tee; rolled sleeves”
+     - Dance: “stretchy dancewear and warm-up jacket”
+     - Science: “curious explorer outfit with utility vest and pockets”
+     - Animals/Nature: “outdoor play clothes with sturdy shoes and cap”
+   If interests list multiple items, pick the most relevant for the current scene; otherwise rotate for variety.
+   Always age-appropriate; no logos/brands; no cultural caricatures.
+
+5) Persist descriptor fields:
+   - series_bible.character_sheet.outfit_descriptor (text)
+   - series_bible.character_sheet.descriptor_json.outfit (object)
+   - orders.outfit_descriptor / descriptor_json.outfit for one-off/sample
+
+PART C — Image Prompt Composer (lifestyle scenes)
+6) Modify image prompt composition so that, in addition to visualDescriptor, we append Outfit:
+   - "Outfit: {{outfitDescriptor}} (age-appropriate; playful and practical; no logos or text)."
+
+7) If sceneSnippet mentions a specific activity, prioritize an outfit matching that activity. If no scene, derive from interests.
+
+8) Add a safety/appropriateness filter:
+   - Check outfitDescriptor against a denylist (e.g., words suggesting revealing/unsafe clothing).
+   - If flagged, fallback to a standard “play-friendly outfit with comfy sneakers, age-appropriate fit.”
+
+PART D — Story Prompt Integration
+9) In story user prompts (one-off/episode/sample), inject a short, neutral hint to help prose consistency:
+   - “Pronouns: {{they/them or he/him or she/her}}.”
+   - “Outfit hints (for visual coherence only): {{outfitDescriptor}}.” 
+   Do NOT force the author to describe clothing every time; allow natural use.
+
+10) Use pronouns only if gender provided or computed; otherwise keep neutral wording.
+
+PART E — Backward Compatibility
+11) If gender is not provided or equals "Prefer not to say":
+   - Use neutral pronouns.
+   - Outfit still derived from interests/scene only.
+   - All pipelines continue to function as before.
+
+PART F — Admin & Overrides
+12) Add /admin/character (or extend existing) to display and edit:
+   - child_profile.gender + pronouns
+   - outfit_descriptor (with a dropdown to re-pick from interest-based templates)
+   - a “Regenerate avatar with new outfit” button
+
+13) Add a small mapping file /prompts/image/outfit_templates.json:
+{
+  "golf": "sporty golf outfit with a polo and shorts; comfy sneakers",
+  "soccer": "soccer kit with jersey and shorts; athletic shoes",
+  "art": "paint-splattered apron over comfy tee; rolled sleeves",
+  "dance": "stretchy dancewear and warm-up jacket",
+  "science": "curious explorer outfit with a utility vest and pockets",
+  "animals": "outdoor play clothes with sturdy shoes and cap",
+  "default": "play-friendly outfit with comfy sneakers; age-appropriate fit"
+}
+   Allow easy expansion without code changes.
+
+PART G — Tests
+14) Create TESTPLAN_GENDER_OUTFIT.md:
+   - Form shows Gender with the 4 options; optional field.
+   - Select “Girl”/“Boy”/“Non-binary / Another”/“Prefer not to say” → no errors; pronouns computed correctly.
+   - Interests = golf → avatar/story images show golf-appropriate outfit; lifestyle images not a headshot.
+   - Scene mention overrides interests when present (e.g., “painting in art room” → apron outfit).
+   - Safety filter triggers if outfit text includes disallowed terms; falls back to default.
+   - Story remains age-appropriate and not stereotyped; pronouns respected or neutral.
+   - No regressions in sample/one-off/pack/subscription.
+
+Notes
+- Keep changes minimal; do not change Stripe or webhooks.
+- Respect existing descriptor storage; add outfit fields without renaming.
+- Do not force gender usage in prose; it’s guidance only.

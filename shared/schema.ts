@@ -68,6 +68,13 @@ export const series = pgTable("series", {
 export const seriesBible = pgTable("series_bible", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   seriesId: varchar("series_id").references(() => series.id).notNull().unique(),
+  childProfile: json("child_profile").$type<{
+    name: string;
+    age: number;
+    gender?: string; // "girl", "boy", "non-binary", "prefer-not-to-say"
+    pronouns?: { subj: string; obj: string; possAdj: string; poss: string };
+    interests: string[];
+  }>(),
   characterSheet: json("character_sheet").$type<{
     visual: {
       descriptor: string;
@@ -75,6 +82,7 @@ export const seriesBible = pgTable("series_bible", {
       pixarImageUrl?: string;
       imageSeed?: string;
       referenceImageUrl?: string;
+      outfitDescriptor?: string; // Interest-based outfit description
     };
     personality: {
       traits: string[];
@@ -97,13 +105,14 @@ export const seriesBible = pgTable("series_bible", {
     hair: { color: string; style: string; confidence: number };
     eyes: { color: string; shape: string; confidence: number };
     skinTone: { paletteName: string; confidence: number };
-    outfit: { colors: string[]; items: string[]; confidence: number };
+    outfit: { colors: string[]; items: string[]; confidence: number; descriptor?: string };
     accessories: Array<{ type: string; color: string }>;
     ageGuess: { years: number; confidence: number };
     overallStyle: { keywords: string[]; confidence: number };
     summaryText: string;
     confidenceOverall: number;
   }>(), // Structured NLP descriptor
+  outfitDescriptor: text("outfit_descriptor"), // Interest-based outfit description
   avatarEmbedding: text("avatar_embedding"), // Serialized embedding vector for baseline
   createdAt: timestamp("created_at").default(sql`now()`).notNull(),
   updatedAt: timestamp("updated_at").default(sql`now()`).notNull(),
@@ -247,7 +256,7 @@ export const storyOrders = pgTable("story_orders", {
     hair: { color: string; style: string; confidence: number };
     eyes: { color: string; shape?: string; confidence: number };
     skin: { tone: string; confidence: number };
-    outfit: { colors: string[]; items: string[]; confidence: number };
+    outfit: { colors: string[]; items: string[]; confidence: number; descriptor?: string };
     accessories?: Array<{ type: string; color: string }>;
     overallConfidence: number;
   }>(), // Structured descriptor JSON
@@ -260,6 +269,10 @@ export const storyOrders = pgTable("story_orders", {
   hairColor: text("hair_color"),
   hairStyle: text("hair_style"),
   eyeColor: text("eye_color"),
+  // Gender and pronouns
+  childGender: text("child_gender"), // "girl", "boy", "non-binary", "prefer-not-to-say"
+  childPronouns: json("child_pronouns").$type<{ subj: string; obj: string; possAdj: string; poss: string }>(),
+  outfitDescriptor: text("outfit_descriptor"), // Interest-based outfit description
   // Story length and multi-page content
   storyLength: text("story_length").default("medium"), // short, medium, long
   illustrationPages: json("illustration_pages").$type<string[]>(), // Array of illustration URLs
@@ -397,6 +410,7 @@ export const characterCustomizationSchema = z.object({
   hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white", "curly brown", "wavy blonde", "straight black"]).optional(),
   hairStyle: z.enum(["short", "medium", "long", "ponytail", "braids", "curly", "straight"]).optional(),
   eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
+  childGender: z.enum(["girl", "boy", "non-binary", "prefer-not-to-say"]).optional().default("prefer-not-to-say"),
   characterImage: z.string().optional(), // Base64 encoded image or URL
   characterAnalysis: z.string().optional(), // Detailed analysis from photo upload
   characterDescriptor: z.string().optional(), // Structured descriptor for consistency
@@ -419,6 +433,7 @@ export const storyFormSchema = z.object({
   voiceType: z.enum(["parent", "professional", "character"]).default("professional"),
   
   // Family & Character customization
+  childGender: z.enum(["girl", "boy", "non-binary", "prefer-not-to-say"]).optional().default("prefer-not-to-say"),
   skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
   hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white", "curly brown", "wavy blonde", "straight black"]).optional(),
   hairStyle: z.enum(["short", "medium", "long", "ponytail", "braids", "curly", "straight"]).optional(),
@@ -435,6 +450,7 @@ export const freeTrialSchema = z.object({
   interests: z.string().min(1, "Please enter at least one interest"),
   email: z.string().email("Please enter a valid email address").min(1, "Email is required"),
   // Character customization for free trial
+  childGender: z.enum(["girl", "boy", "non-binary", "prefer-not-to-say"]).optional().default("prefer-not-to-say"),
   skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
   hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white", "curly brown", "wavy blonde", "straight black"]).optional(),
   hairStyle: z.enum(["short", "medium", "long", "ponytail", "braids", "curly", "straight"]).optional(),

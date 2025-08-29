@@ -26,6 +26,7 @@ export default function FreeTrial() {
       age: 6,
       interests: "",
       email: "",
+      childGender: "prefer-not-to-say",
       skinTone: undefined,
       hairColor: undefined,
       eyeColor: undefined,
@@ -186,6 +187,36 @@ export default function FreeTrial() {
                             ))}
                           </SelectContent>
                         </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="childGender"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel data-testid="label-gender">Gender</FormLabel>
+                        <Select
+                          onValueChange={field.onChange}
+                          value={field.value || "prefer-not-to-say"}
+                        >
+                          <FormControl>
+                            <SelectTrigger className="bg-white/10 border-white/20 text-white" data-testid="select-gender">
+                              <SelectValue placeholder="Select gender" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="girl">Girl</SelectItem>
+                            <SelectItem value="boy">Boy</SelectItem>
+                            <SelectItem value="non-binary">Non-binary / Another</SelectItem>
+                            <SelectItem value="prefer-not-to-say">Prefer not to say</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormDescription className="text-white/60 text-sm">
+                          This helps with pronouns and outfit style (optional)
+                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}

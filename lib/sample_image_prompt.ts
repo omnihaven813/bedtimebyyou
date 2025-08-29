@@ -96,6 +96,7 @@ export function buildSampleImagePrompt(params: {
   interests: string;
   storyContent?: string;
   characterSeed?: string;
+  outfitDescriptor?: string;
 }): string {
   const styleSeed = loadStyleSeed();
   
@@ -107,11 +108,23 @@ export function buildSampleImagePrompt(params: {
     ? `\nCONSISTENCY SEED: ${params.characterSeed}\nMUST EXACTLY MATCH the previously generated character with this seed.`
     : '';
   
+  // Add outfit descriptor if provided, otherwise extract from visual descriptor
+  let outfitInfo = '';
+  if (params.outfitDescriptor) {
+    outfitInfo = `\nOUTFIT: ${params.outfitDescriptor} (age-appropriate, playful and practical, no logos or text)`;
+  } else if (params.visualDescriptor.includes('outfit') || params.visualDescriptor.includes('wearing')) {
+    // Extract outfit from visual descriptor if present
+    const outfitMatch = params.visualDescriptor.match(/wearing ([^;,.]*)/);
+    if (outfitMatch) {
+      outfitInfo = `\nOUTFIT: ${outfitMatch[1]} (age-appropriate, playful and practical, no logos or text)`;
+    }
+  }
+  
   // Build the complete prompt
   const prompt = `${styleSeed}
 
 CHARACTER: ${params.age}-year-old child with ${params.visualDescriptor}
-NAME: ${params.childName}
+NAME: ${params.childName}${outfitInfo}
 SCENE: ${scene}${consistencyDirective}
 
 CRITICAL CHARACTER MATCHING RULES:

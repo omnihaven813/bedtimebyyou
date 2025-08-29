@@ -218,6 +218,33 @@ export default function StoryWizard() {
 
             <FormField
               control={form.control}
+              name="childGender"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-white">Gender</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value || "prefer-not-to-say"}>
+                    <FormControl>
+                      <SelectTrigger className="bg-gray-800 border-gray-600 text-white" data-testid="select-gender">
+                        <SelectValue placeholder="Select gender" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent className="bg-gray-800 border-gray-600">
+                      <SelectItem value="girl">Girl</SelectItem>
+                      <SelectItem value="boy">Boy</SelectItem>
+                      <SelectItem value="non-binary">Non-binary / Another</SelectItem>
+                      <SelectItem value="prefer-not-to-say">Prefer not to say</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormDescription className="text-gray-400 text-sm">
+                    This helps with pronouns and outfit style (optional)
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
               name="interests"
               render={({ field }) => (
                 <FormItem>
