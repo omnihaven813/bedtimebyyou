@@ -4882,6 +4882,28 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
 
   // **SUBSCRIPTION MANAGEMENT ENDPOINTS**
   
+  // Check subscription status for current user
+  app.get('/api/me', async (req, res) => {
+    const customerId = req.session?.customerId || null;
+    if (!customerId) return res.json({ subscribed: false });
+    
+    try {
+      const subs = await stripe.subscriptions.list({ 
+        customer: customerId, 
+        status: "all", 
+        limit: 10 
+      });
+      const subscribed = subs.data.some(s => 
+        ["active", "trialing", "past_due"].includes(s.status) && 
+        s.cancel_at_period_end !== true
+      );
+      res.json({ subscribed });
+    } catch (e) {
+      console.error('Error checking subscription in /api/me:', e);
+      res.json({ subscribed: false });
+    }
+  });
+  
   // Create subscription checkout session (new endpoint per requirements)
   app.post('/api/checkout/create-session', async (req, res) => {
     try {

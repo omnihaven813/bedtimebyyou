@@ -1,0 +1,65 @@
+Prompt Six — Add “Already have Unlimited?” sign-in link
+
+Goal: Allow existing subscribers to re-establish their session without entering a Subscription ID.
+
+Tasks:
+
+On the pricing page, add a text link: Already have Unlimited? Restore Access.
+
+When clicked, this should:
+
+If the user has a cookie → just bounce them to /create-story.
+
+If no cookie → redirect them through the Stripe Customer Portal (safe and Stripe-hosted) so they log in with their Stripe billing email. After confirming, send them back to /create-story.
+
+Do not create a new subscription — just reuse their existing customer.
+
+Server (index.js) — add endpoint:
+
+// Restore session via customer portal login
+app.get("/restore", async (req, res) => {
+  // If they already have a cookie, just go to create-story
+  if (req.session?.customerId) {
+    return res.redirect("/create-story");
+  }
+  // Otherwise show a page with a link to Stripe's billing portal login
+  res.send(`
+    <html>
+      <body style="font-family:sans-serif;text-align:center;padding:2rem">
+        <h2>Restore Unlimited Access</h2>
+        <p>Enter your billing email to restore your subscription.</p>
+        <form action="/restore-portal" method="post">
+          <input type="email" name="email" placeholder="you@example.com" required />
+          <button type="submit">Restore</button>
+        </form>
+      </body>
+    </html>
+  `);
+});
+
+app.post("/restore-portal", express.urlencoded({extended:true}), async (req,res) => {
+  try {
+    const { email } = req.body;
+    // Look up customer by email
+    const customers = await stripe.customers.list({ email, limit: 1 });
+    if (customers.data.length === 0) {
+      return res.send("No active subscription found for that email.");
+    }
+    const customer = customers.data[0];
+    const portal = await stripe.billingPortal.sessions.create({
+      customer: customer.id,
+      return_url: `${process.env.APP_URL}/create-story`
+    });
+    res.redirect(portal.url);
+  } catch (e) {
+    console.error(e);
+    res.status(500).send("Error restoring access.");
+  }
+});
+
+
+Pricing page (public/pricing.html) — under your plans:
+
+<p>
+  <a href="/restore">Already have Unlimited? Restore Access</a>
+</p>

@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/components/auth-provider";
 import { LoginModal } from "@/components/login-modal";
+import { BillingPortalButton } from "@/components/billing-portal-button";
 import { 
   NavigationMenu,
   NavigationMenuContent,
@@ -15,10 +16,25 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu, User, LogOut, BookOpen, Sparkles, Crown, Trophy } from "lucide-react";
 
 export default function Navigation() {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const { user, logout } = useAuth();
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isSubscribed, setIsSubscribed] = useState(false);
+
+  useEffect(() => {
+    // Check subscription status
+    const checkSubscription = async () => {
+      try {
+        const response = await fetch('/api/me');
+        const { subscribed } = await response.json();
+        setIsSubscribed(subscribed);
+      } catch (e) {
+        console.error('Failed to check subscription:', e);
+      }
+    };
+    checkSubscription();
+  }, []);
 
   const handleAuthAction = () => {
     if (user) {
@@ -134,6 +150,20 @@ export default function Navigation() {
               >
                 Pricing
               </Link>
+              
+              {isSubscribed && (
+                <>
+                  <Link 
+                    href="/create-story" 
+                    className={`text-sm font-medium transition-colors ${
+                      isActive("/create-story") ? "text-purple-300" : "text-white hover:text-purple-300"
+                    }`}
+                  >
+                    Create Story
+                  </Link>
+                  <BillingPortalButton />
+                </>
+              )}
             </div>
 
             {/* Auth Button & Mobile Menu */}
@@ -225,6 +255,21 @@ export default function Navigation() {
                     >
                       Pricing
                     </Link>
+                    
+                    {isSubscribed && (
+                      <>
+                        <Link
+                          href="/create-story"
+                          className="block text-white/80 hover:text-purple-300 transition-colors"
+                          onClick={() => setIsMobileMenuOpen(false)}
+                        >
+                          Create Story
+                        </Link>
+                        <div className="px-3">
+                          <BillingPortalButton />
+                        </div>
+                      </>
+                    )}
 
                     <div className="border-t border-white/10 pt-6">
                       <Button

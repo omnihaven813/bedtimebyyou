@@ -1,12 +1,28 @@
 import { useLocation } from "wouter";
 import { Check, Crown, Heart, Zap, Star, BookOpen, Users, Mic, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { SubscriptionCard } from "@/components/subscription-card";
 
 export default function PricingSection() {
   const [, setLocation] = useLocation();
+  const [isSubscribed, setIsSubscribed] = useState(false);
+
+  useEffect(() => {
+    // Check subscription status
+    const checkSubscription = async () => {
+      try {
+        const response = await fetch('/api/me');
+        const { subscribed } = await response.json();
+        setIsSubscribed(subscribed);
+      } catch (e) {
+        console.error('Failed to check subscription:', e);
+      }
+    };
+    checkSubscription();
+  }, []);
 
   return (
     <section className="py-12 md:py-20 bg-gradient-to-b from-purple-900/20 to-blue-900/20" data-testid="pricing-section">
@@ -249,25 +265,29 @@ export default function PricingSection() {
               </div>
               <Button 
                 onClick={async () => {
-                  try {
-                    const response = await fetch('/api/checkout/create-session', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({})
-                    });
-                    const data = await response.json();
-                    if (data.url) {
-                      window.location.href = data.url;
+                  if (isSubscribed) {
+                    setLocation('/create-story');
+                  } else {
+                    try {
+                      const response = await fetch('/api/checkout/create-session', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({})
+                      });
+                      const data = await response.json();
+                      if (data.url) {
+                        window.location.href = data.url;
+                      }
+                    } catch (error) {
+                      console.error('Failed to start subscription checkout:', error);
                     }
-                  } catch (error) {
-                    console.error('Failed to start subscription checkout:', error);
                   }
                 }}
                 className="w-full bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white font-semibold text-lg py-3"
                 data-testid="pricing-unlimited-subscription"
               >
                 <Zap className="w-5 h-5 mr-2" />
-                Subscribe for $19.99/month
+                {isSubscribed ? 'Go to Create Story' : 'Subscribe for $19.99/month'}
               </Button>
             </CardContent>
           </Card>

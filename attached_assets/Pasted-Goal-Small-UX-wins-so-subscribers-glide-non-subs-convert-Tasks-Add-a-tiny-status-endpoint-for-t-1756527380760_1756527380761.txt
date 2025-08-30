@@ -1,0 +1,113 @@
+Goal: Small UX wins so subscribers glide, non-subs convert.
+Tasks:
+
+Add a tiny status endpoint for the navbar and pricing logic.
+
+Navbar state: show “Create Story” + “Manage Billing” only when subscribed.
+
+Pricing page smart CTA: if user is already subscribed, replace “Get Unlimited” with “Go to Create Story”.
+
+Hard redirect protection: if a subscribed user hits /pricing, auto-swap the Unlimited button as above; do not auto-redirect (keeps pricing shareable).
+
+Server (index.js) — add this route:
+
+app.get("/api/me", async (req, res) => {
+  const customerId = req.session?.customerId || null;
+  if (!customerId) return res.json({ subscribed: false });
+  const subs = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 10 });
+  const subscribed = subs.data.some(s => ["active","trialing","past_due"].includes(s.status) && s.cancel_at_period_end !== true);
+  res.json({ subscribed });
+});
+
+
+Shared header (or wherever your navbar is rendered):
+
+<nav>
+  <a href="/pricing">Pricing</a>
+  <a id="navCreate" href="/create-story" style="display:none">Create Story</a>
+  <a id="navBilling" href="#" style="display:none">Manage Billing</a>
+</nav>
+<script>
+(async () => {
+  try {
+    const r = await fetch('/api/me'); const { subscribed } = await r.json();
+    if (subscribed) {
+      document.getElementById('navCreate').style.display = '';
+      document.getElementById('navBilling').style.display = '';
+      document.getElementById('navBilling').onclick = async (e) => {
+        e.preventDefault();
+        const resp = await fetch('/api/billing-portal', { method:'POST' });
+        const { url } = await resp.json(); if (url) window.location = url;
+      };
+    }
+  } catch(_) {}
+})();
+</script>
+
+
+Pricing page tweak (public/pricing.html):
+
+<button id="getUnlimited">Get Unlimited – $19.99/mo</button>
+<script>
+(async () => {
+  try {
+    const r = await fetch('/api/me'); const { subscribed } = await r.json();
+    const btn = document.getElementById('getUnlimited');
+    if (subscribed) {
+      btn.textContent = 'Go to Create Story';
+      btn.onclick = () => window.location = '/create-story';
+    } else {
+      btn.onclick = async () => {
+        const r = await fetch('/api/checkout/create-session', { method:'POST' });
+        const { url, error } = await r.json(); if (error) { alert(error); return; }
+        window.location = url;
+      };
+    }
+  } catch(e) {}
+})();
+</script>
+
+Prompt Four — Quick QA pass (copy-paste to your agent if you want it to run checks)
+
+Run a local QA sequence:
+
+Assert /api/me returns {subscribed:false} in a fresh incognito session.
+
+Click “Get Unlimited” → confirm Stripe Checkout shows $19.99/month (test).
+
+Complete test payment → confirm redirect to /create-story.
+
+Reload /create-story → still accessible.
+
+Open incognito → hit /create-story → redirected to /pricing.
+
+On Pricing (logged-in tab), button text reads Go to Create Story.
+
+Navbar shows Create Story and Manage Billing when subscribed; Manage Billing opens Stripe portal.
+
+Optional Prompt Five — Webhook + cache (do later, when you want instant status)
+
+Goal: Cache subscription status so you’re not hitting Stripe every page load and react instantly to cancels.
+Tasks:
+
+Add SQLite (with Prisma or better-sqlite3) table subscriptions(customer_id TEXT PRIMARY KEY, status TEXT, current_period_end INTEGER)
+
+/api/me: check DB first; if missing, fall back to Stripe and upsert.
+
+Add /webhook verifying STRIPE_WEBHOOK_SECRET and handle:
+
+checkout.session.completed → set status active/trialing
+
+customer.subscription.updated|deleted → update status accordingly
+
+On unsubscribe, keep access until current_period_end then flip to locked.
+
+Common gotchas (aka “don’t let this dunk on you”)
+
+Env not loaded: If Checkout returns 500, restart the repl after adding secrets.
+
+Wrong price: If you see $0 or wrong amount, double-check STRIPE_PRICE_ID_MONTHLY.
+
+Cookies blocked: Incognito with strict blocking can hide the navbar state; server guard still protects /create-story.
+
+Mixed content/custom domain: If you later put this behind a custom domain, update APP_URL
