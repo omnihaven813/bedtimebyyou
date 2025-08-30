@@ -632,8 +632,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           },
         ],
         mode: 'payment',
-        success_url: `${process.env.APP_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${process.env.APP_URL}/pricing`,
+        success_url: `${appUrl}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${appUrl}/pricing`,
         metadata: {
           type: 'voice_clone',
           voiceName: voiceName || 'Custom Voice Clone'
@@ -754,8 +754,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         payment_method_types: ['card'],
         line_items: lineItems,
         mode: packageType === 'unlimited' ? 'subscription' : 'payment',
-        success_url: `${process.env.APP_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${process.env.APP_URL}/pricing`,
+        success_url: `${appUrl}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${appUrl}/pricing`,
         metadata: {
           hasExtraImages: hasExtraImages.toString(),
           hasVoiceCloning: hasVoiceCloning.toString(),
@@ -4760,6 +4760,17 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
+  // Environment debug endpoint
+  app.get("/__env", (req, res) => {
+    const key = process.env.STRIPE_SECRET_KEY || "";
+    res.json({
+      hasKey: !!key,
+      keyPrefix: key.slice(0, 10),
+      keyLength: key.length,
+      priceIds: { sub: process.env.STRIPE_PRICE_ID_MONTHLY }
+    });
+  });
+
   // Enhanced health check endpoint
   app.get("/api/health", async (req, res) => {
     try {
@@ -5365,8 +5376,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         mode: "payment",
         customer: customerId, // ties purchase to the same subscriber
         line_items,
-        success_url: `${process.env.APP_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${process.env.APP_URL}/pricing`,
+        success_url: `${appUrl}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${appUrl}/pricing`,
       });
       res.json({ url: session.url });
     } catch (e) {
@@ -5425,8 +5436,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
           price: process.env.PRICE_SUB_MONTHLY,
           quantity: 1,
         }],
-        success_url: `${process.env.APP_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${process.env.APP_URL}/pricing`,
+        success_url: `${appUrl}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${appUrl}/pricing`,
         customer_email: customerEmail,
         metadata: {
           upsellFrom: sessionId || 'direct',
