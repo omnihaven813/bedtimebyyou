@@ -5021,6 +5021,119 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
+  // Restore session via customer portal login
+  app.get('/restore', async (req, res) => {
+    // If they already have a cookie, just go to create-story
+    if (req.session?.customerId) {
+      return res.redirect('/create-story');
+    }
+    // Otherwise show a page with a link to Stripe's billing portal login
+    res.send(`
+      <html>
+        <head>
+          <title>Restore Unlimited Access</title>
+          <style>
+            body { font-family: sans-serif; text-align: center; padding: 2rem; background: linear-gradient(to bottom, #7c3aed, #2563eb); min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+            .container { background: white; padding: 2rem; border-radius: 1rem; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); max-width: 400px; width: 100%; }
+            h2 { color: #1f2937; margin-bottom: 0.5rem; }
+            p { color: #6b7280; margin-bottom: 1.5rem; }
+            input { width: 100%; padding: 0.75rem; border: 1px solid #d1d5db; border-radius: 0.5rem; margin-bottom: 1rem; font-size: 1rem; }
+            button { width: 100%; background: linear-gradient(to right, #7c3aed, #2563eb); color: white; padding: 0.75rem; border: none; border-radius: 0.5rem; font-size: 1rem; font-weight: 600; cursor: pointer; }
+            button:hover { opacity: 0.9; }
+            a { color: #7c3aed; text-decoration: none; }
+            a:hover { text-decoration: underline; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <h2>Restore Unlimited Access</h2>
+            <p>Enter your billing email to restore your subscription.</p>
+            <form action="/restore-portal" method="post">
+              <input type="email" name="email" placeholder="you@example.com" required />
+              <button type="submit">Restore Access</button>
+            </form>
+            <p style="margin-top: 1rem;">
+              <a href="/checkout">Back to Pricing</a>
+            </p>
+          </div>
+        </body>
+      </html>
+    `);
+  });
+
+  app.post('/restore-portal', express.urlencoded({ extended: true }), async (req, res) => {
+    try {
+      const { email } = req.body;
+      // Look up customer by email
+      const customers = await stripe.customers.list({ email, limit: 1 });
+      if (customers.data.length === 0) {
+        return res.send(`
+          <html>
+            <head>
+              <title>No Subscription Found</title>
+              <style>
+                body { font-family: sans-serif; text-align: center; padding: 2rem; background: linear-gradient(to bottom, #7c3aed, #2563eb); min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+                .container { background: white; padding: 2rem; border-radius: 1rem; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); max-width: 400px; width: 100%; }
+                h2 { color: #dc2626; margin-bottom: 1rem; }
+                p { color: #6b7280; margin-bottom: 1.5rem; }
+                a { display: inline-block; background: linear-gradient(to right, #7c3aed, #2563eb); color: white; padding: 0.75rem 2rem; border-radius: 0.5rem; text-decoration: none; font-weight: 600; }
+                a:hover { opacity: 0.9; }
+              </style>
+            </head>
+            <body>
+              <div class="container">
+                <h2>No Subscription Found</h2>
+                <p>No active subscription found for that email address.</p>
+                <a href="/checkout">View Subscription Plans</a>
+              </div>
+            </body>
+          </html>
+        `);
+      }
+      const customer = customers.data[0];
+      
+      // Store customer ID in session
+      req.session.customerId = customer.id;
+      
+      // Get app URL
+      const appUrl = process.env.APP_URL && !process.env.APP_URL.includes('<your-repl-url>') 
+        ? process.env.APP_URL 
+        : process.env.REPL_SLUG && process.env.REPL_OWNER 
+          ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
+          : `http://localhost:5000`;
+      
+      const portal = await stripe.billingPortal.sessions.create({
+        customer: customer.id,
+        return_url: `${appUrl}/create-story`
+      });
+      res.redirect(portal.url);
+    } catch (e) {
+      console.error('Restore portal error:', e);
+      res.status(500).send(`
+        <html>
+          <head>
+            <title>Error</title>
+            <style>
+              body { font-family: sans-serif; text-align: center; padding: 2rem; background: linear-gradient(to bottom, #7c3aed, #2563eb); min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+              .container { background: white; padding: 2rem; border-radius: 1rem; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); max-width: 400px; width: 100%; }
+              h2 { color: #dc2626; margin-bottom: 1rem; }
+              p { color: #6b7280; margin-bottom: 1.5rem; }
+              a { color: #7c3aed; text-decoration: none; }
+              a:hover { text-decoration: underline; }
+            </style>
+          </head>
+          <body>
+            <div class="container">
+              <h2>Error</h2>
+              <p>Error restoring access. Please try again or contact support.</p>
+              <a href="/restore">Try Again</a>
+            </div>
+          </body>
+        </html>
+      `);
+    }
+  });
+
   // **FREE SAMPLE UPSELL ENDPOINTS**
   
   // Create subscription checkout for upsell (existing endpoint kept for compatibility)

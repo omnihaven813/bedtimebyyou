@@ -344,6 +344,18 @@ export default function PricingSection() {
           </Card>
         </div>
 
+        {/* Restore Access Link */}
+        <div className="mt-12 text-center">
+          <p className="text-white/70">
+            <a 
+              href="/restore" 
+              className="text-blue-300 hover:text-blue-200 underline transition-colors"
+            >
+              Already have Unlimited? Restore Access
+            </a>
+          </p>
+        </div>
+
         {/* Trust Indicators */}
         <div className="mt-16 text-center">
           <div className="inline-flex items-center gap-8 bg-white/5 backdrop-blur-sm rounded-2xl px-8 py-6 border border-white/10">
