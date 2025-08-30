@@ -72,7 +72,6 @@ function Router() {
           <Route path="/subscription-account" component={SubscriptionAccount} />
           <Route path="/create-story" component={UnlimitedStories} />
           <Route path="/create-story-onetime" component={CreateStoryOnetime} />
-          <Route path="/auth/callback" component={SubscriptionAccount} />
           <Route path="/episodes/today" component={EpisodesToday} />
           <Route path="/referrals" component={Referrals} />
           <Route path="/admin" component={AdminPanel} />
