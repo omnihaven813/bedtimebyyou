@@ -4780,10 +4780,10 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     try {
       const priceIds = {
         monthly: process.env.STRIPE_PRICE_ID_MONTHLY,
-        single: "price_1S0lwMPrRLuLK9cYGeOEyANZ",
-        threePack: "price_1S0mPOPrRLuLK9cYPeToSC4k", 
-        addonImages: "price_1S0mQnPrRLuLK9cYODCmSwjH",
-        addonVoice: "price_1S0mRtPrRLuLK9cYNm3xIRQy"
+        single: process.env.STRIPE_PRICE_ID_SINGLE,
+        threePack: process.env.STRIPE_PRICE_ID_THREEPACK, 
+        addonImages: process.env.STRIPE_PRICE_ID_ADDON_IMAGES,
+        addonVoice: process.env.STRIPE_PRICE_ID_ADDON_VOICE
       };
 
       const prices: any = {};
@@ -4877,14 +4877,14 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     await tryMake("single", {
       customer_creation: "always",
       mode: "payment",
-      line_items: [{ price: "price_1S0lwMPrRLuLK9cYGeOEyANZ", quantity: 1 }],
+      line_items: [{ price: process.env.STRIPE_PRICE_ID_SINGLE, quantity: 1 }],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
       cancel_url: url(`/checkout`),
     });
     await tryMake("threePack", {
       customer_creation: "always",
       mode: "payment",
-      line_items: [{ price: "price_1S0mPOPrRLuLK9cYPeToSC4k", quantity: 1 }],
+      line_items: [{ price: process.env.STRIPE_PRICE_ID_THREEPACK, quantity: 1 }],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
       cancel_url: url(`/checkout`),
     });
@@ -4892,8 +4892,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       customer_creation: "always",
       mode: "payment",
       line_items: [
-        { price: "price_1S0mQnPrRLuLK9cYODCmSwjH", quantity: 1 },
-        { price: "price_1S0mRtPrRLuLK9cYNm3xIRQy", quantity: 1 },
+        { price: process.env.STRIPE_PRICE_ID_ADDON_IMAGES, quantity: 1 },
+        { price: process.env.STRIPE_PRICE_ID_ADDON_VOICE, quantity: 1 },
       ],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
       cancel_url: url(`/checkout`),
@@ -4923,14 +4923,14 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     await tryMake("single", {
       customer_creation: "always",
       mode: "payment",
-      line_items: [{ price: "price_1S0lwMPrRLuLK9cYGeOEyANZ", quantity: 1 }],
+      line_items: [{ price: process.env.STRIPE_PRICE_ID_SINGLE, quantity: 1 }],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
       cancel_url: url(`/checkout`),
     });
     await tryMake("threePack", {
       customer_creation: "always",
       mode: "payment",
-      line_items: [{ price: "price_1S0mPOPrRLuLK9cYPeToSC4k", quantity: 1 }],
+      line_items: [{ price: process.env.STRIPE_PRICE_ID_THREEPACK, quantity: 1 }],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
       cancel_url: url(`/checkout`),
     });
@@ -4938,8 +4938,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       customer_creation: "always",
       mode: "payment",
       line_items: [
-        { price: "price_1S0mQnPrRLuLK9cYODCmSwjH", quantity: 1 },
-        { price: "price_1S0mRtPrRLuLK9cYNm3xIRQy", quantity: 1 },
+        { price: process.env.STRIPE_PRICE_ID_ADDON_IMAGES, quantity: 1 },
+        { price: process.env.STRIPE_PRICE_ID_ADDON_VOICE, quantity: 1 },
       ],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
       cancel_url: url(`/checkout`),
@@ -5254,11 +5254,13 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       }
 
       // One-time: grant credits based on purchased price IDs
+      const SINGLE_ID = process.env.STRIPE_PRICE_ID_SINGLE;
+      const THREE_ID  = process.env.STRIPE_PRICE_ID_THREEPACK;
       let delta = 0;
       for (const li of items.data) {
-        const priceId = typeof li.price === "string" ? li.price : li.price?.id;
-        if (priceId === "price_1S0lwMPrRLuLK9cYGeOEyANZ") delta += 1; // Single
-        if (priceId === "price_1S0mPOPrRLuLK9cYPeToSC4k") delta += 3; // 3-Pack
+        const pid = typeof li.price === "string" ? li.price : li.price?.id;
+        if (pid === SINGLE_ID) delta += 1 * (li.quantity ?? 1);
+        if (pid === THREE_ID)  delta += 3 * (li.quantity ?? 1);
       }
       if (delta > 0) addCredits(customerId, delta);
 
@@ -5466,10 +5468,10 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   function addonLineItems(body: any) {
     const items = [];
     if (body?.extraImages) {
-      items.push({ price: "price_1S0mQnPrRLuLK9cYODCmSwjH", quantity: 1 });
+      items.push({ price: process.env.STRIPE_PRICE_ID_ADDON_IMAGES, quantity: 1 });
     }
     if (body?.voiceClone) {
-      items.push({ price: "price_1S0mRtPrRLuLK9cYNm3xIRQy", quantity: 1 });
+      items.push({ price: process.env.STRIPE_PRICE_ID_ADDON_VOICE, quantity: 1 });
     }
     return items;
   }
@@ -5478,7 +5480,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   app.post("/api/checkout/single-story", async (req, res) => {
     try {
           
-      const line_items = [{ price: "price_1S0lwMPrRLuLK9cYGeOEyANZ", quantity: 1 }, ...addonLineItems(req.body)];
+      const line_items = [{ price: process.env.STRIPE_PRICE_ID_SINGLE, quantity: 1 }, ...addonLineItems(req.body)];
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
         line_items,
@@ -5496,7 +5498,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   app.post("/api/checkout/three-pack", async (req, res) => {
     try {
           
-      const line_items = [{ price: "price_1S0mPOPrRLuLK9cYPeToSC4k", quantity: 1 }, ...addonLineItems(req.body)];
+      const line_items = [{ price: process.env.STRIPE_PRICE_ID_THREEPACK, quantity: 1 }, ...addonLineItems(req.body)];
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
         line_items,
@@ -6314,6 +6316,17 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
 
   // small debug helper
   app.get("/__trace/callback", (_req,res) => res.json(__LAST_CB || { msg:"no-callback-yet" }));
+
+  // Debug endpoint to check line items from last callback
+  app.get("/__diag/last-line-items", async (req, res) => {
+    if (!__LAST_CB?.session) return res.json({ error: "no session available" });
+    try {
+      const items = await stripe.checkout.sessions.listLineItems(__LAST_CB.session, { limit: 10 });
+      res.json({ session: __LAST_CB.session, items: items.data });
+    } catch (e: any) {
+      res.json({ error: e.message });
+    }
+  });
 
   const httpServer = createServer(app);
   return httpServer;

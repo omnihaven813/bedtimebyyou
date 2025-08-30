@@ -1,0 +1,48 @@
+const SINGLE_ID = process.env.STRIPE_PRICE_ID_SINGLE;
+const THREE_ID  = process.env.STRIPE_PRICE_ID_THREEPACK;
+
+app.get("/auth/callback", async (req, res) => {
+  const { session_id } = req.query;
+  if (!session_id) return res.redirect(`${BASE_URL}/checkout?err=no_session`);
+  try {
+    const s = await stripe.checkout.sessions.retrieve(session_id.toString(), { expand: ["customer","subscription"] });
+    const items = await stripe.checkout.sessions.listLineItems(s.id, { limit: 10 });
+
+    const customerId = typeof s.customer === "string" ? s.customer : s.customer?.id;
+    if (!customerId) { __LAST_CB = { when: Date.now(), session: s.id, reason: "no_customer" }; return res.redirect(`${BASE_URL}/checkout?err=no_customer`); }
+    req.session.customerId = customerId;
+
+    if (s.mode === "subscription") {
+      __LAST_CB = { when: Date.now(), session: s.id, mode: "subscription", customerId };
+      return res.redirect(`${BASE_URL}/create-story`);
+    }
+
+    // One-time credit detection
+    let delta = 0;
+    const seen: any[] = [];
+    for (const li of items.data) {
+      const priceId = typeof li.price === "string" ? li.price : li.price?.id;
+      const amount  = li.amount_subtotal; // in cents
+      const qty     = li.quantity ?? 1;
+      seen.push({ priceId, amount, qty });
+
+      // Primary: match env price IDs
+      if (priceId && SINGLE_ID && priceId === SINGLE_ID) delta += 1 * qty;
+      if (priceId && THREE_ID  && priceId === THREE_ID)  delta += 3 * qty;
+
+      // Fallback: match by amount if ID mismatch
+      if (priceId && priceId !== SINGLE_ID && priceId !== THREE_ID) {
+        if (amount === 700)  delta += 1 * qty;
+        if (amount === 1200) delta += 3 * qty;
+      }
+    }
+
+    if (delta > 0) addCredits(customerId, delta);
+    __LAST_CB = { when: Date.now(), session: s.id, mode: "payment", customerId, delta, seen, map: { SINGLE_ID, THREE_ID } };
+    return res.redirect(`${BASE_URL}/create-story-onetime`);
+  } catch (e:any) {
+    console.error("[/auth/callback] error", e?.message || e);
+    __LAST_CB = { when: Date.now(), error: e?.message || String(e) };
+    return res.redirect(`${BASE_URL}/checkout?err=cb_exception`);
+  }
+});
