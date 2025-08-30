@@ -8,7 +8,7 @@
 import type { Express } from "express";
 import express from "express";
 import { createServer, type Server } from "http";
-import stripe from "../lib/stripe";
+import { stripe } from "../lib/stripe";
 import type Stripe from 'stripe';
 import OpenAI from "openai";
 import PDFDocument from "pdfkit";
@@ -2688,7 +2688,7 @@ To be continued...`;
       });
       
       // Start revision process using the existing rewrite function
-      generateStoryRevisionAsync({ ...order, rewriteInstructions: instruction });
+      generateStoryAsync({ ...order, rewriteInstructions: instruction });
       
       res.json({ 
         success: true, 

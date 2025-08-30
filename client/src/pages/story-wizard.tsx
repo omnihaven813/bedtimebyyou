@@ -100,7 +100,7 @@ export default function StoryWizard() {
         educationalTheme: watchedValues.educationalTheme
       });
 
-      setLivePreview(response);
+      setLivePreview(response as LivePreviewData);
     } catch (error) {
       console.error("Error generating preview:", error);
     } finally {
@@ -148,7 +148,7 @@ export default function StoryWizard() {
         description: "Your personalized story is being created. You'll see the progress shortly.",
       });
 
-      setLocation(`/story-output/${response.orderId}`);
+      setLocation(`/story-output/${(response as any).orderId}`);
     } catch (error: any) {
       toast({
         title: "Story Creation Failed",
@@ -293,10 +293,16 @@ export default function StoryWizard() {
             </div>
 
             <CharacterCustomizationComponent
+              onChange={(customization) => {
+                form.setValue('skinTone', customization.skinTone as any);
+                form.setValue('hairColor', customization.hairColor as any);
+                form.setValue('eyeColor', customization.eyeColor as any);
+                form.setValue('characterImage', customization.characterImage);
+              }}
               onCustomizationChange={(customization) => {
-                form.setValue('skinTone', customization.skinTone);
-                form.setValue('hairColor', customization.hairColor);
-                form.setValue('eyeColor', customization.eyeColor);
+                form.setValue('skinTone', customization.skinTone as any);
+                form.setValue('hairColor', customization.hairColor as any);
+                form.setValue('eyeColor', customization.eyeColor as any);
                 form.setValue('characterImage', customization.characterImage);
               }}
               initialCustomization={{
@@ -424,10 +430,14 @@ export default function StoryWizard() {
             </div>
 
             <VoiceSelection
-              selectedVoice={watchedValues.voiceType}
-              includeAudio={watchedValues.includeAudio}
-              onVoiceChange={(voice) => form.setValue('voiceType', voice)}
-              onIncludeAudioChange={(include) => form.setValue('includeAudio', include)}
+              value={{
+                includeAudio: watchedValues.includeAudio,
+                voiceType: watchedValues.voiceType
+              }}
+              onChange={(voiceData: { includeAudio: boolean; voiceType: string }) => {
+                form.setValue('voiceType', voiceData.voiceType);
+                form.setValue('includeAudio', voiceData.includeAudio);
+              }}
             />
           </div>
         );

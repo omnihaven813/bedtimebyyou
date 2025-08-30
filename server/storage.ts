@@ -25,7 +25,8 @@ import {
   subscriptions,
   webhookEvents,
   storyOrders,
-  freeTrialAttempts
+  freeTrialAttempts,
+  seriesBible
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql, desc, and } from "drizzle-orm";
@@ -97,6 +98,18 @@ export interface IStorage {
   // Helper methods for achievement logic
   checkAndUnlockAchievements(userId: string): Promise<UserAchievement[]>;
   calculateProgress(userId: string, badgeId: string): Promise<number>;
+  
+  // Missing methods called in routes.ts
+  getUserById(id: string): Promise<User | undefined>;
+  getRecentStoryOrders(limit?: number): Promise<StoryOrder[]>;
+  getRecentEpisodesWithQuality(limit?: number): Promise<any[]>;
+  getSeriesBible(seriesId: string): Promise<any>;
+  updateSeriesBible(seriesId: string, updates: any): Promise<any>;
+  logAdminAudit(action: string, details: any): Promise<void>;
+  getUserByRefCode(refCode: string): Promise<User | undefined>;
+  createReferral(data: any): Promise<any>;
+  getReferralCountForUser(userId: string): Promise<number>;
+  updateReferral(id: string, updates: any): Promise<any>;
 }
 
 // Database-backed storage implementation for webhook processing
@@ -172,7 +185,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createOrder(order: InsertOrder): Promise<Order> {
-    const [newOrder] = await db.insert(orders).values(order).returning();
+    const [newOrder] = await db.insert(orders).values([order]).returning();
     return newOrder;
   }
 
@@ -371,6 +384,60 @@ export class DatabaseStorage implements IStorage {
     return 0;
   }
 
+  // Implementation of missing methods called in routes.ts
+  async getUserById(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async getRecentStoryOrders(limit: number = 10): Promise<StoryOrder[]> {
+    return await db.select().from(storyOrders).limit(limit).orderBy(desc(storyOrders.createdAt));
+  }
+
+  async getRecentEpisodesWithQuality(limit: number = 10): Promise<any[]> {
+    // Return empty array as episodes system is not fully implemented
+    return [];
+  }
+
+  async getSeriesBible(seriesId: string): Promise<any> {
+    const [bible] = await db.select().from(seriesBible).where(eq(seriesBible.seriesId, seriesId));
+    return bible;
+  }
+
+  async updateSeriesBible(seriesId: string, updates: any): Promise<any> {
+    const [updated] = await db
+      .update(seriesBible)
+      .set(updates)
+      .where(eq(seriesBible.seriesId, seriesId))
+      .returning();
+    return updated;
+  }
+
+  async logAdminAudit(action: string, details: any): Promise<void> {
+    // Admin audit logging not implemented yet - could add audit log table
+    console.log(`[ADMIN AUDIT] ${action}:`, details);
+  }
+
+  async getUserByRefCode(refCode: string): Promise<User | undefined> {
+    // Referral system not fully implemented yet
+    return undefined;
+  }
+
+  async createReferral(data: any): Promise<any> {
+    // Referral system not fully implemented yet
+    return null;
+  }
+
+  async getReferralCountForUser(userId: string): Promise<number> {
+    // Referral system not fully implemented yet
+    return 0;
+  }
+
+  async updateReferral(id: string, updates: any): Promise<any> {
+    // Referral system not fully implemented yet
+    return null;
+  }
+
   // Free trial tracking methods implementation
   async getFreeTrialAttemptsByEmail(email: string): Promise<FreeTrialAttempt | undefined> {
     const [attempt] = await db.select().from(freeTrialAttempts).where(eq(freeTrialAttempts.email, email));
@@ -504,6 +571,85 @@ export class MemStorage implements IStorage {
   async getUserByUsername(username: string): Promise<User | undefined> {
     // Username-based lookup not supported in new schema
     return undefined;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    return Array.from(this.users.values()).find(user => user.email === email);
+  }
+
+  async upsertUser(userData: { email: string; stripeCustomerId?: string }): Promise<User> {
+    const existingUser = await this.getUserByEmail(userData.email);
+    if (existingUser) {
+      // Update existing user
+      const updatedUser = { ...existingUser, ...userData };
+      this.users.set(existingUser.id, updatedUser);
+      return updatedUser;
+    } else {
+      // Create new user
+      return this.createUser({
+        email: userData.email,
+        stripeCustomerId: userData.stripeCustomerId || null,
+        isGuest: false,
+        magicLinkSent: false
+      });
+    }
+  }
+
+  async exchangeSessionForToken(sessionId: string): Promise<string | null> {
+    // Token exchange not implemented in MemStorage
+    return null;
+  }
+
+  async getOrder(id: string): Promise<Order | undefined> {
+    // Placeholder implementation
+    return undefined;
+  }
+
+  async getOrderBySessionId(sessionId: string): Promise<Order | undefined> {
+    // Placeholder implementation
+    return undefined;
+  }
+
+  async createOrder(order: InsertOrder): Promise<Order> {
+    // Placeholder implementation
+    const newOrder = { ...order, id: randomUUID(), createdAt: new Date() } as Order;
+    return newOrder;
+  }
+
+  async updateOrderStatus(sessionId: string, status: string, payload?: any): Promise<Order | undefined> {
+    // Placeholder implementation
+    return undefined;
+  }
+
+  async getSubscription(stripeSubscriptionId: string): Promise<Subscription | undefined> {
+    // Placeholder implementation
+    return undefined;
+  }
+
+  async createSubscription(subscription: InsertSubscription): Promise<Subscription> {
+    // Placeholder implementation
+    const newSubscription = { ...subscription, id: randomUUID(), createdAt: new Date() } as Subscription;
+    return newSubscription;
+  }
+
+  async updateSubscription(stripeSubscriptionId: string, updates: Partial<Subscription>): Promise<Subscription> {
+    // Placeholder implementation
+    return {} as Subscription;
+  }
+
+  async createWebhookEvent(event: InsertWebhookEvent): Promise<WebhookEvent> {
+    // Placeholder implementation
+    const newEvent = { ...event, id: randomUUID(), createdAt: new Date() } as WebhookEvent;
+    return newEvent;
+  }
+
+  async getWebhookEvents(limit?: number): Promise<WebhookEvent[]> {
+    // Placeholder implementation
+    return [];
+  }
+
+  async markWebhookProcessed(stripeEventId: string, error?: string): Promise<void> {
+    // Placeholder implementation
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
@@ -920,6 +1066,58 @@ export class MemStorage implements IStorage {
     
     this.storyOrders.set(storyId, updated);
     return updated;
+  }
+
+  // Implementation of missing methods called in routes.ts
+  async getUserById(id: string): Promise<User | undefined> {
+    return this.users.get(id);
+  }
+
+  async getRecentStoryOrders(limit: number = 10): Promise<StoryOrder[]> {
+    const orders = Array.from(this.storyOrders.values())
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, limit);
+    return orders;
+  }
+
+  async getRecentEpisodesWithQuality(limit: number = 10): Promise<any[]> {
+    // Return empty array as episodes system is not fully implemented
+    return [];
+  }
+
+  async getSeriesBible(seriesId: string): Promise<any> {
+    // Series bible not implemented in memory storage yet
+    return null;
+  }
+
+  async updateSeriesBible(seriesId: string, updates: any): Promise<any> {
+    // Series bible not implemented in memory storage yet
+    return null;
+  }
+
+  async logAdminAudit(action: string, details: any): Promise<void> {
+    // Admin audit logging not implemented in memory storage
+    console.log(`[ADMIN AUDIT] ${action}:`, details);
+  }
+
+  async getUserByRefCode(refCode: string): Promise<User | undefined> {
+    // Referral system not implemented in memory storage yet
+    return undefined;
+  }
+
+  async createReferral(data: any): Promise<any> {
+    // Referral system not implemented in memory storage yet
+    return null;
+  }
+
+  async getReferralCountForUser(userId: string): Promise<number> {
+    // Referral system not implemented in memory storage yet
+    return 0;
+  }
+
+  async updateReferral(id: string, updates: any): Promise<any> {
+    // Referral system not implemented in memory storage yet
+    return null;
   }
 }
 
