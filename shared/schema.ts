@@ -405,6 +405,10 @@ export const insertStoryOrderSchema = createInsertSchema(storyOrders).omit({
   status: true,
 });
 
+// StoryOrder types
+export type StoryOrder = typeof storyOrders.$inferSelect;
+export type InsertStoryOrder = z.infer<typeof insertStoryOrderSchema>;
+
 export const characterCustomizationSchema = z.object({
   skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
   hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white", "curly brown", "wavy blonde", "straight black"]).optional(),
@@ -515,10 +519,6 @@ export const userStats = pgTable("user_stats", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
-export type StoryOrder = typeof storyOrders.$inferSelect;
-export type InsertStoryOrder = z.infer<typeof insertStoryOrderSchema>;
 export type StoryFormData = z.infer<typeof storyFormSchema>;
 export type FreeTrialData = z.infer<typeof freeTrialSchema>;
 export type CharacterCustomization = z.infer<typeof characterCustomizationSchema>;
@@ -570,6 +570,4 @@ export type InsertReferral = typeof referrals.$inferInsert;
 export type InsertFreeTrialAttempt = typeof freeTrialAttempts.$inferInsert;
 export type FreeTrialAttempt = typeof freeTrialAttempts.$inferSelect;
 
-// Story Orders types (updated with revision fields)
-export type InsertStoryOrder = typeof storyOrders.$inferInsert;
-export type StoryOrder = typeof storyOrders.$inferSelect;
+// Story Orders types (updated with revision fields) - already defined above

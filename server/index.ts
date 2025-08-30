@@ -3,12 +3,23 @@ import session from "express-session";
 import cookieParser from "cookie-parser";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
-import { initEmail } from "../lib/email.js";
-import stripe from "../lib/stripe.js";
+import { initEmail } from "../lib/email";
+import stripe from "../lib/stripe";
+import type Stripe from 'stripe';
 
 // Startup sanity check for Stripe configuration
 if (!process.env.STRIPE_SECRET_KEY?.startsWith("sk_")) {
   console.warn("WARN: STRIPE_SECRET_KEY missing or not a secret (sk_...)");
+}
+
+// Supabase integration check
+if (!process.env.SUPABASE_URL) {
+  console.log("Supabase not configured - running without auth provider integration");
+}
+
+// Webhook secret check
+if (!process.env.STRIPE_WEBHOOK_SECRET) {
+  console.warn("Warning: STRIPE_WEBHOOK_SECRET not set - webhook signature verification disabled");
 }
 
 const app = express();

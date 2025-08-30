@@ -129,9 +129,9 @@ export class DatabaseStorage implements IStorage {
       .insert(users)
       .values({
         email: userData.email,
-        username: userData.email, // Use email as username for webhook users
-        password: 'webhook_user', // Placeholder for webhook-created users
         stripeCustomerId: userData.stripeCustomerId,
+        isGuest: false,
+        magicLinkSent: false,
       })
       .returning();
     return user;
@@ -465,14 +465,22 @@ export class MemStorage implements IStorage {
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+    // Username-based lookup not supported in new schema
+    return undefined;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
     const id = randomUUID();
-    const user: User = { ...insertUser, id };
+    const user: User = { 
+      ...insertUser, 
+      id,
+      isGuest: insertUser.isGuest ?? true,
+      magicLinkSent: insertUser.magicLinkSent ?? false,
+      createdAt: new Date(),
+      lastSignInAt: insertUser.lastSignInAt ?? null,
+      supabaseUserId: insertUser.supabaseUserId ?? null,
+      stripeCustomerId: insertUser.stripeCustomerId ?? null
+    };
     this.users.set(id, user);
     return user;
   }

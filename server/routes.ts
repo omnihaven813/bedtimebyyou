@@ -8,7 +8,8 @@
 import type { Express } from "express";
 import express from "express";
 import { createServer, type Server } from "http";
-import stripe from "../lib/stripe.js";
+import stripe from "../lib/stripe";
+import type Stripe from 'stripe';
 import OpenAI from "openai";
 import PDFDocument from "pdfkit";
 import { storage, webhookStorage } from "./storage";
@@ -25,8 +26,8 @@ import {
   generatePendingEpisodes, 
   getSeriesStatus 
 } from './episodicEngine';
-import { sendEmail } from "../lib/email.js";
-import { compile, templates } from "../lib/template.js";
+import { sendEmail } from "../lib/email";
+import { compile, templates } from "../lib/template";
 import { 
   sendPaymentConfirmedEmail, 
   sendMagicLinkEmail 
@@ -867,9 +868,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Import quality modules
-      const { extractVisualDescriptor, buildCharacterDescriptor, analyzeImageQuality } = await import('../lib/vision_describe.js');
-      const { generateImageEmbedding, compare } = await import('../lib/similarity.js');
-      const { evaluateImage, getRetryModifiers, shouldRetry, formatQualityMetrics, getQualityStatus } = await import('../lib/image_quality.js');
+      const { extractVisualDescriptor, buildCharacterDescriptor, analyzeImageQuality } = await import('../lib/vision_describe');
+      const { generateImageEmbedding, compare } = await import('../lib/similarity');
+      const { evaluateImage, getRetryModifiers, shouldRetry, formatQualityMetrics, getQualityStatus } = await import('../lib/image_quality');
 
       // Step 1: Extract structured visual descriptor
       let structuredDescriptor;
@@ -3388,8 +3389,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       }
 
       // Import vision module
-      const { extractVisualDescriptor, buildCharacterDescriptor } = await import('../lib/vision_describe.js');
-      const { generateImageEmbedding, serializeEmbedding } = await import('../lib/similarity.js');
+      const { extractVisualDescriptor, buildCharacterDescriptor } = await import('../lib/vision_describe');
+      const { generateImageEmbedding, serializeEmbedding } = await import('../lib/similarity');
 
       // Get series bible
       const bibleData = await storage.getSeriesBible?.(seriesId);
