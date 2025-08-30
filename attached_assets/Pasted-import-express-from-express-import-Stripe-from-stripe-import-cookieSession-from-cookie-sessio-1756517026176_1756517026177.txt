@@ -1,0 +1,87 @@
+import express from "express";
+import Stripe from "stripe";
+import cookieSession from "cookie-session";
+import bodyParser from "body-parser";
+
+const app = express();
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2024-06-20" });
+
+app.use(express.static("public"));
+app.use(bodyParser.json());
+app.use(cookieSession({
+  name: "sess",
+  secret: process.env.SESSION_SECRET,
+  httpOnly: true,
+  sameSite: "lax",
+  maxAge: 1000 * 60 * 60 * 24 * 30
+}));
+
+// ---------- Create Checkout Session ----------
+app.post("/api/checkout/create-session", async (req, res) => {
+  try {
+    const session = await stripe.checkout.sessions.create({
+      mode: "subscription",
+      allow_promotion_codes: true,
+      line_items: [{ price: process.env.STRIPE_PRICE_ID_MONTHLY, quantity: 1 }],
+      success_url: `${process.env.APP_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.APP_URL}/pricing`,
+    });
+    res.json({ url: session.url });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Unable to start checkout" });
+  }
+});
+
+// ---------- Checkout Callback ----------
+app.get("/auth/callback", async (req, res) => {
+  const { session_id } = req.query;
+  if (!session_id) return res.redirect("/pricing");
+  try {
+    const s = await stripe.checkout.sessions.retrieve(session_id.toString());
+    const customerId = typeof s.customer === "string" ? s.customer : s.customer.id;
+    req.session.customerId = customerId;
+    res.redirect("/create-story");
+  } catch (e) {
+    console.error(e);
+    res.redirect("/pricing");
+  }
+});
+
+// ---------- Subscription Check ----------
+async function userHasActiveSubscription(customerId) {
+  if (!customerId) return false;
+  const subs = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 10 });
+  return subs.data.some(s =>
+    ["active","trialing","past_due"].includes(s.status) && s.cancel_at_period_end !== true
+  );
+}
+
+async function requireActiveSubscription(req, res, next) {
+  try {
+    const ok = await userHasActiveSubscription(req.session?.customerId);
+    if (!ok) return res.redirect("/pricing");
+    next();
+  } catch (e) {
+    console.error(e);
+    res.redirect("/pricing");
+  }
+}
+
+// ---------- Protected Route ----------
+app.get("/create-story", requireActiveSubscription, (req, res) => {
+  res.sendFile(process.cwd() + "/public/create-story.html");
+});
+
+// ---------- Billing Portal ----------
+app.post("/api/billing-portal", async (req, res) => {
+  if (!req.session?.customerId) return res.status(401).json({ error: "Not signed in" });
+  const portal = await stripe.billingPortal.sessions.create({
+    customer: req.session.customerId,
+    return_url: `${process.env.APP_URL}/account`
+  });
+  res.json({ url: portal.url });
+});
+
+const port = process.env.PORT || 3000;
+app.listen(port, () => console.log("Server running on " + port));
