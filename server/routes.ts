@@ -4889,7 +4889,12 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         return res.status(500).json({ error: 'Monthly subscription price not configured' });
       }
 
-      const appUrl = process.env.APP_URL || `http://localhost:5000`;
+      // Use APP_URL if valid, otherwise construct from Replit environment
+      const appUrl = process.env.APP_URL && !process.env.APP_URL.includes('<your-repl-url>') 
+        ? process.env.APP_URL 
+        : process.env.REPL_SLUG && process.env.REPL_OWNER 
+          ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
+          : `http://localhost:5000`;
       
       const session = await stripe.checkout.sessions.create({
         mode: 'subscription',
@@ -4980,7 +4985,11 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     try {
       const portal = await stripe.billingPortal.sessions.create({
         customer: req.session.customerId,
-        return_url: `${process.env.APP_URL || 'http://localhost:5000'}/account`
+        return_url: `${process.env.APP_URL && !process.env.APP_URL.includes('<your-repl-url>') 
+          ? process.env.APP_URL 
+          : process.env.REPL_SLUG && process.env.REPL_OWNER 
+            ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
+            : 'http://localhost:5000'}/account`
       });
       
       res.json({ url: portal.url });
