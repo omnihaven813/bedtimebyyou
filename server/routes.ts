@@ -1807,17 +1807,21 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
       let illustrationPages: string[] = [];
       
       // Generate multi-page illustrations (now standard for all premium stories)
+      console.log(`[DEBUG] Checking if order has illustration: ${order.hasIllustration}`);
       if (order.hasIllustration) {
         try {
-          console.log(`Generating multi-page illustrations for order ${order.id}`);
+          console.log(`[IMAGE GEN] Starting multi-page illustrations for order ${order.id}`);
           
           // Enhanced illustration prompts with character-specific details and scene-based activities
           let baseCharacterDescription = characterDescription;
           
-          // If we have character customization data, use specific details for consistency
-          if (order.characterImage || order.skinTone || order.hairColor || order.eyeColor) {
-            baseCharacterDescription = `A ${order.age}-year-old child with ${order.skinTone || 'medium'} skin tone, ${order.hairColor || 'brown'} hair, and ${order.eyeColor || 'brown'} eyes`;
-          }
+          // Generate consistent character seed for all images
+          const characterSeed = `${order.childName}_${order.id}_consistency`.slice(0, 20);
+          console.log(`[IMAGE GEN] Using character seed: ${characterSeed}`);
+          
+          // Build enhanced character descriptor for perfect consistency
+          const consistentCharacterDescriptor = `${order.childName}, age ${order.age}, with ${visualDescriptor}`;
+          console.log(`[IMAGE GEN] Character descriptor: ${consistentCharacterDescriptor}`);
           
           // Generate activity-specific scene descriptions based on interests
           const getActivityDescription = (interests: string) => {
@@ -1833,18 +1837,47 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
             return `engaging in magical activities related to ${interests}`;
           };
           
+          // Create character consistency directive
+          const consistencyDirective = `
+CHARACTER CONSISTENCY SEED: ${characterSeed}
+CRITICAL: This is the EXACT SAME CHARACTER in every image - maintain perfect consistency.
+CHARACTER: ${consistentCharacterDescriptor}
+MUST MAINTAIN: Exact same hair color, eye color, skin tone, facial features, and outfit across ALL images.`;
+
           const illustrationPrompts = [
-            `CLEAN PIXAR-STYLE ILLUSTRATION: Opening scene featuring ${baseCharacterDescription} beginning their magical adventure, ${getActivityDescription(order.interests)}. High-quality Pixar 3D animation style with vibrant colors, perfect centering, professional children's book quality. ABSOLUTELY NO TEXT, NO WORDS, NO LETTERS anywhere in the image. Pure visual storytelling only.`,
-            `PRISTINE CHILDREN'S BOOK ART: Adventure moment with ${baseCharacterDescription} actively ${getActivityDescription(order.interests)} while exploring and discovering something wonderful. Whimsical Pixar animation style, bright engaging colors, crystal clear quality. CRITICAL: NO TEXT OR WRITING anywhere in the illustration - focus purely on visual narrative.`,
-            `HIGH-QUALITY PIXAR SCENE: ${baseCharacterDescription} ${getActivityDescription(order.interests)} while facing a gentle challenge or learning something new. Encouraging and positive Pixar animation style with smooth 3D rendering. IMPORTANT: Create a clean illustration with NO TEXT, NO LABELS, NO WORDS - only beautiful visual storytelling.`,
-            `PREMIUM STORYBOOK ILLUSTRATION: ${baseCharacterDescription} succeeding and helping others while ${getActivityDescription(order.interests)} in a heartwarming moment. Professional Pixar-style children's book illustration with perfect composition. ESSENTIAL: NO TEXT OR WRITING anywhere - pure visual excellence only.`,
-            `PEACEFUL BEDTIME SCENE: ${baseCharacterDescription} settling down peacefully after their adventure, cozy and calm atmosphere perfect for bedtime. Warm Pixar animation style with soft lighting. MANDATORY: Completely text-free illustration - no words, letters, or writing anywhere.`
+            `PIXAR COVER: Beautiful portrait of ${consistentCharacterDescriptor} ready for adventure. ${consistencyDirective}
+SCENE: Opening magical moment, ${getActivityDescription(order.interests)}. 
+STYLE: High-quality Pixar 3D animation, professional children's book cover quality, vibrant colors, perfect centering.
+CRITICAL: NO TEXT, NO WORDS, NO LETTERS anywhere. Pure visual storytelling only.`,
+
+            `PIXAR ADVENTURE: ${consistentCharacterDescriptor} actively ${getActivityDescription(order.interests)} in an exciting discovery moment. ${consistencyDirective}
+SCENE: Mid-adventure exploration, child-friendly challenge or wonder.
+STYLE: Whimsical Pixar animation, bright engaging colors, crystal clear quality.
+CRITICAL: NO TEXT OR WRITING anywhere - focus purely on visual narrative.`,
+
+            `PIXAR CHALLENGE: ${consistentCharacterDescriptor} facing a gentle problem while ${getActivityDescription(order.interests)}. ${consistencyDirective}
+SCENE: Safe conflict moment (toy missing, puzzle to solve, friendly obstacle).
+STYLE: Encouraging Pixar animation with smooth 3D rendering, positive energy.
+CRITICAL: NO TEXT, NO LABELS, NO WORDS - only beautiful visual storytelling.`,
+
+            `PIXAR TRIUMPH: ${consistentCharacterDescriptor} successfully solving the challenge with kindness/courage while ${getActivityDescription(order.interests)}. ${consistencyDirective}
+SCENE: Heartwarming resolution moment, joy and accomplishment.
+STYLE: Professional Pixar children's book illustration, warm lighting, perfect composition.
+CRITICAL: NO TEXT OR WRITING anywhere - pure visual excellence only.`
           ];
 
           // Generate enhanced cover illustration with character-specific details
+          console.log(`[IMAGE GEN] Generating cover image for ${order.childName}...`);
+          const coverPrompt = `PIXAR BEDTIME COVER: Beautiful portrait of ${consistentCharacterDescriptor} ready for a magical bedtime adventure. ${consistencyDirective}
+SCENE: Welcoming, magical opening moment with ${getActivityDescription(order.interests)}.
+STYLE: Premium Pixar 3D animation, professional children's book cover quality, vibrant colors, perfect centering.
+CRITICAL: NO TEXT, NO WORDS, NO LETTERS, NO TITLE anywhere. Complete visual-only illustration.`;
+          
+          console.log(`[IMAGE GEN] Cover prompt: ${coverPrompt.substring(0, 200)}...`);
+          
           const coverResponse = await openai.images.generate({
             model: "dall-e-3",
-            prompt: `PREMIUM STORYBOOK COVER: Beautiful Pixar-style illustration featuring ${baseCharacterDescription} ${getActivityDescription(order.interests)}. Magical, inviting, high-quality 3D animation style perfect for children's bedtime stories. Professional book cover quality with vibrant colors and perfect centering. CRITICAL REQUIREMENT: NO TEXT, NO WORDS, NO LETTERS, NO TITLE anywhere in the image. Create a completely clean visual-only illustration that speaks through beautiful imagery alone.`,
+            prompt: coverPrompt,
             n: 1,
             size: "1024x1024",
             quality: "hd",
@@ -1852,10 +1885,15 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
           });
 
           illustrationUrl = coverResponse.data?.[0]?.url || null;
+          console.log(`[IMAGE GEN] Cover image generated: ${illustrationUrl ? 'SUCCESS' : 'FAILED'}`);
 
           // Generate 3 internal page illustrations (every other page)
+          console.log(`[IMAGE GEN] Generating 3 page illustrations...`);
           for (let i = 0; i < 3; i++) {
             try {
+              console.log(`[IMAGE GEN] Generating page ${i + 1} of 3...`);
+              console.log(`[IMAGE GEN] Page ${i + 1} prompt: ${illustrationPrompts[i + 1].substring(0, 200)}...`);
+              
               const pageResponse = await openai.images.generate({
                 model: "dall-e-3",
                 prompt: illustrationPrompts[i + 1], // Skip the opening scene (already covered by cover)
@@ -1868,12 +1906,15 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
               const pageUrl = pageResponse.data?.[0]?.url;
               if (pageUrl) {
                 illustrationPages.push(pageUrl);
+                console.log(`[IMAGE GEN] Page ${i + 1} generated successfully`);
+              } else {
+                console.log(`[IMAGE GEN] Page ${i + 1} failed - no URL returned`);
               }
               
               // Small delay between requests to avoid rate limits
               await new Promise(resolve => setTimeout(resolve, 1000));
             } catch (pageError: any) {
-              console.log(`Page illustration ${i + 1} failed for ${order.id}:`, pageError.message);
+              console.log(`[IMAGE GEN] Page illustration ${i + 1} failed for ${order.id}:`, pageError.message);
               // Continue with other illustrations even if one fails
             }
           }

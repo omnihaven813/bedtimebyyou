@@ -168,6 +168,11 @@ export default function StoryOutput() {
       });
   };
 
+  const getSceneTitle = (index: number) => {
+    const sceneTitles = ['Adventure Begins', 'Discovery', 'Challenge', 'Triumph'];
+    return sceneTitles[index] || `Scene ${index + 1}`;
+  };
+
   if (isLoading) {
     return (
       <>
@@ -264,6 +269,22 @@ export default function StoryOutput() {
               </div>
             </div>
 
+            {/* Cover Image - Full Width Hero */}
+            {order.illustrationUrl && (
+              <div className="mb-8">
+                <Card className="bg-white/10 backdrop-blur-sm border-white/20 overflow-hidden">
+                  <CardContent className="p-0">
+                    <img 
+                      src={order.illustrationUrl} 
+                      alt={`Cover illustration for ${storyTitle}`}
+                      className="w-full h-64 object-cover"
+                      data-testid="hero-cover-illustration"
+                    />
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
             <div className="grid gap-8 lg:grid-cols-3">
               {/* Story Content */}
               <div className="lg:col-span-2">
@@ -275,11 +296,31 @@ export default function StoryOutput() {
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="prose prose-invert max-w-none">
-                    {storyBody.map((paragraph, index) => (
-                      <p key={index} className="text-white/90 leading-relaxed mb-4 text-lg">
-                        {paragraph}
-                      </p>
-                    ))}
+                    {storyBody.map((paragraph, index) => {
+                      // Show page illustration every 2 paragraphs if available
+                      const illustrationIndex = Math.floor(index / 2);
+                      const showIllustration = index > 0 && index % 2 === 1 && 
+                        order.illustrationPages && order.illustrationPages[illustrationIndex];
+                      
+                      return (
+                        <div key={index}>
+                          <p className="text-white/90 leading-relaxed mb-4 text-lg">
+                            {paragraph}
+                          </p>
+                          
+                          {showIllustration && (
+                            <div className="my-6 flex justify-center">
+                              <img 
+                                src={order.illustrationPages[illustrationIndex]} 
+                                alt={`Scene illustration ${illustrationIndex + 1}`}
+                                className="max-w-md w-full rounded-lg shadow-lg"
+                                data-testid={`inline-illustration-${illustrationIndex}`}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </CardContent>
                 </Card>
 
@@ -426,47 +467,35 @@ export default function StoryOutput() {
                   </Card>
                 )}
 
-                {/* Illustrations */}
-                {(order.illustrationUrl || (order.illustrationPages && order.illustrationPages.length > 0)) && (
+                {/* Story Gallery - Thumbnail Overview */}
+                {order.illustrationPages && order.illustrationPages.length > 0 && (
                   <Card className="bg-white/10 backdrop-blur-sm border-white/20">
                     <CardHeader>
                       <CardTitle className="text-white flex items-center gap-2">
                         <FileImage className="w-5 h-5" />
-                        Illustrations
+                        Story Gallery
                       </CardTitle>
+                      <CardDescription className="text-white/70">
+                        {order.illustrationPages.length} beautiful scenes from your adventure
+                      </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
-                      {/* Cover Illustration */}
-                      {order.illustrationUrl && (
-                        <div>
-                          <p className="text-sm text-white/70 mb-2">Cover Illustration</p>
-                          <img 
-                            src={order.illustrationUrl} 
-                            alt="Story cover illustration"
-                            className="w-full rounded-lg"
-                            data-testid="cover-illustration"
-                          />
-                        </div>
-                      )}
-                      
-                      {/* Page Illustrations */}
-                      {order.illustrationPages && order.illustrationPages.length > 0 && (
-                        <div>
-                          <p className="text-sm text-white/70 mb-2">Page Illustrations</p>
-                          <div className="grid grid-cols-2 gap-2">
-                            {order.illustrationPages.map((imageUrl, index) => (
-                              <img 
-                                key={index}
-                                src={imageUrl} 
-                                alt={`Story illustration ${index + 1}`}
-                                className="w-full rounded-lg cursor-pointer hover:opacity-80 transition-opacity"
-                                onClick={() => setCurrentImageIndex(index)}
-                                data-testid={`page-illustration-${index}`}
-                              />
-                            ))}
+                    <CardContent>
+                      <div className="grid grid-cols-2 gap-3">
+                        {order.illustrationPages.map((imageUrl, index) => (
+                          <div key={index} className="relative group">
+                            <img 
+                              src={imageUrl} 
+                              alt={`Scene ${index + 1}: ${getSceneTitle(index)}`}
+                              className="w-full aspect-square object-cover rounded-lg cursor-pointer hover:scale-105 transition-transform shadow-lg"
+                              onClick={() => setCurrentImageIndex(index)}
+                              data-testid={`gallery-illustration-${index}`}
+                            />
+                            <div className="absolute bottom-0 left-0 right-0 bg-black/50 text-white text-xs p-2 rounded-b-lg opacity-0 group-hover:opacity-100 transition-opacity">
+                              Scene {index + 1}: {getSceneTitle(index)}
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        ))}
+                      </div>
                     </CardContent>
                   </Card>
                 )}
