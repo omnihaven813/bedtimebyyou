@@ -69,7 +69,7 @@ function Router() {
           <Route path="/payment-confirmation" component={PaymentConfirmation} />
           <Route path="/account" component={Account} />
           <Route path="/subscription-account" component={SubscriptionAccount} />
-          <Route path="/create-story" component={SubscriptionAccount} />
+          <Route path="/create-story" component={UnlimitedStories} />
           <Route path="/auth/callback" component={SubscriptionAccount} />
           <Route path="/episodes/today" component={EpisodesToday} />
           <Route path="/referrals" component={Referrals} />

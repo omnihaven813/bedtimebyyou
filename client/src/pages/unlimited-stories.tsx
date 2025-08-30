@@ -17,7 +17,6 @@ import { Sparkles, Crown, Zap, BookOpen, Star, Heart, Mic, Users, Clock, CheckCi
 import SEOHead from "@/components/seo-head";
 
 const unlimitedStorySchema = z.object({
-  subscriptionId: z.string().min(1, "Subscription ID is required"),
   childName: z.string().min(1, "Child's name is required"),
   age: z.string().min(1, "Age is required"),
   interests: z.string().min(1, "Interests are required"),
@@ -55,12 +54,9 @@ export default function UnlimitedStories() {
     }
   });
 
-  const subscriptionId = watch("subscriptionId");
-
   // Check subscription status
   const { data: subscriptionStatus, isLoading: isCheckingSubscription } = useQuery({
-    queryKey: ["/api/subscription/status", subscriptionId],
-    enabled: !!subscriptionId,
+    queryKey: ["/create-story"],
     retry: false,
   });
 
@@ -89,13 +85,6 @@ export default function UnlimitedStories() {
     createUnlimitedStoryMutation.mutate(data);
   };
 
-  const urlParams = new URLSearchParams(window.location.search);
-  const urlSubscriptionId = urlParams.get("subscription_id");
-
-  // Auto-fill subscription ID from URL if available
-  if (urlSubscriptionId && !subscriptionId) {
-    setValue("subscriptionId", urlSubscriptionId);
-  }
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-purple-900 via-blue-900 to-indigo-900" data-testid="unlimited-stories-page">
@@ -138,14 +127,14 @@ export default function UnlimitedStories() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
-                {subscriptionId && (
+                {subscriptionStatus?.hasAccess && (
                   <div className="p-4 bg-green-500/10 rounded-lg border border-green-500/20">
                     <div className="flex items-center gap-2 mb-2">
                       <CheckCircle className="w-5 h-5 text-green-400" />
                       <span className="text-green-200 font-medium">Active Subscription</span>
                     </div>
                     <div className="text-white/60 text-sm">
-                      ID: {subscriptionId.slice(-8)}...
+                      Unlimited stories activated
                     </div>
                   </div>
                 )}
@@ -193,22 +182,6 @@ export default function UnlimitedStories() {
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-                  {/* Subscription ID */}
-                  <div className="space-y-2">
-                    <Label htmlFor="subscriptionId" className="text-white">Subscription ID</Label>
-                    <Input
-                      id="subscriptionId"
-                      {...register("subscriptionId")}
-                      className="bg-white/5 border-white/20 text-white placeholder:text-white/40"
-                      placeholder="Enter your subscription ID"
-                      data-testid="input-subscription-id"
-                    />
-                    {errors.subscriptionId && (
-                      <p className="text-red-400 text-sm">{errors.subscriptionId.message}</p>
-                    )}
-                  </div>
-
-                  <Separator className="bg-white/10" />
 
                   {/* Child Details */}
                   <div className="grid md:grid-cols-2 gap-4">

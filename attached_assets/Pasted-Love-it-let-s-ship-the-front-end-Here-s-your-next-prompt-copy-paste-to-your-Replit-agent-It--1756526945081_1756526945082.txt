@@ -1,0 +1,70 @@
+Love it—let’s ship the front end. Here’s your **next prompt** (copy-paste to your Replit agent). It wires the “Unlimited Monthly” button, removes the Subscription ID field, locks the page behind the server, and adds “Manage Billing.”
+
+---
+
+# Prompt Two — Frontend wiring for subscriptions (keep one-time intact)
+
+**Goal:** Add the Unlimited Monthly button + protect `/create-story` via server. Do **not** change Single Story / 3-Pack flows.
+
+**Tasks:**
+
+1. **Pricing page:** Add a **Get Unlimited – \$19.99/mo** button that calls our new endpoint and redirects to Stripe Checkout.
+2. **Create Story page:** Remove all “Subscription ID” inputs/labels/validation and any code checking it. Nothing on this page should reference Subscription IDs.
+3. **Routing guard:** Ensure `create-story.html` is served **only** by the Express route `GET /create-story` (which already uses `requireActiveSubscription`). If there’s a static route or client-side path that bypasses the server, remove/rename it so the server is authoritative.
+4. **Manage Billing:** Add a button on the account/settings page that opens Stripe’s Customer Portal.
+5. Do **not** modify existing one-time purchase buttons or code.
+
+**Implementation details (use these snippets verbatim):**
+
+* In `public/pricing.html` (or equivalent pricing component), add:
+
+```html
+<button id="getUnlimited">Get Unlimited – $19.99/mo</button>
+<script>
+  document.getElementById("getUnlimited").onclick = async () => {
+    const r = await fetch("/api/checkout/create-session", { method: "POST" });
+    const { url, error } = await r.json();
+    if (error) { alert(error); return; }
+    window.location = url;
+  };
+</script>
+```
+
+* In `public/create-story.html`, **remove** any “Subscription ID” field and related JavaScript. The page should assume access is already granted by the server. (Leave the rest of the story form and UX unchanged.)
+
+* Ensure there is **no** direct static route to `public/create-story.html`. The file may exist in `public/`, but it must only be sent to the browser via:
+
+```js
+app.get("/create-story", requireActiveSubscription, (req, res) => {
+  res.sendFile(process.cwd() + "/public/create-story.html");
+});
+```
+
+If any SPA router (React/Vue) tries to render `/create-story` client-side without hitting the server, add a guard that redirects to `/pricing` unless the page was served by the server route.
+
+* In `public/account.html` (or your account/settings page), add:
+
+```html
+<button id="manageBilling">Manage Billing</button>
+<script>
+  document.getElementById("manageBilling").onclick = async () => {
+    const r = await fetch("/api/billing-portal", { method: "POST" });
+    const { url, error } = await r.json();
+    if (error) { alert(error); return; }
+    window.location = url;
+  };
+</script>
+```
+
+**Do not** touch the existing one-time purchase buttons or endpoints.
+
+**Acceptance checks to run after this prompt:**
+
+* On Pricing, clicking **Get Unlimited** opens Stripe Checkout (test mode) showing **\$19.99/month**.
+* Completing checkout sends you to **/create-story**; no Subscription ID anywhere.
+* New incognito window → visiting **/create-story** redirects to **/pricing**.
+* Account page → **Manage Billing** opens Stripe’s Stripe-hosted portal.
+
+---
+
+When that’s done, tell me how the test went and we’ll do the tiny polish pass (optional navbar state + “already subscribed” tweaks).
