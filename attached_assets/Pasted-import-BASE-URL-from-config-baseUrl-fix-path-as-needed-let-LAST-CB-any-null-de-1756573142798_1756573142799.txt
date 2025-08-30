@@ -1,0 +1,49 @@
+import { BASE_URL } from "./config/baseUrl"; // fix path as needed
+
+let __LAST_CB: any = null; // debug only
+
+app.get("/auth/callback", async (req, res) => {
+  const { session_id } = req.query;
+  if (!session_id) return res.redirect(`${BASE_URL}/checkout?err=no_session`);
+  try {
+    const s = await stripe.checkout.sessions.retrieve(session_id.toString(), {
+      expand: ["customer","subscription"]
+    });
+    // Force-load line items via API (more reliable than expand trees)
+    const items = await stripe.checkout.sessions.listLineItems(s.id, { limit: 10 });
+
+    const customerId = typeof s.customer === "string" ? s.customer : s.customer?.id;
+    if (!customerId) {
+      __LAST_CB = { when: Date.now(), session: s.id, reason: "no_customer" };
+      return res.redirect(`${BASE_URL}/checkout?err=no_customer`);
+    }
+
+    // Set session cookie so guards see the user
+    req.session.customerId = customerId;
+
+    // Decide destination
+    if (s.mode === "subscription") {
+      __LAST_CB = { when: Date.now(), session: s.id, mode: "subscription", customerId };
+      return res.redirect(`${BASE_URL}/create-story`);
+    }
+
+    // One-time: grant credits based on purchased price IDs
+    let delta = 0;
+    for (const li of items.data) {
+      const priceId = typeof li.price === "string" ? li.price : li.price?.id;
+      if (priceId === "price_1S0lwMPrRLuLK9cYGeOEyANZ") delta += 1; // Single
+      if (priceId === "price_1S0mPOPrRLuLK9cYPeToSC4k") delta += 3; // 3-Pack
+    }
+    if (delta > 0) addCredits(customerId, delta);
+
+    __LAST_CB = { when: Date.now(), session: s.id, mode: "payment", customerId, delta };
+    return res.redirect(`${BASE_URL}/create-story-onetime`);
+  } catch (e:any) {
+    console.error("[/auth/callback] error", e?.message || e);
+    __LAST_CB = { when: Date.now(), error: e?.message || String(e) };
+    return res.redirect(`${BASE_URL}/checkout?err=cb_exception`);
+  }
+});
+
+// small debug helper
+app.get("/__trace/callback", (_req,res) => res.json(__LAST_CB || { msg:"no-callback-yet" }));

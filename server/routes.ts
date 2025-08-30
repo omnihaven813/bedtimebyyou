@@ -21,6 +21,7 @@ import {
   upsertUserWithAuth 
 } from './supabaseAuth';
 import { addCredits, consumeOneCredit, getCredits } from './credits';
+import { BASE_URL } from "./config/baseUrl";
 import { 
   createAdventureSeries, 
   generateEpisode, 
@@ -5225,52 +5226,47 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
-  // Robust checkout callback - set session + grant credits for one-time purchases
+  let __LAST_CB: any = null; // debug only
+
   app.get("/auth/callback", async (req, res) => {
     const { session_id } = req.query;
     if (!session_id) return res.redirect(`${BASE_URL}/checkout?err=no_session`);
     try {
-      const session = await stripe.checkout.sessions.retrieve(session_id.toString(), {
-        expand: [
-          "customer",
-          "subscription",
-          "line_items.data.price"
-        ]
+      const s = await stripe.checkout.sessions.retrieve(session_id.toString(), {
+        expand: ["customer","subscription"]
       });
+      // Force-load line items via API (more reliable than expand trees)
+      const items = await stripe.checkout.sessions.listLineItems(s.id, { limit: 10 });
 
-      // 1) Set session cookie
-      const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id;
+      const customerId = typeof s.customer === "string" ? s.customer : s.customer?.id;
       if (!customerId) {
-        console.error("[callback] missing customer for session", session.id);
+        __LAST_CB = { when: Date.now(), session: s.id, reason: "no_customer" };
         return res.redirect(`${BASE_URL}/checkout?err=no_customer`);
       }
+
+      // Set session cookie so guards see the user
       req.session.customerId = customerId;
 
-      // 2) Decide where to go based on mode
-      if (session.mode === "subscription") {
-        // success → unlimited area
+      // Decide destination
+      if (s.mode === "subscription") {
+        __LAST_CB = { when: Date.now(), session: s.id, mode: "subscription", customerId };
         return res.redirect(`${BASE_URL}/create-story`);
       }
 
-      if (session.mode === "payment") {
-        // 3) Grant credits for one-time purchases
-        const items = session.line_items?.data || [];
-        let delta = 0;
-        for (const li of items) {
-          const pid = typeof li.price === "string" ? li.price : li.price?.id;
-          if (pid === "price_1S0lwMPrRLuLK9cYGeOEyANZ") delta += 1; // Single
-          if (pid === "price_1S0mPOPrRLuLK9cYPeToSC4k") delta += 3; // 3-Pack
-        }
-        if (delta > 0) addCredits(customerId, delta);
-
-        // 4) Go to the one-time creation page (credit-gated)
-        return res.redirect(`${BASE_URL}/create-story-onetime`);
+      // One-time: grant credits based on purchased price IDs
+      let delta = 0;
+      for (const li of items.data) {
+        const priceId = typeof li.price === "string" ? li.price : li.price?.id;
+        if (priceId === "price_1S0lwMPrRLuLK9cYGeOEyANZ") delta += 1; // Single
+        if (priceId === "price_1S0mPOPrRLuLK9cYPeToSC4k") delta += 3; // 3-Pack
       }
+      if (delta > 0) addCredits(customerId, delta);
 
-      // Fallback
-      return res.redirect(`${BASE_URL}/checkout?err=unknown_mode`);
-    } catch (e) {
-      console.error("[callback] error", e);
+      __LAST_CB = { when: Date.now(), session: s.id, mode: "payment", customerId, delta };
+      return res.redirect(`${BASE_URL}/create-story-onetime`);
+    } catch (e:any) {
+      console.error("[/auth/callback] error", e?.message || e);
+      __LAST_CB = { when: Date.now(), error: e?.message || String(e) };
       return res.redirect(`${BASE_URL}/checkout?err=cb_exception`);
     }
   });
@@ -6315,6 +6311,9 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     try { if (cid) { const r = getEnt.get(cid); credits = r?.single_credits || 0; } } catch {}
     res.json({ customerId: cid, credits });
   });
+
+  // small debug helper
+  app.get("/__trace/callback", (_req,res) => res.json(__LAST_CB || { msg:"no-callback-yet" }));
 
   const httpServer = createServer(app);
   return httpServer;
