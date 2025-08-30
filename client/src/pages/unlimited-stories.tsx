@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,22 @@ export default function UnlimitedStories() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  // Upsell modal state
+  const [showUpsell, setShowUpsell] = useState(false);
+  const [upsellExtraImages, setUpsellExtraImages] = useState(false);
+  const [upsellVoiceClone, setUpsellVoiceClone] = useState(false);
+  const [processingUpsell, setProcessingUpsell] = useState(false);
+
+  // Check if upsell should be shown
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const handled = params.get("upsell"); // "success" | "cancel" | null
+    // Only show upsell right after sub success (no upsell result in query yet)
+    if (!handled) {
+      setShowUpsell(true);
+    }
+  }, []);
 
   const {
     register,
@@ -83,6 +99,61 @@ export default function UnlimitedStories() {
 
   const onSubmit = (data: UnlimitedStoryForm) => {
     createUnlimitedStoryMutation.mutate(data);
+  };
+
+  // Handle upsell add-ons purchase
+  const handleUpsellPurchase = async () => {
+    if (!upsellExtraImages && !upsellVoiceClone) {
+      toast({
+        title: "No add-ons selected",
+        description: "Pick an add-on or tap Skip.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setProcessingUpsell(true);
+    try {
+      const body = {
+        extraImages: upsellExtraImages,
+        voiceClone: upsellVoiceClone
+      };
+      
+      const response = await fetch('/api/checkout/addons', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      
+      const result = await response.json();
+      
+      if (result.error) {
+        toast({
+          title: "Checkout Error",
+          description: result.error,
+          variant: "destructive"
+        });
+        return;
+      }
+      
+      if (result.url) {
+        window.location.href = result.url; // Redirect to Stripe Checkout
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Could not start add-ons checkout. Please try again.",
+        variant: "destructive"
+      });
+      console.error('Upsell checkout error:', error);
+    } finally {
+      setProcessingUpsell(false);
+    }
+  };
+
+  // Handle upsell skip
+  const handleUpsellSkip = () => {
+    setShowUpsell(false);
   };
 
 
@@ -181,6 +252,64 @@ export default function UnlimitedStories() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
+                {/* Upsell Modal for Post-Subscription Add-ons */}
+                {showUpsell && (
+                  <div className="mb-6 p-4 border border-amber-500/30 rounded-xl bg-gradient-to-r from-amber-500/10 to-yellow-500/10 backdrop-blur-sm" data-testid="upsell-modal">
+                    <h3 className="text-white font-semibold text-lg mb-2 flex items-center gap-2">
+                      <Sparkles className="w-5 h-5 text-amber-400" />
+                      Boost your first story?
+                    </h3>
+                    <p className="text-white/70 text-sm mb-4">
+                      One-time upgrades for this account:
+                    </p>
+                    
+                    <div className="space-y-3 mb-4">
+                      <label className="flex items-center gap-3 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={upsellExtraImages}
+                          onChange={(e) => setUpsellExtraImages(e.target.checked)}
+                          className="w-4 h-4 rounded border-white/20 bg-white/5 text-blue-500 focus:ring-blue-500/20"
+                          data-testid="checkbox-extra-images"
+                        />
+                        <span className="text-white text-sm">+ 3 Extra Images ($1.99)</span>
+                      </label>
+                      
+                      <label className="flex items-center gap-3 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={upsellVoiceClone}
+                          onChange={(e) => setUpsellVoiceClone(e.target.checked)}
+                          className="w-4 h-4 rounded border-white/20 bg-white/5 text-blue-500 focus:ring-blue-500/20"
+                          data-testid="checkbox-voice-clone"
+                        />
+                        <span className="text-white text-sm">+ Voice Cloning ($4.99)</span>
+                      </label>
+                    </div>
+                    
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        onClick={handleUpsellPurchase}
+                        disabled={processingUpsell}
+                        className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700"
+                        data-testid="button-buy-addons"
+                      >
+                        {processingUpsell ? "Processing..." : "Get Add-Ons"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleUpsellSkip}
+                        className="border-white/20 text-white/80 hover:bg-white/5"
+                        data-testid="button-skip-addons"
+                      >
+                        Skip
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
 
                   {/* Child Details */}
