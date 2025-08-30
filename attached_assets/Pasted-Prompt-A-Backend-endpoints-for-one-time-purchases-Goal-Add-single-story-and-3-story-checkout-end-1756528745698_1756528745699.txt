@@ -1,0 +1,85 @@
+Prompt A — Backend endpoints for one-time purchases
+
+Goal: Add single-story and 3-story checkout endpoints alongside the subscription flow. Both should use the same Stripe instance (process.env.STRIPE_SECRET_KEY).
+
+Tasks:
+
+Add two new Express routes in index.js:
+
+POST /api/checkout/single-story → creates a one-time checkout for $7 (price_1S0lwMPrRLuLK9cYGeOEyANZ).
+
+POST /api/checkout/three-pack → creates a one-time checkout for $12 (price_1S0mPOPrRLuLK9cYPeToSC4k).
+
+Keep success/cancel URLs consistent with subscription (success = /auth/callback, cancel = /pricing).
+
+Use the same stripe client already initialized at the top of the server.
+
+Code to add:
+
+// ---------- Single Story One-Time Checkout ----------
+app.post("/api/checkout/single-story", async (req, res) => {
+  try {
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      line_items: [{ price: "price_1S0lwMPrRLuLK9cYGeOEyANZ", quantity: 1 }],
+      success_url: `${process.env.APP_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.APP_URL}/pricing`,
+    });
+    res.json({ url: session.url });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Unable to start single story checkout" });
+  }
+});
+
+// ---------- Three Pack One-Time Checkout ----------
+app.post("/api/checkout/three-pack", async (req, res) => {
+  try {
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      line_items: [{ price: "price_1S0mPOPrRLuLK9cYPeToSC4k", quantity: 1 }],
+      success_url: `${process.env.APP_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.APP_URL}/pricing`,
+    });
+    res.json({ url: session.url });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Unable to start three-pack checkout" });
+  }
+});
+
+
+Do not modify the subscription checkout or billing portal endpoints.
+
+Prompt B — Frontend pricing page buttons
+
+Goal: Add buttons for “Buy Single Story” ($7) and “Buy 3-Pack” ($12). Each calls the new endpoints and redirects to Stripe Checkout.
+
+Tasks:
+
+In public/pricing.html, add two new buttons below their respective plans.
+
+Wire each to its endpoint via fetch + redirect.
+
+Code snippet:
+
+<!-- Single Story -->
+<button id="buySingle">Buy Single Story – $7</button>
+<script>
+document.getElementById("buySingle").onclick = async () => {
+  const r = await fetch("/api/checkout/single-story", { method: "POST" });
+  const { url, error } = await r.json();
+  if (error) { alert(error); return; }
+  window.location = url;
+};
+</script>
+
+<!-- 3-Story Pack -->
+<button id="buyThreePack">Buy 3-Story Pack – $12</button>
+<script>
+document.getElementById("buyThreePack").onclick = async () => {
+  const r = await fetch("/api/checkout/three-pack", { method: "POST" });
+  const { url, error } = await r.json();
+  if (error) { alert(error); return; }
+  window.location = url;
+};

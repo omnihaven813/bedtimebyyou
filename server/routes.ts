@@ -5132,6 +5132,52 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
+  // **ONE-TIME PURCHASE ENDPOINTS**
+  
+  // ---------- Single Story One-Time Checkout ----------
+  app.post("/api/checkout/single-story", async (req, res) => {
+    try {
+      const appUrl = process.env.APP_URL && !process.env.APP_URL.includes('<your-repl-url>') 
+        ? process.env.APP_URL 
+        : process.env.REPL_SLUG && process.env.REPL_OWNER 
+          ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
+          : `http://localhost:5000`;
+          
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        line_items: [{ price: "price_1S0lwMPrRLuLK9cYGeOEyANZ", quantity: 1 }],
+        success_url: `${appUrl}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${appUrl}/pricing`,
+      });
+      res.json({ url: session.url });
+    } catch (e) {
+      console.error('Single story checkout error:', e);
+      res.status(500).json({ error: "Unable to start single story checkout" });
+    }
+  });
+
+  // ---------- Three Pack One-Time Checkout ----------
+  app.post("/api/checkout/three-pack", async (req, res) => {
+    try {
+      const appUrl = process.env.APP_URL && !process.env.APP_URL.includes('<your-repl-url>') 
+        ? process.env.APP_URL 
+        : process.env.REPL_SLUG && process.env.REPL_OWNER 
+          ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
+          : `http://localhost:5000`;
+          
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        line_items: [{ price: "price_1S0mPOPrRLuLK9cYPeToSC4k", quantity: 1 }],
+        success_url: `${appUrl}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${appUrl}/pricing`,
+      });
+      res.json({ url: session.url });
+    } catch (e) {
+      console.error('Three-pack checkout error:', e);
+      res.status(500).json({ error: "Unable to start three-pack checkout" });
+    }
+  });
+
   // **FREE SAMPLE UPSELL ENDPOINTS**
   
   // Create subscription checkout for upsell (existing endpoint kept for compatibility)

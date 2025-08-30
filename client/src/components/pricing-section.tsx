@@ -144,12 +144,27 @@ export default function PricingSection() {
                 </div>
               </div>
               <Button 
-                onClick={() => setLocation("/checkout")}
+                onClick={async () => {
+                  try {
+                    const response = await fetch('/api/checkout/single-story', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' }
+                    });
+                    const data = await response.json();
+                    if (data.url) {
+                      window.location.href = data.url;
+                    } else {
+                      console.error('Failed to get checkout URL:', data.error);
+                    }
+                  } catch (error) {
+                    console.error('Failed to start single story checkout:', error);
+                  }
+                }}
                 className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-semibold text-lg py-3"
                 data-testid="pricing-single-story"
               >
                 <Heart className="w-5 h-5 mr-2" />
-                Create Story Now
+                Buy Single Story – $7
               </Button>
             </CardContent>
           </Card>
@@ -203,12 +218,27 @@ export default function PricingSection() {
                 </div>
               </div>
               <Button 
-                onClick={() => setLocation("/collections")}
+                onClick={async () => {
+                  try {
+                    const response = await fetch('/api/checkout/three-pack', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' }
+                    });
+                    const data = await response.json();
+                    if (data.url) {
+                      window.location.href = data.url;
+                    } else {
+                      console.error('Failed to get checkout URL:', data.error);
+                    }
+                  } catch (error) {
+                    console.error('Failed to start three-pack checkout:', error);
+                  }
+                }}
                 className="w-full bg-gradient-to-r from-yellow-500 to-orange-500 hover:from-yellow-600 hover:to-orange-600 text-white font-semibold"
                 data-testid="pricing-bundle"
               >
                 <Crown className="w-5 h-5 mr-2" />
-                Explore Collections
+                Buy 3-Story Pack – $12
               </Button>
             </CardContent>
           </Card>
