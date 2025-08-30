@@ -632,8 +632,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           },
         ],
         mode: 'payment',
-        success_url: `${appUrl}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${appUrl}/pricing`,
+        success_url: `${BASE_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${BASE_URL}/pricing`,
         metadata: {
           type: 'voice_clone',
           voiceName: voiceName || 'Custom Voice Clone'
@@ -754,8 +754,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         payment_method_types: ['card'],
         line_items: lineItems,
         mode: packageType === 'unlimited' ? 'subscription' : 'payment',
-        success_url: `${appUrl}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${appUrl}/pricing`,
+        success_url: `${BASE_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${BASE_URL}/pricing`,
         metadata: {
           hasExtraImages: hasExtraImages.toString(),
           hasVoiceCloning: hasVoiceCloning.toString(),
@@ -4854,7 +4854,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // Stripe smoke test endpoint
   app.post("/__stripe/smoke", async (req, res) => {
     const out = {};
-    const url = (p) => `${process.env.APP_URL}${p}`;
+    const BASE_URL = process.env.APP_URL || "https://8df5d919-95d3-4e4a-8eb5-cfddc5a4a600-00-2klilbsilz50q.picard.replit.dev";
+    const url = (p) => `${BASE_URL}${p}`;
     async function tryMake(label, payload) {
       try {
         const s = await stripe.checkout.sessions.create(payload);
@@ -4897,7 +4898,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // Stripe smoke test endpoint (GET version)
   app.get("/__stripe/smoke-get", async (req, res) => {
     const out = {};
-    const url = (p) => `${process.env.APP_URL}${p}`;
+    const BASE_URL = process.env.APP_URL || "https://8df5d919-95d3-4e4a-8eb5-cfddc5a4a600-00-2klilbsilz50q.picard.replit.dev";
+    const url = (p) => `${BASE_URL}${p}`;
     async function tryMake(label, payload) {
       try {
         const s = await stripe.checkout.sessions.create(payload);
@@ -5199,11 +5201,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       }
 
       // Use APP_URL if valid, otherwise construct from Replit environment
-      const appUrl = process.env.APP_URL && !process.env.APP_URL.includes('<your-repl-url>') 
-        ? process.env.APP_URL 
-        : process.env.REPL_SLUG && process.env.REPL_OWNER 
-          ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
-          : `http://localhost:5000`;
+      const BASE_URL = process.env.APP_URL || "https://8df5d919-95d3-4e4a-8eb5-cfddc5a4a600-00-2klilbsilz50q.picard.replit.dev";
       
       const session = await stripe.checkout.sessions.create({
         mode: 'subscription',
@@ -5212,8 +5210,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
           price: process.env.STRIPE_PRICE_ID_MONTHLY, 
           quantity: 1 
         }],
-        success_url: `${appUrl}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${appUrl}/pricing`,
+        success_url: `${BASE_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${BASE_URL}/pricing`,
       });
       
       res.json({ url: session.url });
@@ -5424,11 +5422,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       req.session.customerId = customer.id;
       
       // Get app URL
-      const appUrl = process.env.APP_URL && !process.env.APP_URL.includes('<your-repl-url>') 
-        ? process.env.APP_URL 
-        : process.env.REPL_SLUG && process.env.REPL_OWNER 
-          ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
-          : `http://localhost:5000`;
+      const BASE_URL = process.env.APP_URL || "https://8df5d919-95d3-4e4a-8eb5-cfddc5a4a600-00-2klilbsilz50q.picard.replit.dev";
       
       const portal = await stripe.billingPortal.sessions.create({
         customer: customer.id,
@@ -5479,18 +5473,14 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // ---------- Single Story One-Time Checkout ----------
   app.post("/api/checkout/single-story", async (req, res) => {
     try {
-      const appUrl = process.env.APP_URL && !process.env.APP_URL.includes('<your-repl-url>') 
-        ? process.env.APP_URL 
-        : process.env.REPL_SLUG && process.env.REPL_OWNER 
-          ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
-          : `http://localhost:5000`;
+      const BASE_URL = process.env.APP_URL || "https://8df5d919-95d3-4e4a-8eb5-cfddc5a4a600-00-2klilbsilz50q.picard.replit.dev";
           
       const line_items = [{ price: "price_1S0lwMPrRLuLK9cYGeOEyANZ", quantity: 1 }, ...addonLineItems(req.body)];
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
         line_items,
-        success_url: `${appUrl}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${appUrl}/pricing`,
+        success_url: `${BASE_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${BASE_URL}/pricing`,
       });
       res.json({ url: session.url });
     } catch (e) {
@@ -5502,18 +5492,14 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // ---------- Three Pack One-Time Checkout ----------
   app.post("/api/checkout/three-pack", async (req, res) => {
     try {
-      const appUrl = process.env.APP_URL && !process.env.APP_URL.includes('<your-repl-url>') 
-        ? process.env.APP_URL 
-        : process.env.REPL_SLUG && process.env.REPL_OWNER 
-          ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
-          : `http://localhost:5000`;
+      const BASE_URL = process.env.APP_URL || "https://8df5d919-95d3-4e4a-8eb5-cfddc5a4a600-00-2klilbsilz50q.picard.replit.dev";
           
       const line_items = [{ price: "price_1S0mPOPrRLuLK9cYPeToSC4k", quantity: 1 }, ...addonLineItems(req.body)];
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
         line_items,
-        success_url: `${appUrl}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${appUrl}/pricing`,
+        success_url: `${BASE_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${BASE_URL}/pricing`,
       });
       res.json({ url: session.url });
     } catch (e) {
@@ -5532,18 +5518,14 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       const line_items = addonLineItems(req.body);
       if (line_items.length === 0) return res.status(400).json({ error: "No add-ons selected" });
       
-      const appUrl = process.env.APP_URL && !process.env.APP_URL.includes('<your-repl-url>') 
-        ? process.env.APP_URL 
-        : process.env.REPL_SLUG && process.env.REPL_OWNER 
-          ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
-          : `http://localhost:5000`;
+      const BASE_URL = process.env.APP_URL || "https://8df5d919-95d3-4e4a-8eb5-cfddc5a4a600-00-2klilbsilz50q.picard.replit.dev";
       
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
         customer: customerId, // ties purchase to the same subscriber
         line_items,
-        success_url: `${appUrl}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${appUrl}/pricing`,
+        success_url: `${BASE_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${BASE_URL}/pricing`,
       });
       res.json({ url: session.url });
     } catch (e) {
@@ -5602,8 +5584,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
           price: process.env.PRICE_SUB_MONTHLY,
           quantity: 1,
         }],
-        success_url: `${appUrl}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${appUrl}/pricing`,
+        success_url: `${BASE_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${BASE_URL}/pricing`,
         customer_email: customerEmail,
         metadata: {
           upsellFrom: sessionId || 'direct',
