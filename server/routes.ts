@@ -1681,6 +1681,9 @@ Write with the quality of classic children's authors - every word should delight
       // Update order with visual descriptor
       order.visualDescriptor = visualDescriptor;
       
+      // Build character description for story metadata
+      const characterDescription = `${order.childName}, a ${order.age}-year-old with ${visualDescriptor}`;
+      
       // Determine plan type for model routing
       const plan = order.type?.includes('subscription') ? 'subscriber' : 
                   order.type?.includes('pack') ? 'paid_oneoff' : 'paid_oneoff';

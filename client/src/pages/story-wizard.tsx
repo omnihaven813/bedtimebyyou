@@ -148,7 +148,7 @@ export default function StoryWizard() {
         description: "Your personalized story is being created. You'll see the progress shortly.",
       });
 
-      setLocation(`/story-output?orderId=${response.orderId}`);
+      setLocation(`/story-output/${response.orderId}`);
     } catch (error: any) {
       toast({
         title: "Story Creation Failed",

@@ -131,13 +131,8 @@ export default function CreateStoryOnetime() {
         variant: "default",
       });
 
-      // Redirect to story output page with voice settings
-      const params = new URLSearchParams({
-        orderId,
-        includeAudio: data.includeAudio.toString(),
-        voiceType: data.voiceType || 'professional'
-      });
-      setLocation(`/story-output?${params.toString()}`);
+      // Redirect to story output page
+      setLocation(`/story-output/${orderId}`);
 
     } catch (error: any) {
       console.error("Error creating story:", error);
