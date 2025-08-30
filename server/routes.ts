@@ -631,8 +631,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           },
         ],
         mode: 'payment',
-        success_url: `${req.headers.origin}/voice-cloning?success=true&session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${req.headers.origin}/voice-cloning?canceled=true`,
+        success_url: `${process.env.APP_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${process.env.APP_URL}/pricing`,
         metadata: {
           type: 'voice_clone',
           voiceName: voiceName || 'Custom Voice Clone'
@@ -753,8 +753,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         payment_method_types: ['card'],
         line_items: lineItems,
         mode: packageType === 'unlimited' ? 'subscription' : 'payment',
-        success_url: `${origin}/success?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${origin}/cancel`,
+        success_url: `${process.env.APP_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${process.env.APP_URL}/pricing`,
         metadata: {
           hasExtraImages: hasExtraImages.toString(),
           hasVoiceCloning: hasVoiceCloning.toString(),
@@ -5318,8 +5318,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         mode: "payment",
         customer: customerId, // ties purchase to the same subscriber
         line_items,
-        success_url: `${appUrl}/create-story?upsell=success`,
-        cancel_url: `${appUrl}/create-story?upsell=cancel`,
+        success_url: `${process.env.APP_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${process.env.APP_URL}/pricing`,
       });
       res.json({ url: session.url });
     } catch (e) {
@@ -5378,8 +5378,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
           price: process.env.PRICE_SUB_MONTHLY,
           quantity: 1,
         }],
-        success_url: `${origin}/episodes-today?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${origin}/download?orderId=${sessionId}`,
+        success_url: `${process.env.APP_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${process.env.APP_URL}/pricing`,
         customer_email: customerEmail,
         metadata: {
           upsellFrom: sessionId || 'direct',
