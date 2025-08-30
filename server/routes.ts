@@ -4851,6 +4851,49 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
+  // Stripe smoke test endpoint
+  app.post("/__stripe/smoke", async (req, res) => {
+    const out = {};
+    const url = (p) => `${process.env.APP_URL}${p}`;
+    async function tryMake(label, payload) {
+      try {
+        const s = await stripe.checkout.sessions.create(payload);
+        out[label] = { ok: true, url: s.url };
+      } catch (e) {
+        out[label] = { ok: false, error: e.message };
+      }
+    }
+    await tryMake("subscription", {
+      mode: "subscription",
+      allow_promotion_codes: true,
+      line_items: [{ price: process.env.STRIPE_PRICE_ID_MONTHLY, quantity: 1 }],
+      success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
+      cancel_url: url(`/pricing`),
+    });
+    await tryMake("single", {
+      mode: "payment",
+      line_items: [{ price: "price_1S0lwMPrRLuLK9cYGeOEyANZ", quantity: 1 }],
+      success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
+      cancel_url: url(`/pricing`),
+    });
+    await tryMake("threePack", {
+      mode: "payment",
+      line_items: [{ price: "price_1S0mPOPrRLuLK9cYPeToSC4k", quantity: 1 }],
+      success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
+      cancel_url: url(`/pricing`),
+    });
+    await tryMake("addons_both", {
+      mode: "payment",
+      line_items: [
+        { price: "price_1S0mQnPrRLuLK9cYODCmSwjH", quantity: 1 },
+        { price: "price_1S0mRtPrRLuLK9cYNm3xIRQy", quantity: 1 },
+      ],
+      success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
+      cancel_url: url(`/pricing`),
+    });
+    res.json(out);
+  });
+
   // Enhanced health check endpoint
   app.get("/api/health", async (req, res) => {
     try {
