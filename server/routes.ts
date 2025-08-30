@@ -5028,8 +5028,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
   
-  // Supabase auth callback
-  app.get('/auth/callback', async (req, res) => {
+  // Supabase auth callback (separate route to avoid conflicts)
+  app.get('/auth/supabase/callback', async (req, res) => {
     try {
       const { access_token } = req.query;
       
