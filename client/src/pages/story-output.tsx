@@ -157,8 +157,15 @@ export default function StoryOutput() {
   const formatStoryContent = (content: string) => {
     if (!content) return [];
     
-    // Split by paragraphs and filter empty ones
-    return content.split('\n').filter(line => line.trim().length > 0);
+    // Handle markdown formatting and split by paragraphs
+    return content
+      .split('\n\n') // Split by double newlines (proper paragraph breaks)
+      .filter(line => line.trim().length > 0)
+      .map(line => line.trim()) // Clean up whitespace
+      .map(line => {
+        // Remove markdown headers but keep the text
+        return line.replace(/^#+\s*/, '').replace(/^\*\*|\*\*$/g, '');
+      });
   };
 
   if (isLoading) {
