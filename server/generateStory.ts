@@ -3,7 +3,7 @@ import { getTextModelFor } from '../lib/model_routing';
 import { compileStoryPrompt } from '../lib/prompt_compiler';
 import { buildVisualDescriptor } from '../lib/quality';
 import { compileImagePrompt, generateSceneSnippet, loadImageRoles } from '../lib/image_generation';
-import { trackCost } from './costTracker';
+import { costTracker } from './costTracker';
 
 /**
  * Generate story content and images for a story order
@@ -40,6 +40,10 @@ export async function generateStoryAsync(
     // Generate story using GPT-5
     const model = getTextModelFor('paid_oneoff');
     console.log(`[Story Generation] Using model: ${model}`);
+    console.log(`[Story Generation] System prompt length: ${system.length}`);
+    console.log(`[Story Generation] User prompt length: ${user.length}`);
+    console.log(`[Story Generation] System prompt preview: ${system.substring(0, 200)}...`);
+    console.log(`[Story Generation] User prompt preview: ${user.substring(0, 200)}...`);
     
     const storyResponse = await openai.chat.completions.create({
       model,
@@ -51,11 +55,19 @@ export async function generateStoryAsync(
       max_tokens: 2000
     });
     
+    console.log(`[Story Generation] OpenAI Response:`, JSON.stringify(storyResponse, null, 2));
+    
     const storyContent = storyResponse.choices[0]?.message?.content || '';
+    console.log(`[Story Generation] Story content length: ${storyContent.length}`);
     console.log(`[Story Generation] Story generated: ${storyContent.substring(0, 100)}...`);
     
     // Track cost for GPT-5 generation
-    trackCost('Story generation (GPT-5)', 0.03);
+    costTracker.logTextGeneration({
+      model,
+      inputTokens: 100, // Estimate
+      outputTokens: storyContent.length / 4, // Rough estimate
+      purpose: 'Story generation (GPT-5)'
+    });
     
     // Update story order with content
     await storage.updateStoryOrder(orderId, {
@@ -98,10 +110,15 @@ export async function generateStoryAsync(
           quality: 'hd'
         });
         
-        const imageUrl = imageResponse.data[0]?.url;
+        const imageUrl = imageResponse.data?.[0]?.url;
         if (imageUrl) {
           imageUrls.push(imageUrl);
-          trackCost('Image generation', 0.08);
+          costTracker.logImageGeneration({
+            model: 'dall-e-3',
+            size: '1024x1024',
+            quality: 'hd',
+            prompt: enhancedPrompt
+          });
         }
       } catch (imageError) {
         console.error(`[Story Generation] Failed to generate ${role} image:`, imageError);
@@ -153,7 +170,10 @@ export async function generateStoryAsync(
           status: 'completed'
         });
         
-        trackCost('Audio generation', 0.03);
+        costTracker.logTTSGeneration({
+          model: 'tts-1-hd',
+          characters: storyContent.length
+        });
         console.log(`[Story Generation] Audio generated successfully`);
       } catch (audioError) {
         console.error('[Story Generation] Audio generation failed:', audioError);
