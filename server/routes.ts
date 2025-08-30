@@ -36,7 +36,6 @@ import {
 } from './emailService';
 import { storyFormSchema, freeTrialSchema, voiceCloneSchema, insertUserSchema, series, seriesBible } from "@shared/schema";
 import { z } from "zod";
-import { BASE_URL } from "./config/baseUrl";
 import fs from "fs/promises";
 import path from "path";
 import multer from "multer";
