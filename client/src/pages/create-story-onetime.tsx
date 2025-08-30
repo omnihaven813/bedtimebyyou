@@ -48,10 +48,10 @@ export default function CreateStoryOnetime() {
       includeAudio: false,
       voiceType: "professional",
       skinTone: undefined,
-      hairColor: undefined,
-      eyeColor: undefined,
-      characterImage: undefined,
-      characterAnalysis: undefined,
+      hairColor: "",
+      eyeColor: "",
+      characterImage: "",
+      characterAnalysis: "",
       familyMembers: [],
       culturalElements: "",
     },
@@ -85,6 +85,18 @@ export default function CreateStoryOnetime() {
 
   const onSubmit = async (data: StoryFormData) => {
     console.log("Form submitted with data:", data);
+    console.log("Form errors:", form.formState.errors);
+    console.log("User status:", userStatus);
+    
+    if (!userStatus || userStatus.credits <= 0) {
+      toast({
+        title: "No Credits Available",
+        description: "Please purchase credits to create a story.",
+        variant: "destructive"
+      });
+      return;
+    }
+    
     setIsSubmitting(true);
 
     try {
@@ -386,6 +398,14 @@ export default function CreateStoryOnetime() {
                   disabled={isSubmitting || !userStatus || userStatus.credits <= 0}
                   className="w-full sm:w-auto bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-semibold py-2 px-8"
                   data-testid="button-create-story"
+                  onClick={(e) => {
+                    console.log("Button clicked!");
+                    console.log("Form state:", form.formState);
+                    console.log("Form values:", form.getValues());
+                    console.log("Form errors:", form.formState.errors);
+                    console.log("Is form valid:", form.formState.isValid);
+                    // Don't prevent default - let form submission handle it
+                  }}
                 >
                   {isSubmitting ? (
                     <>
