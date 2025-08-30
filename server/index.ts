@@ -36,9 +36,9 @@ app.use(session({
   name: "sess",
   secret: process.env.SESSION_SECRET || 'bedtime-by-you-secret-key-development',
   resave: false,
-  saveUninitialized: false,
+  saveUninitialized: true, // Save uninitialized sessions to persist customer ID
   cookie: {
-    secure: true, // Force secure cookies behind proxy
+    secure: process.env.NODE_ENV === 'production', // Only secure in production
     httpOnly: true,
     sameSite: "lax",
     path: "/",

@@ -676,44 +676,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const lineItems = [];
       
-      // Base package pricing
+      // Base package pricing - use actual price IDs from Stripe
       if (packageType === 'single') {
+        if (!process.env.STRIPE_PRICE_ID_SINGLE) {
+          return res.status(500).json({ error: 'Single story price not configured' });
+        }
         lineItems.push({
-          price_data: {
-            currency: 'usd',
-            product_data: {
-              name: 'Single Personalized Bedtime Story',
-              description: 'One custom story with cover image',
-            },
-            unit_amount: 700, // $7.00
-          },
+          price: process.env.STRIPE_PRICE_ID_SINGLE,
           quantity: 1,
         });
       } else if (packageType === 'pack') {
+        if (!process.env.STRIPE_PRICE_ID_THREEPACK) {
+          return res.status(500).json({ error: 'Three-pack price not configured' });
+        }
         lineItems.push({
-          price_data: {
-            currency: 'usd',
-            product_data: {
-              name: '3-Story Adventure Pack',
-              description: 'Three unique stories with cover images',
-            },
-            unit_amount: 1200, // $12.00
-          },
+          price: process.env.STRIPE_PRICE_ID_THREEPACK,
           quantity: 1,
         });
       } else if (packageType === 'unlimited') {
+        if (!process.env.STRIPE_PRICE_ID_MONTHLY) {
+          return res.status(500).json({ error: 'Monthly subscription price not configured' });
+        }
         lineItems.push({
-          price_data: {
-            currency: 'usd',
-            product_data: {
-              name: 'Monthly Unlimited Stories',
-              description: 'Unlimited stories, ongoing adventures, voice narration & premium support',
-            },
-            unit_amount: 1999, // $19.99
-            recurring: {
-              interval: 'month' as const,
-            },
-          },
+          price: process.env.STRIPE_PRICE_ID_MONTHLY,
           quantity: 1,
         });
       }
@@ -721,15 +706,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Add-ons (not for unlimited package)
       if (packageType !== 'unlimited') {
         if (hasExtraImages) {
+          if (!process.env.STRIPE_PRICE_ID_ADDON_IMAGES) {
+            return res.status(500).json({ error: 'Image addon price not configured' });
+          }
           lineItems.push({
-            price_data: {
-              currency: 'usd',
-              product_data: {
-                name: '3 Extra Story Images Pack',
-                description: 'Three additional beautiful illustrations',
-              },
-              unit_amount: 199, // $1.99
-            },
+            price: process.env.STRIPE_PRICE_ID_ADDON_IMAGES,
             quantity: 1,
           });
         }
@@ -737,15 +718,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Voice cloning add-on (available for all packages)
       if (hasVoiceCloning) {
+        if (!process.env.STRIPE_PRICE_ID_ADDON_VOICE) {
+          return res.status(500).json({ error: 'Voice addon price not configured' });
+        }
         lineItems.push({
-          price_data: {
-            currency: 'usd',
-            product_data: {
-              name: 'AI Voice Cloning Premium Add-On',
-              description: 'Clone your voice for personalized narration',
-            },
-            unit_amount: 499, // $4.99
-          },
+          price: process.env.STRIPE_PRICE_ID_ADDON_VOICE,
           quantity: 1,
         });
       }
@@ -5179,26 +5156,27 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     const cid = req.session?.customerId || null;
     if (!cid) return res.json({ subscribed: false, credits: 0 });
     
+    // Always get credits first (local database)
+    const credits = getCredits(cid);
+    
+    // Try to check subscription status
+    let subscribed = false;
     try {
-      // Check subscription status
       const subs = await stripe.subscriptions.list({ 
         customer: cid, 
         status: "all", 
         limit: 10 
       });
-      const subscribed = subs.data.some(s => 
+      subscribed = subs.data.some(s => 
         ["active", "trialing", "past_due"].includes(s.status) && 
         s.cancel_at_period_end !== true
       );
-      
-      // Get credit balance
-      const credits = getCredits(cid);
-      
-      res.json({ subscribed, credits });
     } catch (e) {
-      console.error('Error checking subscription in /api/me:', e);
-      res.json({ subscribed: false, credits: 0 });
+      // Subscription check failed (e.g., test customer), but we still have credits
+      console.log('Subscription check failed for', cid, '- returning credits only');
     }
+    
+    res.json({ subscribed, credits });
   });
   
   // Create subscription checkout session (new endpoint per requirements)
@@ -5246,6 +5224,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
 
       // Set session cookie so guards see the user
       req.session.customerId = customerId;
+      await new Promise(resolve => req.session.save(resolve)); // Force save the session
 
       // Decide destination
       if (s.mode === "subscription") {
@@ -5257,14 +5236,17 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       const SINGLE_ID = process.env.STRIPE_PRICE_ID_SINGLE;
       const THREE_ID  = process.env.STRIPE_PRICE_ID_THREEPACK;
       let delta = 0;
+      console.log("[/auth/callback] Checking line items for credits, SINGLE_ID:", SINGLE_ID, "THREE_ID:", THREE_ID);
       for (const li of items.data) {
         const pid = typeof li.price === "string" ? li.price : li.price?.id;
+        console.log("[/auth/callback] Line item price ID:", pid, "quantity:", li.quantity);
         if (pid === SINGLE_ID) delta += 1 * (li.quantity ?? 1);
         if (pid === THREE_ID)  delta += 3 * (li.quantity ?? 1);
       }
+      console.log("[/auth/callback] Total credits to add:", delta);
       if (delta > 0) addCredits(customerId, delta);
 
-      __LAST_CB = { when: Date.now(), session: s.id, mode: "payment", customerId, delta };
+      __LAST_CB = { when: Date.now(), session: s.id, mode: "payment", customerId, delta, lineItems: items.data };
       return res.redirect(`${BASE_URL}/create-story-onetime`);
     } catch (e:any) {
       console.error("[/auth/callback] error", e?.message || e);
@@ -6309,8 +6291,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // Debug endpoint to check session state and credits
   app.get("/__state", (req, res) => {
     const cid = req.session?.customerId || null;
-    let credits = 0;
-    try { if (cid) { const r = getEnt.get(cid); credits = r?.single_credits || 0; } } catch {}
+    const credits = cid ? getCredits(cid) : 0;
     res.json({ customerId: cid, credits });
   });
 
@@ -6326,6 +6307,20 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     } catch (e: any) {
       res.json({ error: e.message });
     }
+  });
+
+  // Test endpoint to simulate successful payment
+  app.get("/__test/simulate-payment", async (req, res) => {
+    const testCustomerId = "test_customer_" + Date.now();
+    req.session.customerId = testCustomerId;
+    addCredits(testCustomerId, 1); // Add 1 credit for testing
+    await new Promise(resolve => req.session.save(resolve));
+    res.json({ 
+      message: "Test payment simulated", 
+      customerId: testCustomerId,
+      credits: getCredits(testCustomerId),
+      redirectUrl: "/create-story-onetime"
+    });
   });
 
   const httpServer = createServer(app);
