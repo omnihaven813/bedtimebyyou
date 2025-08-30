@@ -1,0 +1,58 @@
+import { insertStory, getStory, setStatus, incRevision } from "./server/db";
+import { runStoryPipeline } from "./server/runStory";
+import { buildSpec } from "./server/storySpec";
+import { BASE_URL } from "./server/config/baseUrl";
+import Stripe from "stripe";
+
+// POST /api/story/create  -> entitlement + create + queue + return id
+app.post("/api/story/create", async (req, res) => {
+  const cid = req.session?.customerId;
+  if (!cid) return res.status(401).json({ error: "Not signed in" });
+
+  // entitlement: subscribed OR consume 1 credit
+  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: "2024-06-20" });
+  const subs = await stripe.subscriptions.list({ customer: cid, status: "all", limit: 1 });
+  const subscribed = subs.data.some(s => ["active","trialing","past_due"].includes(s.status) && !s.cancel_at_period_end);
+  if (!subscribed) {
+    if (!(global as any).consumeOneCredit || !(global as any).consumeOneCredit(cid)) {
+      return res.status(402).json({ error: "No credits" });
+    }
+  }
+
+  const spec = buildSpec(req.body || {});
+  const info = insertStory.run(cid, JSON.stringify(spec));
+  const id = Number(info.lastInsertRowid);
+  setImmediate(() => runStoryPipeline(id).catch(err => console.error("[runStory]", err)));
+  return res.json({ id, view: `${BASE_URL}/story/${id}` });
+});
+
+// GET /api/story/:id/status
+app.get("/api/story/:id/status", (req, res) => {
+  const row = getStory.get(Number(req.params.id));
+  if (!row) return res.status(404).json({ error: "not_found" });
+  res.json({ status: row.status, revision_count: row.revision_count });
+});
+
+// GET /api/story/:id (full payload for viewer)
+app.get("/api/story/:id", (req, res) => {
+  const row = getStory.get(Number(req.params.id));
+  if (!row) return res.status(404).json({ error: "not_found" });
+  res.json({
+    id: row.id,
+    status: row.status,
+    spec: JSON.parse(row.spec_json),
+    output: row.output_json ? JSON.parse(row.output_json) : null,
+    images: row.images_json ? JSON.parse(row.images_json) : []
+  });
+});
+
+// POST /api/story/:id/revise (max 3)
+app.post("/api/story/:id/revise", (req, res) => {
+  const row = getStory.get(Number(req.params.id));
+  if (!row) return res.status(404).json({ error: "not_found" });
+  if (row.revision_count >= 3) return res.status(429).json({ error: "revision_limit" });
+  incRevision.run(Number(req.params.id));
+  setStatus.run("queued", Number(req.params.id));
+  setImmediate(() => runStoryPipeline(Number(req.params.id)).catch(console.error));
+  res.json({ ok: true });
+});
