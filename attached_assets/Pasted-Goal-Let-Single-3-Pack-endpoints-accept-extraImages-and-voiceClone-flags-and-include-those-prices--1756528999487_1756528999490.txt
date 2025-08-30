@@ -1,0 +1,161 @@
+Goal:
+
+Let Single/3-Pack endpoints accept extraImages and voiceClone flags and include those prices as additional line_items.
+
+Add a new endpoint to sell add-ons after a subscription completes (/api/checkout/addons) using the same Stripe customer.
+
+Constants (use your real IDs):
+
+Extra Images (one-time, $1.99): price_1S0mQnPrRLuLK9cYODCmSwjH
+
+Voice Cloning (one-time, $4.99): price_1S0mRtPrRLuLK9cYNm3xIRQy
+
+Code (append to index.js):
+
+// Helper to build add-on line items from request body
+function addonLineItems(body) {
+  const items = [];
+  if (body?.extraImages) {
+    items.push({ price: "price_1S0mQnPrRLuLK9cYODCmSwjH", quantity: 1 });
+  }
+  if (body?.voiceClone) {
+    items.push({ price: "price_1S0mRtPrRLuLK9cYNm3xIRQy", quantity: 1 });
+  }
+  return items;
+}
+
+// ---------- Single Story One-Time Checkout with optional add-ons ----------
+app.post("/api/checkout/single-story", async (req, res) => {
+  try {
+    const line_items = [{ price: "price_1S0lwMPrRLuLK9cYGeOEyANZ", quantity: 1 }, ...addonLineItems(req.body)];
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      line_items,
+      success_url: `${process.env.APP_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.APP_URL}/pricing`,
+    });
+    res.json({ url: session.url });
+  } catch (e) { console.error(e); res.status(500).json({ error: "Unable to start single story checkout" }); }
+});
+
+// ---------- Three Pack One-Time Checkout with optional add-ons ----------
+app.post("/api/checkout/three-pack", async (req, res) => {
+  try {
+    const line_items = [{ price: "price_1S0mPOPrRLuLK9cYPeToSC4k", quantity: 1 }, ...addonLineItems(req.body)];
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      line_items,
+      success_url: `${process.env.APP_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.APP_URL}/pricing`,
+    });
+    res.json({ url: session.url });
+  } catch (e) { console.error(e); res.status(500).json({ error: "Unable to start three-pack checkout" }); }
+});
+
+// ---------- Post-subscription upsell (one-time add-ons, same customer) ----------
+// Call this right after a successful subscription to sell add-ons as a separate payment.
+app.post("/api/checkout/addons", async (req, res) => {
+  try {
+    const customerId = req.session?.customerId;
+    if (!customerId) return res.status(401).json({ error: "Not signed in" });
+    const line_items = addonLineItems(req.body);
+    if (line_items.length === 0) return res.status(400).json({ error: "No add-ons selected" });
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      customer: customerId, // ties purchase to the same subscriber
+      line_items,
+      success_url: `${process.env.APP_URL}/create-story?upsell=success`,
+      cancel_url: `${process.env.APP_URL}/create-story?upsell=cancel`,
+    });
+    res.json({ url: session.url });
+  } catch (e) { console.error(e); res.status(500).json({ error: "Unable to start add-ons checkout" }); }
+});
+
+
+Note: Your subscription endpoint’s success_url can remain /auth/callback?.... We’ll show the upsell page after callback (see Prompt B).
+
+Prompt B — Frontend: add-on checkboxes + post-sub upsell screen
+
+Goal:
+
+Add checkboxes next to Single/3-Pack and send their state in the POST body.
+
+After a subscription purchase, show a lightweight upsell modal/page with two checkboxes and a “Get Add-Ons” button that calls /api/checkout/addons.
+
+Pricing page (Single / 3-Pack cards)
+
+<!-- Single Story -->
+<label><input type="checkbox" id="ssExtra"> + 3 Extra Images ($1.99)</label>
+<label style="margin-left:12px"><input type="checkbox" id="ssVoice"> + Voice Cloning ($4.99)</label>
+<button id="buySingle">Buy Single Story – $7</button>
+<script>
+document.getElementById("buySingle").onclick = async () => {
+  const body = {
+    extraImages: document.getElementById("ssExtra").checked,
+    voiceClone: document.getElementById("ssVoice").checked
+  };
+  const r = await fetch("/api/checkout/single-story", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+  const { url, error } = await r.json(); if (error) { alert(error); return; }
+  window.location = url;
+};
+</script>
+
+<!-- 3-Pack -->
+<label><input type="checkbox" id="tpExtra"> + 3 Extra Images ($1.99)</label>
+<label style="margin-left:12px"><input type="checkbox" id="tpVoice"> + Voice Cloning ($4.99)</label>
+<button id="buyThreePack">Buy 3-Story Pack – $12</button>
+<script>
+document.getElementById("buyThreePack").onclick = async () => {
+  const body = {
+    extraImages: document.getElementById("tpExtra").checked,
+    voiceClone: document.getElementById("tpVoice").checked
+  };
+  const r = await fetch("/api/checkout/three-pack", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+  const { url, error } = await r.json(); if (error) { alert(error); return; }
+  window.location = url;
+};
+</script>
+
+
+Post-subscription upsell (show after /auth/callback redirect)
+Add a lightweight upsell section to public/create-story.html that appears if ?upsell=success|cancel is not present yet.
+
+<div id="upsell" style="display:none; margin:16px 0; padding:16px; border-radius:12px;">
+  <h3>Boost your first story?</h3>
+  <p>Add-on options (one-time):</p>
+  <label><input type="checkbox" id="subExtra"> + 3 Extra Images ($1.99)</label>
+  <label style="margin-left:12px"><input type="checkbox" id="subVoice"> + Voice Cloning ($4.99)</label>
+  <div style="margin-top:10px">
+    <button id="buyAddons">Get Add-Ons</button>
+    <button id="skipAddons" style="margin-left:8px">Maybe later</button>
+  </div>
+</div>
+<script>
+(function() {
+  const params = new URLSearchParams(window.location.search);
+  const alreadyHandled = params.get("upsell"); // success|cancel
+  // Only show upsell right after subscription, not every visit
+  if (!alreadyHandled) {
+    document.getElementById("upsell").style.display = "";
+  }
+  document.getElementById("skipAddons").onclick = () => {
+    document.getElementById("upsell").remove();
+  };
+  document.getElementById("buyAddons").onclick = async () => {
+    const body = {
+      extraImages: document.getElementById("subExtra").checked,
+      voiceClone: document.getElementById("subVoice").checked
+    };
+    if (!body.extraImages && !body.voiceClone) { alert("Pick an add-on or skip."); return; }
+    const r = await fetch("/api/checkout/addons", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    });
+    const { url, error } = await r.json(); if (error) { alert(error); return; }
+    window.location = url;
+  };
+})();
+</script>

@@ -5134,6 +5134,18 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
 
   // **ONE-TIME PURCHASE ENDPOINTS**
   
+  // Helper to build add-on line items from request body
+  function addonLineItems(body: any) {
+    const items = [];
+    if (body?.extraImages) {
+      items.push({ price: "price_1S0mQnPrRLuLK9cYODCmSwjH", quantity: 1 });
+    }
+    if (body?.voiceClone) {
+      items.push({ price: "price_1S0mRtPrRLuLK9cYNm3xIRQy", quantity: 1 });
+    }
+    return items;
+  }
+  
   // ---------- Single Story One-Time Checkout ----------
   app.post("/api/checkout/single-story", async (req, res) => {
     try {
@@ -5143,9 +5155,10 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
           ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
           : `http://localhost:5000`;
           
+      const line_items = [{ price: "price_1S0lwMPrRLuLK9cYGeOEyANZ", quantity: 1 }, ...addonLineItems(req.body)];
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
-        line_items: [{ price: "price_1S0lwMPrRLuLK9cYGeOEyANZ", quantity: 1 }],
+        line_items,
         success_url: `${appUrl}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${appUrl}/pricing`,
       });
@@ -5165,9 +5178,10 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
           ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
           : `http://localhost:5000`;
           
+      const line_items = [{ price: "price_1S0mPOPrRLuLK9cYPeToSC4k", quantity: 1 }, ...addonLineItems(req.body)];
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
-        line_items: [{ price: "price_1S0mPOPrRLuLK9cYPeToSC4k", quantity: 1 }],
+        line_items,
         success_url: `${appUrl}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${appUrl}/pricing`,
       });
@@ -5175,6 +5189,36 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     } catch (e) {
       console.error('Three-pack checkout error:', e);
       res.status(500).json({ error: "Unable to start three-pack checkout" });
+    }
+  });
+
+  // ---------- Post-subscription upsell (one-time add-ons, same customer) ----------
+  // Call this right after a successful subscription to sell add-ons as a separate payment.
+  app.post("/api/checkout/addons", async (req, res) => {
+    try {
+      const customerId = req.session?.customerId;
+      if (!customerId) return res.status(401).json({ error: "Not signed in" });
+      
+      const line_items = addonLineItems(req.body);
+      if (line_items.length === 0) return res.status(400).json({ error: "No add-ons selected" });
+      
+      const appUrl = process.env.APP_URL && !process.env.APP_URL.includes('<your-repl-url>') 
+        ? process.env.APP_URL 
+        : process.env.REPL_SLUG && process.env.REPL_OWNER 
+          ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
+          : `http://localhost:5000`;
+      
+      const session = await stripe.checkout.sessions.create({
+        mode: "payment",
+        customer: customerId, // ties purchase to the same subscriber
+        line_items,
+        success_url: `${appUrl}/create-story?upsell=success`,
+        cancel_url: `${appUrl}/create-story?upsell=cancel`,
+      });
+      res.json({ url: session.url });
+    } catch (e) {
+      console.error('Add-ons checkout error:', e);
+      res.status(500).json({ error: "Unable to start add-ons checkout" });
     }
   });
 

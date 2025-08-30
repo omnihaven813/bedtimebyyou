@@ -9,6 +9,14 @@ import { SubscriptionCard } from "@/components/subscription-card";
 export default function PricingSection() {
   const [, setLocation] = useLocation();
   const [isSubscribed, setIsSubscribed] = useState(false);
+  
+  // Add-on states for single-story
+  const [singleExtraImages, setSingleExtraImages] = useState(false);
+  const [singleVoiceClone, setSingleVoiceClone] = useState(false);
+  
+  // Add-on states for 3-pack
+  const [packExtraImages, setPackExtraImages] = useState(false);
+  const [packVoiceClone, setPackVoiceClone] = useState(false);
 
   useEffect(() => {
     // Check subscription status
@@ -143,12 +151,41 @@ export default function PricingSection() {
                   <span className="text-white/80 font-semibold">Family member integration</span>
                 </div>
               </div>
+              
+              {/* Add-on checkboxes for Single Story */}
+              <div className="space-y-2 border-t border-white/10 pt-4">
+                <div className="text-white/80 text-sm font-medium mb-2">Optional Add-ons:</div>
+                <label className="flex items-center gap-2 text-white/70 hover:text-white/90 cursor-pointer">
+                  <input 
+                    type="checkbox" 
+                    checked={singleExtraImages}
+                    onChange={(e) => setSingleExtraImages(e.target.checked)}
+                    className="w-4 h-4 text-purple-600 bg-gray-100 border-gray-300 rounded focus:ring-purple-500 focus:ring-2"
+                  />
+                  <span className="text-sm">+ 3 Extra Images ($1.99)</span>
+                </label>
+                <label className="flex items-center gap-2 text-white/70 hover:text-white/90 cursor-pointer">
+                  <input 
+                    type="checkbox" 
+                    checked={singleVoiceClone}
+                    onChange={(e) => setSingleVoiceClone(e.target.checked)}
+                    className="w-4 h-4 text-purple-600 bg-gray-100 border-gray-300 rounded focus:ring-purple-500 focus:ring-2"
+                  />
+                  <span className="text-sm">+ Voice Cloning ($4.99)</span>
+                </label>
+              </div>
+              
               <Button 
                 onClick={async () => {
                   try {
+                    const body = {
+                      extraImages: singleExtraImages,
+                      voiceClone: singleVoiceClone
+                    };
                     const response = await fetch('/api/checkout/single-story', {
                       method: 'POST',
-                      headers: { 'Content-Type': 'application/json' }
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify(body)
                     });
                     const data = await response.json();
                     if (data.url) {
@@ -217,12 +254,41 @@ export default function PricingSection() {
                   <span className="text-white/80 font-semibold">Cultural customization</span>
                 </div>
               </div>
+              
+              {/* Add-on checkboxes for 3-Pack */}
+              <div className="space-y-2 border-t border-white/10 pt-4">
+                <div className="text-white/80 text-sm font-medium mb-2">Optional Add-ons:</div>
+                <label className="flex items-center gap-2 text-white/70 hover:text-white/90 cursor-pointer">
+                  <input 
+                    type="checkbox" 
+                    checked={packExtraImages}
+                    onChange={(e) => setPackExtraImages(e.target.checked)}
+                    className="w-4 h-4 text-yellow-600 bg-gray-100 border-gray-300 rounded focus:ring-yellow-500 focus:ring-2"
+                  />
+                  <span className="text-sm">+ 3 Extra Images ($1.99)</span>
+                </label>
+                <label className="flex items-center gap-2 text-white/70 hover:text-white/90 cursor-pointer">
+                  <input 
+                    type="checkbox" 
+                    checked={packVoiceClone}
+                    onChange={(e) => setPackVoiceClone(e.target.checked)}
+                    className="w-4 h-4 text-yellow-600 bg-gray-100 border-gray-300 rounded focus:ring-yellow-500 focus:ring-2"
+                  />
+                  <span className="text-sm">+ Voice Cloning ($4.99)</span>
+                </label>
+              </div>
+              
               <Button 
                 onClick={async () => {
                   try {
+                    const body = {
+                      extraImages: packExtraImages,
+                      voiceClone: packVoiceClone
+                    };
                     const response = await fetch('/api/checkout/three-pack', {
                       method: 'POST',
-                      headers: { 'Content-Type': 'application/json' }
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify(body)
                     });
                     const data = await response.json();
                     if (data.url) {
