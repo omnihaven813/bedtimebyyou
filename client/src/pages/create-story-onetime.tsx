@@ -84,6 +84,7 @@ export default function CreateStoryOnetime() {
   };
 
   const onSubmit = async (data: StoryFormData) => {
+    console.log("Form submitted with data:", data);
     setIsSubmitting(true);
 
     try {
@@ -107,7 +108,10 @@ export default function CreateStoryOnetime() {
         throw new Error(errorData.error || "Failed to create story order");
       }
 
-      const { orderId } = await response.json();
+      const result = await response.json();
+      const { orderId } = result;
+      
+      console.log("Story creation result:", result);
       
       toast({
         title: "Story Creation Started! ✨",
@@ -379,7 +383,7 @@ export default function CreateStoryOnetime() {
                 
                 <Button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !userStatus || userStatus.credits <= 0}
                   className="w-full sm:w-auto bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-semibold py-2 px-8"
                   data-testid="button-create-story"
                 >

@@ -1207,11 +1207,9 @@ This information will be used solely for creating a personalized animated charac
     try {
       const { childName, skinTone, hairColor, hairStyle, eyeColor } = req.body;
 
-      if (!childName) {
-        return res.status(400).json({ error: "Child name is required" });
-      }
+      const nameToUse = childName || "Alex"; // Use default if no name provided
 
-      console.log("Generating character preview for:", childName);
+      console.log("Generating character preview for:", nameToUse);
 
       // Build consistent visual descriptor using the same system as free samples
       const { buildVisualDescriptor } = await import('../lib/quality');

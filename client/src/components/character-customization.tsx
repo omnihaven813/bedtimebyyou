@@ -84,26 +84,39 @@ export default function CharacterCustomizationComponent({
 
   // Generate character preview from customization attributes
   const generatePreview = async () => {
-    if (!childName || isGeneratingPreview) return;
+    if (isGeneratingPreview) return;
+    
+    const nameToUse = childName || "Alex"; // Use default name if none provided
     
     setIsGeneratingPreview(true);
+    
+    toast({
+      title: "Generating Preview...",
+      description: "Creating your Pixar character preview. This may take 30-60 seconds.",
+      variant: "default"
+    });
+    
     try {
+      console.log("Starting character preview generation...");
       const response = await fetch('/api/generate-character-preview', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          childName,
-          skinTone: customization.skinTone,
-          hairColor: customization.hairColor,
-          hairStyle: customization.hairStyle,
-          eyeColor: customization.eyeColor
+          childName: nameToUse,
+          skinTone: customization.skinTone || 'medium',
+          hairColor: customization.hairColor || 'brown',
+          hairStyle: customization.hairStyle || 'medium',
+          eyeColor: customization.eyeColor || 'brown'
         })
       });
 
+      console.log("Preview response received:", response.status);
+
       if (!response.ok) {
-        throw new Error('Failed to generate character preview');
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to generate character preview');
       }
 
       const data = await response.json();
