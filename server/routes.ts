@@ -35,6 +35,7 @@ import {
 } from './emailService';
 import { storyFormSchema, freeTrialSchema, voiceCloneSchema, insertUserSchema, series, seriesBible } from "@shared/schema";
 import { z } from "zod";
+import { BASE_URL } from "./config/baseUrl";
 import fs from "fs/promises";
 import path from "path";
 import multer from "multer";
@@ -4854,7 +4855,6 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // Stripe smoke test endpoint
   app.post("/__stripe/smoke", async (req, res) => {
     const out = {};
-    const BASE_URL = process.env.APP_URL || "https://8df5d919-95d3-4e4a-8eb5-cfddc5a4a600-00-2klilbsilz50q.picard.replit.dev";
     const url = (p) => `${BASE_URL}${p}`;
     async function tryMake(label, payload) {
       try {
@@ -4898,7 +4898,6 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // Stripe smoke test endpoint (GET version)
   app.get("/__stripe/smoke-get", async (req, res) => {
     const out = {};
-    const BASE_URL = process.env.APP_URL || "https://8df5d919-95d3-4e4a-8eb5-cfddc5a4a600-00-2klilbsilz50q.picard.replit.dev";
     const url = (p) => `${BASE_URL}${p}`;
     async function tryMake(label, payload) {
       try {
@@ -5199,9 +5198,6 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       if (!process.env.STRIPE_PRICE_ID_MONTHLY) {
         return res.status(500).json({ error: 'Monthly subscription price not configured' });
       }
-
-      // Use APP_URL if valid, otherwise construct from Replit environment
-      const BASE_URL = process.env.APP_URL || "https://8df5d919-95d3-4e4a-8eb5-cfddc5a4a600-00-2klilbsilz50q.picard.replit.dev";
       
       const session = await stripe.checkout.sessions.create({
         mode: 'subscription',
@@ -5333,11 +5329,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     try {
       const portal = await stripe.billingPortal.sessions.create({
         customer: req.session.customerId,
-        return_url: `${process.env.APP_URL && !process.env.APP_URL.includes('<your-repl-url>') 
-          ? process.env.APP_URL 
-          : process.env.REPL_SLUG && process.env.REPL_OWNER 
-            ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`
-            : 'http://localhost:5000'}/account`
+        return_url: `${BASE_URL}/account`
       });
       
       res.json({ url: portal.url });
@@ -5421,12 +5413,9 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       // Store customer ID in session
       req.session.customerId = customer.id;
       
-      // Get app URL
-      const BASE_URL = process.env.APP_URL || "https://8df5d919-95d3-4e4a-8eb5-cfddc5a4a600-00-2klilbsilz50q.picard.replit.dev";
-      
       const portal = await stripe.billingPortal.sessions.create({
         customer: customer.id,
-        return_url: `${appUrl}/create-story`
+        return_url: `${BASE_URL}/create-story`
       });
       res.redirect(portal.url);
     } catch (e) {
@@ -5473,7 +5462,6 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // ---------- Single Story One-Time Checkout ----------
   app.post("/api/checkout/single-story", async (req, res) => {
     try {
-      const BASE_URL = process.env.APP_URL || "https://8df5d919-95d3-4e4a-8eb5-cfddc5a4a600-00-2klilbsilz50q.picard.replit.dev";
           
       const line_items = [{ price: "price_1S0lwMPrRLuLK9cYGeOEyANZ", quantity: 1 }, ...addonLineItems(req.body)];
       const session = await stripe.checkout.sessions.create({
@@ -5492,7 +5480,6 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // ---------- Three Pack One-Time Checkout ----------
   app.post("/api/checkout/three-pack", async (req, res) => {
     try {
-      const BASE_URL = process.env.APP_URL || "https://8df5d919-95d3-4e4a-8eb5-cfddc5a4a600-00-2klilbsilz50q.picard.replit.dev";
           
       const line_items = [{ price: "price_1S0mPOPrRLuLK9cYPeToSC4k", quantity: 1 }, ...addonLineItems(req.body)];
       const session = await stripe.checkout.sessions.create({
@@ -5518,7 +5505,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       const line_items = addonLineItems(req.body);
       if (line_items.length === 0) return res.status(400).json({ error: "No add-ons selected" });
       
-      const BASE_URL = process.env.APP_URL || "https://8df5d919-95d3-4e4a-8eb5-cfddc5a4a600-00-2klilbsilz50q.picard.replit.dev";
+
       
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
@@ -6286,6 +6273,14 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     
     const stats = imageQueue.getStats();
     res.json(stats);
+  });
+
+  // Debug route to check BASE_URL resolution
+  app.get("/__cfg", (_req, res) => {
+    res.json({
+      APP_URL_env: process.env.APP_URL || null,
+      BASE_URL_resolved: BASE_URL
+    });
   });
 
   const httpServer = createServer(app);
