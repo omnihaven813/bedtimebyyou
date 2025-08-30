@@ -1,0 +1,89 @@
+Send this one next 👇 — it adds the **post-subscription upsell modal** on `/create-story` and wires it to your already-built `/api/checkout/addons` endpoint.
+
+---
+
+# Prompt — Add Post-Subscription Upsell Modal on `/create-story`
+
+> **Goal:** After a successful subscription, show a simple upsell box on `/create-story` offering one-time add-ons (Extra Images \$1.99, Voice Cloning \$4.99). If the user buys them, send them through `/api/checkout/addons`; if they skip, hide the box. Do not show the box again once `?upsell=success|cancel` is present.
+>
+> **Do not change** existing subscription or one-time flows.
+
+**Tasks**
+
+1. In `public/create-story.html`, add the upsell markup + JS below.
+2. Only display the upsell if the URL **doesn’t** contain `upsell=success` or `upsell=cancel`.
+3. On “Get Add-Ons”, POST JSON body `{ extraImages: boolean, voiceClone: boolean }` to `/api/checkout/addons` and redirect to the returned URL.
+4. On “Skip”, hide the upsell (don’t persist anything).
+5. Keep all existing page logic/styles intact.
+
+**Code to insert near the top of the form (or just above it):**
+
+```html
+<div id="upsell" style="display:none; margin:16px 0; padding:16px; border:1px solid #e5e7eb; border-radius:12px; background:#fafafa">
+  <h3 style="margin:0 0 8px 0">Boost your first story?</h3>
+  <p style="margin:0 0 12px 0; color:#555">One-time upgrades for this account:</p>
+  <label style="display:inline-flex; align-items:center; gap:8px; margin-right:16px">
+    <input type="checkbox" id="subExtra"> <span>+ 3 Extra Images ($1.99)</span>
+  </label>
+  <label style="display:inline-flex; align-items:center; gap:8px">
+    <input type="checkbox" id="subVoice"> <span>+ Voice Cloning ($4.99)</span>
+  </label>
+  <div style="margin-top:12px; display:flex; gap:8px">
+    <button id="buyAddons" type="button">Get Add-Ons</button>
+    <button id="skipAddons" type="button">Skip</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  const params = new URLSearchParams(window.location.search);
+  const handled = params.get("upsell"); // "success" | "cancel" | null
+
+  // Only show upsell right after sub success (no upsell result in query yet)
+  if (!handled) {
+    const el = document.getElementById("upsell");
+    if (el) el.style.display = "";
+  }
+
+  const skip = document.getElementById("skipAddons");
+  if (skip) skip.onclick = () => {
+    const el = document.getElementById("upsell");
+    if (el) el.remove();
+  };
+
+  const buy = document.getElementById("buyAddons");
+  if (buy) buy.onclick = async () => {
+    const body = {
+      extraImages: document.getElementById("subExtra").checked,
+      voiceClone: document.getElementById("subVoice").checked
+    };
+    if (!body.extraImages && !body.voiceClone) {
+      alert("Pick an add-on or tap Skip.");
+      return;
+    }
+    try {
+      const r = await fetch("/api/checkout/addons", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const { url, error } = await r.json();
+      if (error) { alert(error); return; }
+      window.location = url; // to Stripe Checkout
+    } catch (e) {
+      alert("Could not start add-ons checkout. Please try again.");
+      console.error(e);
+    }
+  };
+})();
+</script>
+```
+
+**Acceptance checklist**
+
+* After subscribing (redirected to `/create-story`), you see the upsell box.
+* Clicking **Get Add-Ons** goes to Stripe with selected line items.
+* Completing/canceling returns to `/create-story?upsell=success` or `?upsell=cancel`, and the upsell box is **hidden** on reload.
+* Hitting `/create-story` later (no query param) does **not** re-show the upsell unless you remove that block intentionally.
+
+If you want a bundle deal (both add-ons checked → auto-apply discount), say the word and I’ll give you the coupon/Promotion Code + endpoint tweak.

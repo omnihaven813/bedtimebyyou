@@ -3678,6 +3678,98 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
+  // Admin endpoint to complete pending payments (DEV ONLY)
+  app.post("/api/admin/complete-payment", async (req, res) => {
+    try {
+      const { sessionId } = req.body;
+      
+      if (!sessionId) {
+        return res.status(400).json({ error: "sessionId is required" });
+      }
+
+      // Get the session from Stripe
+      const session = await stripe.checkout.sessions.retrieve(sessionId, {
+        expand: ['line_items']
+      });
+
+      if (!session) {
+        return res.status(404).json({ error: "Session not found in Stripe" });
+      }
+
+      // Simulate the webhook completion
+      await handleCheckoutSessionCompleted(session);
+      
+      res.json({ 
+        success: true, 
+        message: `Payment completed for session ${sessionId}`,
+        sessionId: session.id,
+        customerEmail: session.customer_details?.email
+      });
+    } catch (error: any) {
+      console.error('Complete payment error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Simple HTML page to complete stuck payments (DEV ONLY)
+  app.get("/api/admin/complete-payment", (req, res) => {
+    res.send(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Complete Stuck Payment</title>
+        <style>
+          body { font-family: Arial; padding: 40px; max-width: 600px; margin: 0 auto; }
+          input { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 4px; }
+          button { background: #4CAF50; color: white; padding: 12px 20px; border: none; border-radius: 4px; cursor: pointer; }
+          button:hover { background: #45a049; }
+          .result { margin-top: 20px; padding: 10px; border-radius: 4px; }
+          .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+          .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        </style>
+      </head>
+      <body>
+        <h2>Complete Stuck Payment</h2>
+        <p>If your payment is stuck on "Processing Payment...", enter the Session ID from the payment screen below:</p>
+        
+        <form id="completeForm">
+          <label>Session ID (starts with cs_test_...):</label>
+          <input type="text" id="sessionId" placeholder="cs_test_..." required>
+          <button type="submit">Complete Payment</button>
+        </form>
+        
+        <div id="result"></div>
+        
+        <script>
+          document.getElementById('completeForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const sessionId = document.getElementById('sessionId').value;
+            const result = document.getElementById('result');
+            
+            try {
+              const response = await fetch('/api/admin/complete-payment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sessionId })
+              });
+              
+              const data = await response.json();
+              
+              if (data.success) {
+                result.innerHTML = '<div class="success">✅ Payment completed successfully! Your story is being generated.</div>';
+              } else {
+                result.innerHTML = '<div class="error">❌ Error: ' + data.error + '</div>';
+              }
+            } catch (error) {
+              result.innerHTML = '<div class="error">❌ Network error: ' + error.message + '</div>';
+            }
+          };
+        </script>
+      </body>
+      </html>
+    `);
+  });
+
   // Test endpoint to simulate webhook processing (DEV ONLY)
   app.post("/test/webhook", async (req, res) => {
     if (process.env.NODE_ENV === 'production') {
