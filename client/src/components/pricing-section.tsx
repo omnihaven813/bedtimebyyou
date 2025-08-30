@@ -1,8 +1,9 @@
 import { useLocation } from "wouter";
-import { Check, Crown, Heart, Zap, Star, BookOpen, Users, Mic } from "lucide-react";
+import { Check, Crown, Heart, Zap, Star, BookOpen, Users, Mic, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { SubscriptionCard } from "@/components/subscription-card";
 
 export default function PricingSection() {
   const [, setLocation] = useLocation();
@@ -24,7 +25,7 @@ export default function PricingSection() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8 max-w-7xl mx-auto">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 md:gap-8 max-w-7xl mx-auto">
           {/* Mobile-Optimized Free Trial */}
           <Card className="bg-white/5 backdrop-blur-sm border-white/20 hover:border-green-400/50 transition-all duration-300 relative overflow-hidden">
             <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-green-400 to-teal-400"></div>
@@ -247,7 +248,21 @@ export default function PricingSection() {
                 </div>
               </div>
               <Button 
-                onClick={() => window.open('https://buy.stripe.com/test_dRm4gBd7sgKs7rYfw04Ni00', '_blank')}
+                onClick={async () => {
+                  try {
+                    const response = await fetch('/api/checkout/create-session', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({})
+                    });
+                    const data = await response.json();
+                    if (data.url) {
+                      window.location.href = data.url;
+                    }
+                  } catch (error) {
+                    console.error('Failed to start subscription checkout:', error);
+                  }
+                }}
                 className="w-full bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white font-semibold text-lg py-3"
                 data-testid="pricing-unlimited-subscription"
               >

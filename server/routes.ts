@@ -4880,9 +4880,119 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
+  // **SUBSCRIPTION MANAGEMENT ENDPOINTS**
+  
+  // Create subscription checkout session (new endpoint per requirements)
+  app.post('/api/checkout/create-session', async (req, res) => {
+    try {
+      if (!process.env.STRIPE_PRICE_ID_MONTHLY) {
+        return res.status(500).json({ error: 'Monthly subscription price not configured' });
+      }
+
+      const appUrl = process.env.APP_URL || `http://localhost:5000`;
+      
+      const session = await stripe.checkout.sessions.create({
+        mode: 'subscription',
+        allow_promotion_codes: true,
+        line_items: [{ 
+          price: process.env.STRIPE_PRICE_ID_MONTHLY, 
+          quantity: 1 
+        }],
+        success_url: `${appUrl}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${appUrl}/pricing`,
+      });
+      
+      res.json({ url: session.url });
+    } catch (e: any) {
+      console.error('Error creating subscription session:', e);
+      res.status(500).json({ error: 'Unable to start checkout' });
+    }
+  });
+
+  // Checkout callback - set session cookie and redirect
+  app.get('/auth/callback', async (req, res) => {
+    const { session_id } = req.query;
+    if (!session_id) return res.redirect('/pricing');
+    
+    try {
+      const s = await stripe.checkout.sessions.retrieve(session_id.toString());
+      const customerId = typeof s.customer === 'string' ? s.customer : s.customer?.id;
+      
+      // Store customer ID in session
+      req.session.customerId = customerId;
+      
+      res.redirect('/create-story');
+    } catch (e: any) {
+      console.error('Auth callback error:', e);
+      res.redirect('/pricing');
+    }
+  });
+
+  // Subscription status check helper
+  async function userHasActiveSubscription(customerId: string | undefined): Promise<boolean> {
+    if (!customerId) return false;
+    
+    try {
+      const subs = await stripe.subscriptions.list({ 
+        customer: customerId, 
+        status: 'all', 
+        limit: 10 
+      });
+      
+      return subs.data.some(s =>
+        ['active', 'trialing', 'past_due'].includes(s.status) && 
+        s.cancel_at_period_end !== true
+      );
+    } catch (e) {
+      console.error('Error checking subscription:', e);
+      return false;
+    }
+  }
+
+  // Middleware to require active subscription
+  async function requireActiveSubscription(req: any, res: any, next: any) {
+    try {
+      const ok = await userHasActiveSubscription(req.session?.customerId);
+      if (!ok) return res.redirect('/pricing');
+      next();
+    } catch (e) {
+      console.error('Subscription check error:', e);
+      res.redirect('/pricing');
+    }
+  }
+
+  // Protected route for unlimited story creation
+  app.get('/create-story', requireActiveSubscription, (req, res) => {
+    // This would normally serve an HTML file, but in this React app
+    // we'll let the frontend handle this route
+    res.json({ 
+      hasAccess: true, 
+      customerId: req.session?.customerId 
+    });
+  });
+
+  // Stripe Customer Portal for managing subscription
+  app.post('/api/billing-portal', async (req, res) => {
+    if (!req.session?.customerId) {
+      return res.status(401).json({ error: 'Not signed in' });
+    }
+    
+    try {
+      const portal = await stripe.billingPortal.sessions.create({
+        customer: req.session.customerId,
+        return_url: `${process.env.APP_URL || 'http://localhost:5000'}/account`
+      });
+      
+      res.json({ url: portal.url });
+    } catch (e: any) {
+      console.error('Billing portal error:', e);
+      res.status(500).json({ error: 'Failed to create portal session' });
+    }
+  });
+
   // **FREE SAMPLE UPSELL ENDPOINTS**
   
-  // Create subscription checkout for upsell
+  // Create subscription checkout for upsell (existing endpoint kept for compatibility)
   app.post('/api/create-subscription-checkout', async (req, res) => {
     try {
       const { customerEmail, sessionId } = req.body;

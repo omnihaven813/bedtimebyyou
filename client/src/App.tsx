@@ -21,6 +21,7 @@ import StoryOutput from "@/pages/story-output";
 import StoryWizard from "@/pages/story-wizard";
 import NotFound from "@/pages/not-found";
 import Account from "@/pages/account";
+import SubscriptionAccount from "@/pages/subscription-account";
 import EpisodesToday from "@/pages/episodes-today";
 import PaymentConfirmation from "@/pages/payment-confirmation";
 import Referrals from "@/pages/referrals";
@@ -67,6 +68,9 @@ function Router() {
           <Route path="/story-wizard" component={StoryWizard} />
           <Route path="/payment-confirmation" component={PaymentConfirmation} />
           <Route path="/account" component={Account} />
+          <Route path="/subscription-account" component={SubscriptionAccount} />
+          <Route path="/create-story" component={SubscriptionAccount} />
+          <Route path="/auth/callback" component={SubscriptionAccount} />
           <Route path="/episodes/today" component={EpisodesToday} />
           <Route path="/referrals" component={Referrals} />
           <Route path="/admin" component={AdminPanel} />
