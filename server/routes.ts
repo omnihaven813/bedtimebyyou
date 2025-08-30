@@ -1749,17 +1749,12 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
       console.log(`[DEBUG] Enhanced prompt length: ${enhancedPrompt.length}`);
       console.log(`[DEBUG] Enhanced prompt preview: ${enhancedPrompt.substring(0, 300)}...`);
       
-      let storyResponse;
-      try {
-        storyResponse = await openai.chat.completions.create(
-          createOpenAIParams(selectedModel, [{ role: "user", content: enhancedPrompt }], 1500, 0.8)
-        );
-        
-        console.log(`[DEBUG] OpenAI API response:`, JSON.stringify(storyResponse, null, 2));
-      } catch (apiError) {
-        console.error(`[ERROR] OpenAI API call failed for order ${order.id}:`, apiError);
-        throw apiError;
-      }
+      const storyResponse = await openai.chat.completions.create(
+        createOpenAIParams(selectedModel, [{ role: "user", content: enhancedPrompt }], 1500, 0.8)
+      );
+      
+      console.log(`[DEBUG] OpenAI API response received for order ${order.id}`);
+      console.log(`[DEBUG] Response usage:`, storyResponse.usage);
 
       let storyContent = storyResponse.choices[0]?.message?.content || "";
       console.log(`[DEBUG] Story content length: ${storyContent.length}`);
