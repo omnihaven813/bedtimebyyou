@@ -7,7 +7,7 @@ import fs from 'fs';
 import path from 'path';
 
 // Model configuration with fallbacks
-const MODEL_TEXT_PROSE = process.env.MODEL_TEXT_PROSE || 'gpt-5-mini';
+const MODEL_TEXT_PROSE = process.env.MODEL_TEXT_PROSE || 'gpt-4o';
 const MODEL_TEXT_DEFAULT = process.env.MODEL_TEXT_DEFAULT || 'gpt-4o-mini';
 
 export type StoryPlan = 'subscriber' | 'finale' | 'paid_oneoff' | 'sample' | 'preview' | 'default';
