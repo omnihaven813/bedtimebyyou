@@ -618,6 +618,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }).parse(req.body);
       
       const session = await stripe.checkout.sessions.create({
+        customer_creation: "always",
         line_items: [
           {
             price_data: {
@@ -752,6 +753,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const origin = req.headers.origin || `http://localhost:5000`;
       
       const sessionConfig: any = {
+        customer_creation: "always",
         payment_method_types: ['card'],
         line_items: lineItems,
         mode: packageType === 'unlimited' ? 'subscription' : 'payment',
@@ -4872,18 +4874,21 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       cancel_url: url(`/checkout`),
     });
     await tryMake("single", {
+      customer_creation: "always",
       mode: "payment",
       line_items: [{ price: "price_1S0lwMPrRLuLK9cYGeOEyANZ", quantity: 1 }],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
       cancel_url: url(`/checkout`),
     });
     await tryMake("threePack", {
+      customer_creation: "always",
       mode: "payment",
       line_items: [{ price: "price_1S0mPOPrRLuLK9cYPeToSC4k", quantity: 1 }],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
       cancel_url: url(`/checkout`),
     });
     await tryMake("addons_both", {
+      customer_creation: "always",
       mode: "payment",
       line_items: [
         { price: "price_1S0mQnPrRLuLK9cYODCmSwjH", quantity: 1 },
@@ -4915,18 +4920,21 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       cancel_url: url(`/checkout`),
     });
     await tryMake("single", {
+      customer_creation: "always",
       mode: "payment",
       line_items: [{ price: "price_1S0lwMPrRLuLK9cYGeOEyANZ", quantity: 1 }],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
       cancel_url: url(`/checkout`),
     });
     await tryMake("threePack", {
+      customer_creation: "always",
       mode: "payment",
       line_items: [{ price: "price_1S0mPOPrRLuLK9cYPeToSC4k", quantity: 1 }],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
       cancel_url: url(`/checkout`),
     });
     await tryMake("addons_both", {
+      customer_creation: "always",
       mode: "payment",
       line_items: [
         { price: "price_1S0mQnPrRLuLK9cYODCmSwjH", quantity: 1 },
@@ -5217,51 +5225,62 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
-  // Enhanced checkout callback - set session + grant credits for one-time purchases
-  app.get('/auth/callback', async (req, res) => {
+  // Robust checkout callback - set session + grant credits for one-time purchases
+  app.get("/auth/callback", async (req, res) => {
     const { session_id } = req.query;
-    if (!session_id) return res.redirect('/checkout');
-    
+    if (!session_id) return res.redirect(`${BASE_URL}/checkout?err=no_session`);
     try {
-      const s = await stripe.checkout.sessions.retrieve(session_id.toString(), { 
-        expand: ["line_items.data.price","customer","subscription"] 
+      const session = await stripe.checkout.sessions.retrieve(session_id.toString(), {
+        expand: [
+          "customer",
+          "subscription",
+          "line_items.data.price"
+        ]
       });
-      const customerId = typeof s.customer === "string" ? s.customer : s.customer?.id;
-      if (customerId) req.session.customerId = customerId;
 
-      // Determine what was bought
-      const mode = s.mode; // "subscription" or "payment"
-      if (mode === "subscription") {
-        // Unlimited: go to subscription page
-        return res.redirect("/create-story");
+      // 1) Set session cookie
+      const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id;
+      if (!customerId) {
+        console.error("[callback] missing customer for session", session.id);
+        return res.redirect(`${BASE_URL}/checkout?err=no_customer`);
       }
-      if (mode === "payment") {
-        // One-time: inspect line items to grant credits (Single = +1, 3-Pack = +3)
-        const items = s?.line_items?.data || [];
-        let creditDelta = 0;
+      req.session.customerId = customerId;
+
+      // 2) Decide where to go based on mode
+      if (session.mode === "subscription") {
+        // success → unlimited area
+        return res.redirect(`${BASE_URL}/create-story`);
+      }
+
+      if (session.mode === "payment") {
+        // 3) Grant credits for one-time purchases
+        const items = session.line_items?.data || [];
+        let delta = 0;
         for (const li of items) {
-          const priceId = li.price?.id || li.price; // depending on expansion
-          if (!priceId) continue;
-          if (priceId === "price_1S0lwMPrRLuLK9cYGeOEyANZ") creditDelta += 1;  // Single
-          if (priceId === "price_1S0mPOPrRLuLK9cYPeToSC4k") creditDelta += 3;  // 3-Pack
+          const pid = typeof li.price === "string" ? li.price : li.price?.id;
+          if (pid === "price_1S0lwMPrRLuLK9cYGeOEyANZ") delta += 1; // Single
+          if (pid === "price_1S0mPOPrRLuLK9cYPeToSC4k") delta += 3; // 3-Pack
         }
-        if (customerId && creditDelta > 0) addCredits(customerId, creditDelta);
-        // Route to one-time creation page
-        return res.redirect("/create-story-onetime");
+        if (delta > 0) addCredits(customerId, delta);
+
+        // 4) Go to the one-time creation page (credit-gated)
+        return res.redirect(`${BASE_URL}/create-story-onetime`);
       }
-      return res.redirect("/checkout");
-    } catch (e: any) {
-      console.error('Auth callback error:', e);
-      return res.redirect("/checkout?checkout=error");
+
+      // Fallback
+      return res.redirect(`${BASE_URL}/checkout?err=unknown_mode`);
+    } catch (e) {
+      console.error("[callback] error", e);
+      return res.redirect(`${BASE_URL}/checkout?err=cb_exception`);
     }
   });
 
   // Credit guard middleware - requires at least one credit
   async function requireOneTimeCredit(req: any, res: any, next: any) {
     const customerId = req.session?.customerId;
-    if (!customerId) return res.redirect("/checkout");
+    if (!customerId) return res.redirect("/checkout?reason=no_session");
     const credits = getCredits(customerId);
-    if (credits <= 0) return res.redirect("/checkout?need=credit");
+    if (credits <= 0) return res.redirect("/checkout?need=credit&reason=no_credits");
     return next();
   }
 
@@ -6287,6 +6306,14 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   app.get("/pricing", (req, res) => {
     const qs = req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : "";
     res.redirect(301, `/checkout${qs}`);
+  });
+
+  // Debug endpoint to check session state and credits
+  app.get("/__state", (req, res) => {
+    const cid = req.session?.customerId || null;
+    let credits = 0;
+    try { if (cid) { const r = getEnt.get(cid); credits = r?.single_credits || 0; } } catch {}
+    res.json({ customerId: cid, credits });
   });
 
   const httpServer = createServer(app);

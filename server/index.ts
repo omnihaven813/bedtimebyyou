@@ -23,19 +23,26 @@ if (!process.env.STRIPE_WEBHOOK_SECRET) {
 }
 
 const app = express();
+
+// Trust proxy for secure cookies behind reverse proxy
+app.set("trust proxy", 1);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 
-// Session configuration
+// Session configuration with secure cookies
 app.use(session({
+  name: "sess",
   secret: process.env.SESSION_SECRET || 'bedtime-by-you-secret-key-development',
   resave: false,
   saveUninitialized: false,
   cookie: {
-    secure: false, // Set to true in production with HTTPS
+    secure: true, // Force secure cookies behind proxy
     httpOnly: true,
-    maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+    sameSite: "lax",
+    path: "/",
+    maxAge: 1000 * 60 * 60 * 24 * 30 // 30 days
   }
 }));
 
