@@ -121,8 +121,8 @@ export default function StoryOutput() {
     mutationFn: async () => {
       const response = await apiRequest("POST", `/api/story/generate-audio`, {
         storyId: orderId,
-        voiceType: "professional",
-        childGender: "child"
+        voiceType: order?.voiceType || "professional",
+        childGender: order?.childGender || "child"
       });
       return response.json();
     },

@@ -52,6 +52,7 @@ import {
   performQualityCheck
 } from './imageProcessor';
 import { db } from './db';
+import { generateStoryAsync } from './generateStory';
 import { eq } from 'drizzle-orm';
 import { createRateLimiter } from './rateLimiter';
 import { imageQueue } from './imageQueue';
@@ -5274,15 +5275,43 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     return res.json({ ok: true });
   });
 
+  // Get story order by ID
+  app.get("/api/story-orders/:orderId", async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      const order = await storage.getStoryOrder(orderId);
+      
+      if (!order) {
+        return res.status(404).json({ error: "Story not found" });
+      }
+      
+      // Check if story belongs to current user (if session exists)
+      const customerId = req.session?.customerId;
+      if (customerId && order.customerId !== customerId) {
+        // Allow access for now but log it
+        console.log(`Different customer accessing story: ${customerId} vs ${order.customerId}`);
+      }
+      
+      res.json(order);
+    } catch (error) {
+      console.error('Error fetching story order:', error);
+      res.status(500).json({ error: "Failed to fetch story" });
+    }
+  });
+
   // Atomic endpoint to create story order and consume credit in one transaction
   app.post("/api/story-orders/create-with-credit", async (req, res) => {
     const customerId = req.session?.customerId;
+    console.log("[create-with-credit] Session customerId:", customerId);
+    
     if (!customerId) {
       return res.status(401).json({ error: "Please complete checkout first" });
     }
 
     // Check if customer has credits
     const credits = getCredits(customerId);
+    console.log(`[create-with-credit] Customer ${customerId} has ${credits} credits`);
+    
     if (!credits || credits <= 0) {
       return res.status(402).json({ error: "No credits available. Please purchase credits." });
     }
@@ -5296,17 +5325,52 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       // Create the story order
       const orderId = 'story_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
       
-      // Store the story order in database (simplified for now)
-      // In production, this would save to the database
-      const storyData = {
-        orderId,
+      // Extract story generation data
+      const {
+        childName,
+        age,
+        interests,
+        tone,
+        storyLength,
+        includeAudio,
+        voiceType,
+        characterImage,
+        characterAnalysis,
+        skinTone,
+        hairColor,
+        hairStyle,
+        eyeColor
+      } = req.body;
+      
+      // Store initial story order
+      const storyOrder = {
+        id: orderId,
         customerId,
-        ...req.body,
+        childName,
+        age,
+        interests,
+        tone,
+        storyLength,
+        status: 'generating',
+        includeAudio,
+        voiceType,
+        characterImage,
+        characterAnalysis,
+        skinTone,
+        hairColor,
+        hairStyle,
+        eyeColor,
         createdAt: new Date().toISOString()
       };
       
+      // Save to storage
+      await storage.createStoryOrder(storyOrder);
+      
       // Save session to ensure it persists
       await new Promise((resolve) => req.session.save(resolve));
+      
+      // Start async story generation
+      generateStoryAsync(orderId, storyOrder, storage, openai);
       
       res.json({ 
         orderId,

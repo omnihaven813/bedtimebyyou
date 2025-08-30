@@ -39,3 +39,6 @@ waitForPort = 5000
 [[ports]]
 localPort = 5000
 externalPort = 80
+
+[objectStorage]
+defaultBucketID = "replit-objstore-ea4f9368-59e4-48e7-a2a3-bd8f56efcdb3"
