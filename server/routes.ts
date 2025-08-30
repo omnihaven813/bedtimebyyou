@@ -8,7 +8,7 @@
 import type { Express } from "express";
 import express from "express";
 import { createServer, type Server } from "http";
-import Stripe from "stripe";
+import stripe from "../lib/stripe.js";
 import OpenAI from "openai";
 import PDFDocument from "pdfkit";
 import { storage, webhookStorage } from "./storage";
@@ -62,9 +62,7 @@ if (!process.env.OPENAI_API_KEY) {
   throw new Error('Missing required OpenAI API key: OPENAI_API_KEY');
 }
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-  apiVersion: "2025-07-30.basil",
-});
+// Stripe client now imported from lib/stripe.js
 
 // Using GPT-5 for better image quality and analysis as requested by user
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
@@ -5297,7 +5295,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         return null;
       }
 
-      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+      // Use centralized Stripe instance from lib/stripe.js
       
       // Create a 100% discount coupon for illustrations
       const coupon = await stripe.coupons.create({

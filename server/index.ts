@@ -4,6 +4,22 @@ import cookieParser from "cookie-parser";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { initEmail } from "../lib/email.js";
+import stripe from "../lib/stripe.js";
+
+// Startup sanity check for Stripe configuration
+(async () => {
+  if (!process.env.STRIPE_SECRET_KEY?.startsWith("sk_")) {
+    console.error("STRIPE_SECRET_KEY missing or not a secret key (must start with 'sk_')");
+    process.exit(1);
+  }
+  try {
+    await stripe.prices.list({ limit: 1 });
+    console.log("✓ Stripe authentication successful");
+  } catch (e) {
+    console.error("Stripe auth failed:", e.message);
+    process.exit(1);
+  }
+})();
 
 const app = express();
 app.use(express.json());
