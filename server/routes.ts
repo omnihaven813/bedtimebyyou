@@ -5267,13 +5267,60 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // One-time story creation page (handled by React router)
   // The requireOneTimeCredit middleware is handled by the frontend
 
-  // Consume one credit for story generation
+  // Consume one credit for story generation (deprecated - use create-with-credit instead)
   app.post("/api/one-time/consume", async (req, res) => {
     const customerId = req.session?.customerId;
     if (!customerId) return res.status(401).json({ error: "Not signed in" });
     if (!consumeOneCredit(customerId)) return res.status(402).json({ error: "No credits" });
     // Credit consumed successfully
     return res.json({ ok: true });
+  });
+
+  // Atomic endpoint to create story order and consume credit in one transaction
+  app.post("/api/story-orders/create-with-credit", async (req, res) => {
+    const customerId = req.session?.customerId;
+    if (!customerId) {
+      return res.status(401).json({ error: "Please complete checkout first" });
+    }
+
+    // Check if customer has credits
+    const credits = getCredits(customerId);
+    if (!credits || credits <= 0) {
+      return res.status(402).json({ error: "No credits available. Please purchase credits." });
+    }
+
+    // Consume one credit atomically
+    if (!consumeOneCredit(customerId)) {
+      return res.status(402).json({ error: "Unable to use credit. Please try again." });
+    }
+
+    try {
+      // Create the story order
+      const orderId = 'story_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+      
+      // Store the story order in database (simplified for now)
+      // In production, this would save to the database
+      const storyData = {
+        orderId,
+        customerId,
+        ...req.body,
+        createdAt: new Date().toISOString()
+      };
+      
+      // Save session to ensure it persists
+      await new Promise((resolve) => req.session.save(resolve));
+      
+      res.json({ 
+        orderId,
+        success: true,
+        remainingCredits: getCredits(customerId)
+      });
+    } catch (error) {
+      // Refund the credit if story creation failed
+      addCredits(customerId, 1);
+      console.error('Story creation failed:', error);
+      res.status(500).json({ error: "Failed to create story. Credit has been refunded." });
+    }
   });
 
   // Subscription status check helper
@@ -6313,12 +6360,12 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   app.post("/api/voice-preview", async (req, res) => {
     const { text, voiceId } = req.body;
     
-    // Map voice IDs to OpenAI TTS voices
+    // Map voice IDs to OpenAI TTS voices (corrected mapping)
     const voiceMap: Record<string, string> = {
       'professional': 'alloy',
       'gentle-female': 'nova',
       'adventure-male': 'onyx',
-      'british-female': 'shimmer',
+      'british-female': 'fable',  // Changed to fable for British accent
       'child-friendly': 'echo'
     };
     

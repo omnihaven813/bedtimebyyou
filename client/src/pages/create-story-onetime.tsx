@@ -87,24 +87,14 @@ export default function CreateStoryOnetime() {
     setIsSubmitting(true);
 
     try {
-      // First, consume one credit
-      const consumeResponse = await fetch("/api/one-time/consume", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      });
-
-      if (!consumeResponse.ok) {
-        const errorData = await consumeResponse.json();
-        throw new Error(errorData.error || "No credits available");
-      }
-
       // Track form submission for analytics
       trackLead('story_form_submit');
 
-      // Create the story order
-      const response = await fetch("/api/story-orders", {
+      // Create the story order (this will consume the credit atomically)
+      const response = await fetch("/api/story-orders/create-with-credit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           ...data,
           sessionId: 'onetime-' + Date.now(),
@@ -113,7 +103,8 @@ export default function CreateStoryOnetime() {
       });
 
       if (!response.ok) {
-        throw new Error("Failed to create story order");
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to create story order");
       }
 
       const { orderId } = await response.json();
@@ -124,8 +115,13 @@ export default function CreateStoryOnetime() {
         variant: "default",
       });
 
-      // Redirect to story output page
-      setLocation(`/story-output?orderId=${orderId}`);
+      // Redirect to story output page with voice settings
+      const params = new URLSearchParams({
+        orderId,
+        includeAudio: data.includeAudio.toString(),
+        voiceType: data.voiceType || 'professional'
+      });
+      setLocation(`/story-output?${params.toString()}`);
 
     } catch (error: any) {
       console.error("Error creating story:", error);

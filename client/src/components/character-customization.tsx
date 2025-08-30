@@ -363,7 +363,7 @@ export default function CharacterCustomizationComponent({
                 <Button
                   type="button"
                   onClick={generatePreview}
-                  disabled={isGeneratingPreview || !childName}
+                  disabled={isGeneratingPreview}
                   className="bg-purple-600 hover:bg-purple-700 text-white text-xs"
                   data-testid="button-regenerate-preview"
                 >
@@ -383,9 +383,10 @@ export default function CharacterCustomizationComponent({
                 <Button
                   type="button"
                   onClick={generatePreview}
-                  disabled={isGeneratingPreview || !childName || (!customization.skinTone && !customization.hairColor && !customization.eyeColor)}
+                  disabled={isGeneratingPreview}
                   className="bg-purple-600 hover:bg-purple-700 text-white"
                   data-testid="button-generate-preview"
+                  title={!childName ? "Enter child's name to generate preview" : "Generate a Pixar-style character preview"}
                 >
                   <Sparkles className="h-4 w-4 mr-2" />
                   {isGeneratingPreview ? "Generating..." : "Generate Character Preview"}
