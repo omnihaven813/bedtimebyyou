@@ -5345,12 +5345,14 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       // Store initial story order
       const storyOrder = {
         id: orderId,
+        stripeSessionId: 'direct_' + Date.now(), // Session ID for direct creation
         customerId,
         childName,
         age,
         interests,
         tone,
         storyLength,
+        totalAmount: 700, // $7 for single story
         status: 'generating',
         includeAudio,
         voiceType,
@@ -5360,7 +5362,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         hairColor,
         hairStyle,
         eyeColor,
-        createdAt: new Date().toISOString()
+        childGender: req.body.childGender
+        // createdAt will be set automatically by the database
       };
       
       // Save to storage
@@ -5369,8 +5372,9 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       // Save session to ensure it persists
       await new Promise((resolve) => req.session.save(resolve));
       
-      // Start async story generation
-      generateStoryAsync(orderId, storyOrder, storage, openai);
+      // Start async story generation - pass the created order from storage
+      const createdOrder = await storage.getStoryOrder(orderId);
+      generateStoryAsync(createdOrder);
       
       res.json({ 
         orderId,

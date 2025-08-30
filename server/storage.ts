@@ -249,14 +249,51 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createStoryOrder(order: InsertStoryOrder): Promise<StoryOrder> {
-    const [newOrder] = await db.insert(storyOrders).values(order).returning();
-    return newOrder;
+    // Ensure we have required fields with defaults and clean up data types
+    const orderData: any = {
+      ...order,
+      id: order.id || `story_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      stripeSessionId: order.stripeSessionId || 'direct_' + Date.now(),
+      totalAmount: order.totalAmount || 0,
+      status: order.status || 'generating'
+    };
+    
+    // Remove any undefined or string date fields that should be Date objects
+    delete orderData.createdAt; // Let database set this
+    delete orderData.lastSharedAt; // This should be null by default
+    
+    // Clean up any undefined values that might cause issues
+    Object.keys(orderData).forEach(key => {
+      if (orderData[key] === undefined) {
+        delete orderData[key];
+      }
+    });
+    
+    // Debug logging
+    console.log('Creating story order with data:', JSON.stringify(orderData, null, 2));
+    
+    try {
+      const [newOrder] = await db.insert(storyOrders).values(orderData).returning();
+      return newOrder;
+    } catch (error) {
+      console.error('Database insert error:', error);
+      console.error('Order data that caused error:', orderData);
+      throw error;
+    }
   }
 
   async updateStoryOrder(id: string, updates: Partial<StoryOrder>): Promise<StoryOrder> {
+    // Remove any Date string conversions that might be passed
+    const cleanUpdates = { ...updates };
+    if (cleanUpdates.createdAt && typeof cleanUpdates.createdAt === 'string') {
+      cleanUpdates.createdAt = new Date(cleanUpdates.createdAt);
+    }
+    if (cleanUpdates.lastSharedAt && typeof cleanUpdates.lastSharedAt === 'string') {
+      cleanUpdates.lastSharedAt = new Date(cleanUpdates.lastSharedAt);
+    }
     const [order] = await db
       .update(storyOrders)
-      .set(updates)
+      .set(cleanUpdates)
       .where(eq(storyOrders.id, id))
       .returning();
     return order;
@@ -886,6 +923,6 @@ export class MemStorage implements IStorage {
   }
 }
 
-// Use DatabaseStorage for webhook-based functionality while maintaining MemStorage as fallback
-export const storage = new MemStorage();
-export const webhookStorage = new DatabaseStorage(); // For webhook-specific operations
+// Use DatabaseStorage for all operations now that we have a database
+export const storage = new DatabaseStorage();
+export const webhookStorage = storage; // Use same instance for webhook operations
