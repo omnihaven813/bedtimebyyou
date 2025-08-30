@@ -8,10 +8,14 @@ import { Label } from "@/components/ui/label";
 import { Volume2, Mic, Play, Pause, Star } from "lucide-react";
 
 interface VoiceSelectionProps {
-  selectedVoice?: string;
-  includeAudio?: boolean;
-  onVoiceChange: (voice: string) => void;
-  onIncludeAudioChange: (include: boolean) => void;
+  value: {
+    includeAudio: boolean;
+    voiceType: string;
+  };
+  onChange: (voiceData: {
+    includeAudio: boolean;
+    voiceType: string;
+  }) => void;
   childName?: string;
   className?: string;
 }
@@ -60,11 +64,10 @@ const VOICE_OPTIONS = [
 ];
 
 export default function VoiceSelection({
-  selectedVoice = "professional",
-  includeAudio = false,
-  onVoiceChange,
-  onIncludeAudioChange
+  value,
+  onChange,
 }: VoiceSelectionProps) {
+  const { includeAudio = false, voiceType: selectedVoice = "professional" } = value;
   const [playingVoice, setPlayingVoice] = useState<string | null>(null);
 
   const selectedVoiceData = VOICE_OPTIONS.find(voice => voice.id === selectedVoice);
@@ -102,7 +105,7 @@ export default function VoiceSelection({
             <Switch
               id="include-audio"
               checked={includeAudio}
-              onCheckedChange={onIncludeAudioChange}
+              onCheckedChange={(checked) => onChange({ includeAudio: checked, voiceType: selectedVoice })}
               data-testid="switch-include-audio"
             />
           </div>
@@ -124,7 +127,7 @@ export default function VoiceSelection({
               <Label className="text-white text-sm font-medium">
                 Narrator Voice
               </Label>
-              <Select value={selectedVoice} onValueChange={onVoiceChange}>
+              <Select value={selectedVoice} onValueChange={(voice) => onChange({ includeAudio, voiceType: voice })}>
                 <SelectTrigger className="bg-gray-700 border-gray-600 text-white" data-testid="select-voice">
                   <SelectValue />
                 </SelectTrigger>
@@ -210,7 +213,7 @@ export default function VoiceSelection({
                         ? 'bg-purple-600/30 border-purple-500' 
                         : 'bg-gray-700 border-gray-600 hover:bg-gray-600'
                     }`}
-                    onClick={() => onVoiceChange(voice.id)}
+                    onClick={() => onChange({ includeAudio, voiceType: voice.id })}
                     data-testid={`voice-option-${voice.id}`}
                   >
                     <div className="flex items-center justify-between">

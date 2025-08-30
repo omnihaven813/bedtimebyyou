@@ -87,7 +87,7 @@ export default function CreateStoryOnetime() {
 
     try {
       // First, consume one credit
-      const consumeResponse = await apiRequest("/api/one-time/consume", {
+      const consumeResponse = await fetch("/api/one-time/consume", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
       });
@@ -98,14 +98,10 @@ export default function CreateStoryOnetime() {
       }
 
       // Track form submission for analytics
-      trackLead('story_form_submit', {
-        story_type: data.storyType,
-        child_age: data.age,
-        includes_audio: data.includeAudio,
-      });
+      trackLead('story_form_submit');
 
       // Create the story order
-      const response = await apiRequest("/api/story-orders", {
+      const response = await fetch("/api/story-orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -346,7 +342,7 @@ export default function CreateStoryOnetime() {
                 }}
                 onChange={(voiceData) => {
                   form.setValue('includeAudio', voiceData.includeAudio);
-                  form.setValue('voiceType', voiceData.voiceType);
+                  form.setValue('voiceType', voiceData.voiceType as "professional" | "parent" | "character");
                 }}
               />
 
