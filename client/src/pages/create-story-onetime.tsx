@@ -67,7 +67,7 @@ export default function CreateStoryOnetime() {
   // Redirect if no credits available
   useEffect(() => {
     if (!isLoadingStatus && userStatus && userStatus.credits <= 0) {
-      setLocation("/pricing?need=credit");
+      setLocation("/checkout?need=credit");
     }
   }, [userStatus, isLoadingStatus, setLocation]);
 
@@ -162,7 +162,7 @@ export default function CreateStoryOnetime() {
           <p className="text-muted-foreground mb-4">
             You need at least one credit to create a story. Purchase a story pack to get credits.
           </p>
-          <Button onClick={() => setLocation("/pricing")}>
+          <Button onClick={() => setLocation("/checkout")}>
             Get Credits
           </Button>
         </div>
@@ -354,7 +354,7 @@ export default function CreateStoryOnetime() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setLocation("/pricing")}
+                  onClick={() => setLocation("/checkout")}
                   className="w-full sm:w-auto"
                 >
                   ← Back to Pricing

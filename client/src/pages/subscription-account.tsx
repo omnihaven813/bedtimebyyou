@@ -108,7 +108,7 @@ export default function SubscriptionAccount() {
                   <p className="text-sm text-muted-foreground mb-6">
                     Subscribe to unlock unlimited bedtime stories for your child
                   </p>
-                  <Link href="/pricing">
+                  <Link href="/checkout">
                     <Button size="lg" className="bg-gradient-to-r from-purple-500 to-pink-500">
                       View Subscription Plans
                     </Button>

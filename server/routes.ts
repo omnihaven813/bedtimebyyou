@@ -634,7 +634,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ],
         mode: 'payment',
         success_url: `${BASE_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${BASE_URL}/pricing`,
+        cancel_url: `${BASE_URL}/checkout`,
         metadata: {
           type: 'voice_clone',
           voiceName: voiceName || 'Custom Voice Clone'
@@ -756,7 +756,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         line_items: lineItems,
         mode: packageType === 'unlimited' ? 'subscription' : 'payment',
         success_url: `${BASE_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${BASE_URL}/pricing`,
+        cancel_url: `${BASE_URL}/checkout`,
         metadata: {
           hasExtraImages: hasExtraImages.toString(),
           hasVoiceCloning: hasVoiceCloning.toString(),
@@ -4869,19 +4869,19 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       allow_promotion_codes: true,
       line_items: [{ price: process.env.STRIPE_PRICE_ID_MONTHLY, quantity: 1 }],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
-      cancel_url: url(`/pricing`),
+      cancel_url: url(`/checkout`),
     });
     await tryMake("single", {
       mode: "payment",
       line_items: [{ price: "price_1S0lwMPrRLuLK9cYGeOEyANZ", quantity: 1 }],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
-      cancel_url: url(`/pricing`),
+      cancel_url: url(`/checkout`),
     });
     await tryMake("threePack", {
       mode: "payment",
       line_items: [{ price: "price_1S0mPOPrRLuLK9cYPeToSC4k", quantity: 1 }],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
-      cancel_url: url(`/pricing`),
+      cancel_url: url(`/checkout`),
     });
     await tryMake("addons_both", {
       mode: "payment",
@@ -4890,7 +4890,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         { price: "price_1S0mRtPrRLuLK9cYNm3xIRQy", quantity: 1 },
       ],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
-      cancel_url: url(`/pricing`),
+      cancel_url: url(`/checkout`),
     });
     res.json(out);
   });
@@ -4912,19 +4912,19 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       allow_promotion_codes: true,
       line_items: [{ price: process.env.STRIPE_PRICE_ID_MONTHLY, quantity: 1 }],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
-      cancel_url: url(`/pricing`),
+      cancel_url: url(`/checkout`),
     });
     await tryMake("single", {
       mode: "payment",
       line_items: [{ price: "price_1S0lwMPrRLuLK9cYGeOEyANZ", quantity: 1 }],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
-      cancel_url: url(`/pricing`),
+      cancel_url: url(`/checkout`),
     });
     await tryMake("threePack", {
       mode: "payment",
       line_items: [{ price: "price_1S0mPOPrRLuLK9cYPeToSC4k", quantity: 1 }],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
-      cancel_url: url(`/pricing`),
+      cancel_url: url(`/checkout`),
     });
     await tryMake("addons_both", {
       mode: "payment",
@@ -4933,7 +4933,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         { price: "price_1S0mRtPrRLuLK9cYNm3xIRQy", quantity: 1 },
       ],
       success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
-      cancel_url: url(`/pricing`),
+      cancel_url: url(`/checkout`),
     });
     res.json(out);
   });
@@ -5207,7 +5207,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
           quantity: 1 
         }],
         success_url: `${BASE_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${BASE_URL}/pricing`,
+        cancel_url: `${BASE_URL}/checkout`,
       });
       
       res.json({ url: session.url });
@@ -5220,7 +5220,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // Enhanced checkout callback - set session + grant credits for one-time purchases
   app.get('/auth/callback', async (req, res) => {
     const { session_id } = req.query;
-    if (!session_id) return res.redirect('/pricing');
+    if (!session_id) return res.redirect('/checkout');
     
     try {
       const s = await stripe.checkout.sessions.retrieve(session_id.toString(), { 
@@ -5249,19 +5249,19 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         // Route to one-time creation page
         return res.redirect("/create-story-onetime");
       }
-      return res.redirect("/pricing");
+      return res.redirect("/checkout");
     } catch (e: any) {
       console.error('Auth callback error:', e);
-      return res.redirect("/pricing?checkout=error");
+      return res.redirect("/checkout?checkout=error");
     }
   });
 
   // Credit guard middleware - requires at least one credit
   async function requireOneTimeCredit(req: any, res: any, next: any) {
     const customerId = req.session?.customerId;
-    if (!customerId) return res.redirect("/pricing");
+    if (!customerId) return res.redirect("/checkout");
     const credits = getCredits(customerId);
-    if (credits <= 0) return res.redirect("/pricing?need=credit");
+    if (credits <= 0) return res.redirect("/checkout?need=credit");
     return next();
   }
 
@@ -5302,11 +5302,11 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   async function requireActiveSubscription(req: any, res: any, next: any) {
     try {
       const ok = await userHasActiveSubscription(req.session?.customerId);
-      if (!ok) return res.redirect('/pricing');
+      if (!ok) return res.redirect('/checkout');
       next();
     } catch (e) {
       console.error('Subscription check error:', e);
-      res.redirect('/pricing');
+      res.redirect('/checkout');
     }
   }
 
@@ -5468,7 +5468,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         mode: "payment",
         line_items,
         success_url: `${BASE_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${BASE_URL}/pricing`,
+        cancel_url: `${BASE_URL}/checkout`,
       });
       res.json({ url: session.url });
     } catch (e) {
@@ -5486,7 +5486,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         mode: "payment",
         line_items,
         success_url: `${BASE_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${BASE_URL}/pricing`,
+        cancel_url: `${BASE_URL}/checkout`,
       });
       res.json({ url: session.url });
     } catch (e) {
@@ -5512,7 +5512,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         customer: customerId, // ties purchase to the same subscriber
         line_items,
         success_url: `${BASE_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${BASE_URL}/pricing`,
+        cancel_url: `${BASE_URL}/checkout`,
       });
       res.json({ url: session.url });
     } catch (e) {
@@ -5572,7 +5572,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
           quantity: 1,
         }],
         success_url: `${BASE_URL}/auth/callback?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${BASE_URL}/pricing`,
+        cancel_url: `${BASE_URL}/checkout`,
         customer_email: customerEmail,
         metadata: {
           upsellFrom: sessionId || 'direct',
@@ -6281,6 +6281,12 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       APP_URL_env: process.env.APP_URL || null,
       BASE_URL_resolved: BASE_URL
     });
+  });
+
+  // Pricing alias route - redirect to checkout for backward compatibility
+  app.get("/pricing", (req, res) => {
+    const qs = req.originalUrl.includes("?") ? req.originalUrl.slice(req.originalUrl.indexOf("?")) : "";
+    res.redirect(301, `/checkout${qs}`);
   });
 
   const httpServer = createServer(app);
