@@ -230,6 +230,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Temporary debug route for environment variables
+  app.get("/__env", (req, res) => {
+    const key = process.env.STRIPE_SECRET_KEY || "";
+    res.json({
+      hasKey: !!key,
+      keyPrefix: key.slice(0,10),
+      keyLength: key.length,
+      priceIds: {
+        sub: process.env.STRIPE_PRICE_ID_MONTHLY,
+      }
+    });
+  });
+
   // Webhook handler functions
   async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) {
     console.log(`Checkout completed: ${session.id}, customer: ${session.customer}`);
