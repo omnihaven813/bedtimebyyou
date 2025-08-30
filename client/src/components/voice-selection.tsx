@@ -72,42 +72,86 @@ export default function VoiceSelection({
 
   const selectedVoiceData = VOICE_OPTIONS.find(voice => voice.id === selectedVoice);
 
-  const playVoicePreview = (voiceId: string) => {
+  const playVoicePreview = async (voiceId: string) => {
     if (playingVoice === voiceId) {
       setPlayingVoice(null);
-    } else {
-      setPlayingVoice(voiceId);
-      // In a real implementation, this would play an actual voice sample
-      setTimeout(() => setPlayingVoice(null), 3000); // Simulate 3-second preview
+      return;
     }
+    
+    setPlayingVoice(voiceId);
+    
+    // Play actual TTS preview
+    try {
+      const sampleText = getSampleTextForVoice(voiceId);
+      const response = await fetch('/api/voice-preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: sampleText, voiceId })
+      });
+      
+      if (response.ok) {
+        const audioBlob = await response.blob();
+        const audioUrl = URL.createObjectURL(audioBlob);
+        const audio = new Audio(audioUrl);
+        audio.play();
+        audio.onended = () => {
+          setPlayingVoice(null);
+          URL.revokeObjectURL(audioUrl);
+        };
+      } else {
+        // Fallback to simulated preview if API not available
+        setTimeout(() => setPlayingVoice(null), 3000);
+      }
+    } catch (error) {
+      console.log('Voice preview not available, using simulation');
+      setTimeout(() => setPlayingVoice(null), 3000);
+    }
+  };
+  
+  const getSampleTextForVoice = (voiceId: string): string => {
+    const samples: Record<string, string> = {
+      'professional': "Once upon a time, in a magical forest filled with wonder...",
+      'gentle-female': "Hello little one, let me tell you a beautiful bedtime story...",
+      'adventure-male': "Get ready for an exciting adventure that will take you to amazing places!",
+      'british-female': "Gather round, dear children, for a delightful tale from far away lands...",
+      'child-friendly': "Hey there! Are you ready for the coolest story ever? Let's go!"
+    };
+    return samples[voiceId] || "This is how your story will sound with this narrator.";
   };
 
   return (
     <div className="space-y-6" data-testid="voice-selection">
       {/* Audio Toggle */}
-      <Card className="bg-gray-800 border-gray-600">
+      <Card className="bg-gradient-to-r from-purple-900/30 to-pink-900/30 border-purple-500/50">
         <CardHeader>
           <CardTitle className="text-white flex items-center gap-2">
-            <Volume2 className="h-5 w-5" />
-            Audio Narration
+            <Volume2 className="h-6 w-6 text-purple-400" />
+            <span className="text-xl">Audio Narration</span>
+            <Badge className="ml-2 bg-purple-600 text-white">Premium Feature</Badge>
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <Label htmlFor="include-audio" className="text-white font-medium">
-                Include Audio Narration
+          <div className="flex items-center justify-between p-4 bg-white/5 rounded-lg">
+            <div className="space-y-2">
+              <Label htmlFor="include-audio" className="text-white font-semibold text-lg cursor-pointer">
+                🎙️ Add Voice Narration to Your Story
               </Label>
               <p className="text-gray-300 text-sm">
-                Add professional voice narration to bring the story to life
+                Professional AI voices bring your story to life with engaging narration
               </p>
             </div>
-            <Switch
-              id="include-audio"
-              checked={includeAudio}
-              onCheckedChange={(checked) => onChange({ includeAudio: checked, voiceType: selectedVoice })}
-              data-testid="switch-include-audio"
-            />
+            <div className="flex flex-col items-center gap-2">
+              <Switch
+                id="include-audio"
+                checked={includeAudio}
+                onCheckedChange={(checked) => onChange({ includeAudio: checked, voiceType: selectedVoice })}
+                data-testid="switch-include-audio"
+                className="scale-150"
+              />
+              <span className="text-xs text-gray-400">
+                {includeAudio ? "ON" : "OFF"}
+              </span>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -201,9 +245,14 @@ export default function VoiceSelection({
 
             {/* Voice Preview Grid */}
             <div className="space-y-2">
-              <Label className="text-white text-sm font-medium">
-                All Available Voices
-              </Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-white text-sm font-medium">
+                  All Available Voices
+                </Label>
+                <span className="text-xs text-gray-400">
+                  Click preview to hear a sample
+                </span>
+              </div>
               <div className="grid grid-cols-1 gap-2 max-h-64 overflow-y-auto">
                 {VOICE_OPTIONS.map(voice => (
                   <div

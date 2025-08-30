@@ -38,6 +38,7 @@ export default function CreateStoryOnetime() {
     defaultValues: {
       childName: "",
       age: 6,
+      childGender: "prefer-not-to-say",
       interests: "",
       occasion: "",
       tone: "gentle",
@@ -210,7 +211,7 @@ export default function CreateStoryOnetime() {
                     name="childName"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Child's Name *</FormLabel>
+                        <FormLabel className="text-gray-700 font-medium">Child's Name *</FormLabel>
                         <FormControl>
                           <Input 
                             placeholder="e.g., Emma" 
@@ -228,7 +229,7 @@ export default function CreateStoryOnetime() {
                     name="age"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Age *</FormLabel>
+                        <FormLabel className="text-gray-700 font-medium">Age *</FormLabel>
                         <Select onValueChange={(value) => field.onChange(parseInt(value))} value={field.value?.toString()}>
                           <FormControl>
                             <SelectTrigger data-testid="select-age">
@@ -247,6 +248,30 @@ export default function CreateStoryOnetime() {
                       </FormItem>
                     )}
                   />
+
+                  <FormField
+                    control={form.control}
+                    name="childGender"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-gray-700 font-medium">Gender</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value as string || "prefer-not-to-say"}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-gender">
+                              <SelectValue placeholder="Select gender" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="boy">Boy</SelectItem>
+                            <SelectItem value="girl">Girl</SelectItem>
+                            <SelectItem value="non-binary">Non-binary</SelectItem>
+                            <SelectItem value="prefer-not-to-say">Prefer not to say</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                 </div>
 
                 <FormField
@@ -254,7 +279,7 @@ export default function CreateStoryOnetime() {
                   name="interests"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Interests & Hobbies *</FormLabel>
+                      <FormLabel className="text-gray-700 font-medium">Interests & Hobbies *</FormLabel>
                       <FormControl>
                         <Textarea
                           placeholder="e.g., dinosaurs, drawing, soccer, space exploration..."
@@ -290,7 +315,7 @@ export default function CreateStoryOnetime() {
                     name="tone"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Story Tone</FormLabel>
+                        <FormLabel className="text-gray-700 font-medium">Story Tone</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger data-testid="select-tone">
@@ -314,7 +339,7 @@ export default function CreateStoryOnetime() {
                     name="storyLength"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Story Length</FormLabel>
+                        <FormLabel className="text-gray-700 font-medium">Story Length</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger data-testid="select-length">
