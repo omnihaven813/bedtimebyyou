@@ -1,0 +1,210 @@
+Prompt — Global Stripe sanity + smoke tests (copy-paste)
+
+Goal: Make all payment screens behave consistently across the app by centralizing Stripe usage and adding health/smoke endpoints.
+Tasks:
+
+Create lib/stripe.js exporting a single Stripe client and helpers.
+
+Refactor server to import this client everywhere (remove duplicates/hardcoded keys).
+
+Add GET /__stripe/health to validate env vars, fetch each price, and ensure test/live modes match.
+
+Add POST /__stripe/smoke to attempt creating sessions for: subscription, single, 3-pack, add-ons (both selected). Return JSON with either a session URL or an error object per flow.
+
+Ensure bodyParser.json() is used app-wide and only express.raw() is used on /webhook.
+
+Add lightweight request logging for all /api/checkout/* routes (method, path, status, error).
+
+Keep existing endpoints and UI intact.
+
+Implement exactly this:
+
+// lib/stripe.js
+import Stripe from "stripe";
+
+const key = process.env.STRIPE_SECRET_KEY;
+if (!key || !key.startsWith("sk_")) {
+  throw new Error("STRIPE_SECRET_KEY missing or not a secret (sk_...)");
+}
+export const stripe = new Stripe(key, { apiVersion: "2024-06-20" });
+
+// Central price IDs – single source of truth
+export const PRICE_IDS = {
+  SUB_MONTHLY: process.env.STRIPE_PRICE_ID_MONTHLY || "price_1S0mMvPrRLuLK9cYBj4uGh6z", // $19.99/mo (test)
+  SINGLE:      "price_1S0lwMPrRLuLK9cYGeOEyANZ", // $7 one-time (test)
+  THREE_PACK:  "price_1S0mPOPrRLuLK9cYPeToSC4k", // $12 one-time (test)
+  ADDON_IMAGES:"price_1S0mQnPrRLuLK9cYODCmSwjH", // $1.99 one-time (test)
+  ADDON_VOICE: "price_1S0mRtPrRLuLK9cYNm3xIRQy", // $4.99 one-time (test)
+};
+
+export function isTestKey() { return key.startsWith("sk_test_"); }
+
+// index.js (apply these updates)
+// 1) At top:
+import express from "express";
+import bodyParser from "body-parser";
+import cookieSession from "cookie-session";
+import { stripe, PRICE_IDS, isTestKey } from "./lib/stripe.js";
+
+const app = express();
+
+// 2) Middlewares
+app.use(express.static("public"));
+app.use(bodyParser.json());
+app.use(cookieSession({
+  name: "sess",
+  secret: process.env.SESSION_SECRET,
+  httpOnly: true,
+  sameSite: "lax",
+  maxAge: 1000 * 60 * 60 * 24 * 30
+}));
+
+// 3) Tiny logger for checkout routes
+app.use((req,res,next)=>{
+  if (req.path.startsWith("/api/checkout")) {
+    const start = Date.now();
+    res.on("finish", ()=> {
+      console.log(`[checkout] ${req.method} ${req.path} -> ${res.statusCode} (${Date.now()-start}ms)`);
+    });
+  }
+  next();
+});
+
+// ---------- Health check ----------
+app.get("/__stripe/health", async (req, res) => {
+  const results = { env: {}, prices: {}, summary: {} };
+  results.env.hasSecret = !!process.env.STRIPE_SECRET_KEY;
+  results.env.secretPrefix = process.env.STRIPE_SECRET_KEY?.slice(0,8);
+  results.env.isTestKey = isTestKey();
+  results.env.APP_URL = process.env.APP_URL;
+
+  async function checkPrice(label, id, expectRecurring) {
+    try {
+      const p = await stripe.prices.retrieve(id);
+      results.prices[label] = {
+        id,
+        currency: p.currency,
+        unit_amount: p.unit_amount,
+        type: p.type,
+        recurring: p.recurring ? { interval: p.recurring.interval, count: p.recurring.interval_count } : null,
+        livemode: p.livemode
+      };
+      if (typeof expectRecurring === "boolean") {
+        results.prices[label].expectRecurring = expectRecurring;
+        results.prices[label].typeOK = expectRecurring ? p.type === "recurring" : p.type === "one_time";
+      }
+      // mode consistency hint
+      results.prices[label].modeOK = results.env.isTestKey ? (p.livemode === false) : (p.livemode === true);
+    } catch (e) {
+      results.prices[label] = { id, error: e.message };
+    }
+  }
+
+  await Promise.all([
+    checkPrice("SUB_MONTHLY", PRICE_IDS.SUB_MONTHLY, true),
+    checkPrice("SINGLE",      PRICE_IDS.SINGLE,      false),
+    checkPrice("THREE_PACK",  PRICE_IDS.THREE_PACK,  false),
+    checkPrice("ADDON_IMAGES",PRICE_IDS.ADDON_IMAGES,false),
+    checkPrice("ADDON_VOICE", PRICE_IDS.ADDON_VOICE, false),
+  ]);
+
+  // Summary
+  const errs = Object.entries(results.prices).filter(([_,v])=>v.error || v.typeOK===false || v.modeOK===false);
+  results.summary.ok = errs.length === 0;
+  results.summary.issues = errs.map(([k,v])=> ({label:k, details:v}));
+
+  res.json(results);
+});
+
+// ---------- Smoke test ----------
+app.post("/__stripe/smoke", async (req, res) => {
+  const url = (path) => `${process.env.APP_URL}${path}`;
+  const out = {};
+
+  async function tryBuild(label, payload) {
+    try {
+      const s = await stripe.checkout.sessions.create(payload);
+      out[label] = { ok: true, url: s.url };
+    } catch (e) {
+      out[label] = { ok: false, error: e.message };
+    }
+  }
+
+  await tryBuild("subscription", {
+    mode: "subscription",
+    allow_promotion_codes: true,
+    line_items: [{ price: PRICE_IDS.SUB_MONTHLY, quantity: 1 }],
+    success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
+    cancel_url: url(`/pricing`),
+  });
+
+  await tryBuild("single", {
+    mode: "payment",
+    line_items: [{ price: PRICE_IDS.SINGLE, quantity: 1 }],
+    success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
+    cancel_url: url(`/pricing`),
+  });
+
+  await tryBuild("three_pack", {
+    mode: "payment",
+    line_items: [{ price: PRICE_IDS.THREE_PACK, quantity: 1 }],
+    success_url: url(`/auth/callback?session_id={CHECKOUT_SESSION_ID}`),
+    cancel_url: url(`/pricing`),
+  });
+
+  await tryBuild("addons_both", {
+    mode: "payment",
+    line_items: [
+      { price: PRICE_IDS.ADDON_IMAGES, quantity: 1 },
+      { price: PRICE_IDS.ADDON_VOICE,  quantity: 1 },
+    ],
+    success_url: url(`/create-story?upsell=success`),
+    cancel_url: url(`/create-story?upsell=cancel`),
+  });
+
+  res.json(out);
+});
+
+// NOTE: keep your existing endpoints (subscription, single-story, three-pack, addons, billing portal, auth/callback, etc.)
+
+// IMPORTANT: webhook must use raw body ONLY here; leave bodyParser.json for others
+import { raw as rawBody } from "express";
+app.post("/webhook", rawBody({ type: "application/json" }), (req,res)=> {
+  // existing webhook verification/handler (unchanged)
+  res.json({ received:true });
+});
+
+// ... existing app.get("/create-story", ...) etc.
+
+const port = process.env.PORT || 3000;
+app.listen(port, () => console.log("Server running on " + port));
+
+How to use it (2 minutes)
+
+Restart your repl.
+
+Visit: https://<your-repl>.repl.co/__stripe/health
+
+summary.ok should be true.
+
+If not, the JSON shows exactly which price is wrong (e.g., using a live price with a test key, or recurring vs one_time mismatch).
+
+POST (via browser console or curl) to https://<your-repl>.repl.co/__stripe/smoke
+
+You’ll get a JSON with session URLs for each flow or specific error text.
+
+Click the URLs to confirm each Checkout screen renders correctly.
+
+Example curl:
+
+curl -X POST https://<your-repl>.repl.co/__stripe/smoke
+
+If anything still “doesn’t behave”
+
+Mode mismatch: Test key (sk_test_...) + live price (livemode: true) → fix by creating a test price or switch to live keys globally.
+
+Type mismatch: Using a one_time price with mode: "subscription" (or vice-versa) → the health check will flag typeOK: false.
+
+Multiple Stripe clients / wrong env name: This refactor removes duplicates; everything imports from lib/stripe.js.
+
+Webhook breaks other JSON routes: Ensure only /webhook uses express.raw. Everything else should use bodyParser.json().
