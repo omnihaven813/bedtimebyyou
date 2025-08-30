@@ -4771,6 +4771,86 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     });
   });
 
+  // Stripe health check endpoint
+  app.get("/__stripe/health", async (req, res) => {
+    try {
+      const priceIds = {
+        monthly: process.env.STRIPE_PRICE_ID_MONTHLY,
+        single: "price_1S0lwMPrRLuLK9cYGeOEyANZ",
+        threePack: "price_1S0mPOPrRLuLK9cYPeToSC4k", 
+        addonImages: "price_1S0mQnPrRLuLK9cYODCmSwjH",
+        addonVoice: "price_1S0mRtPrRLuLK9cYNm3xIRQy"
+      };
+
+      const prices: any = {};
+      const issues: string[] = [];
+      let allOk = true;
+
+      // Check each price ID
+      for (const [key, priceId] of Object.entries(priceIds)) {
+        if (!priceId) {
+          issues.push(`Missing price ID for ${key}`);
+          allOk = false;
+          continue;
+        }
+
+        try {
+          const price = await stripe.prices.retrieve(priceId);
+          
+          const priceType = price.recurring ? "recurring" : "one_time";
+          
+          prices[key] = {
+            id: price.id,
+            unit_amount: price.unit_amount,
+            currency: price.currency,
+            type: priceType,
+            livemode: price.livemode
+          };
+
+          // Validate expected types
+          if (key === "monthly" && priceType !== "recurring") {
+            issues.push(`${key} should be recurring but is ${priceType}`);
+            allOk = false;
+          } else if (key !== "monthly" && priceType !== "one_time") {
+            issues.push(`${key} should be one_time but is ${priceType}`);
+            allOk = false;
+          }
+
+          // Validate expected amounts (in cents)
+          const expectedAmounts: Record<string, number> = {
+            single: 700,      // $7.00
+            threePack: 1200,  // $12.00  
+            addonImages: 199, // $1.99
+            addonVoice: 499   // $4.99
+          };
+
+          if (expectedAmounts[key] && price.unit_amount !== expectedAmounts[key]) {
+            issues.push(`${key} expected $${expectedAmounts[key]/100} but found $${price.unit_amount/100}`);
+            allOk = false;
+          }
+
+        } catch (error: any) {
+          issues.push(`Failed to retrieve ${key} price (${priceId}): ${error.message}`);
+          allOk = false;
+        }
+      }
+
+      res.json({
+        prices,
+        summary: {
+          ok: allOk,
+          issues
+        }
+      });
+
+    } catch (error: any) {
+      res.status(500).json({
+        error: "Failed to check Stripe prices",
+        message: error.message
+      });
+    }
+  });
+
   // Enhanced health check endpoint
   app.get("/api/health", async (req, res) => {
     try {
