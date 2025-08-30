@@ -20,6 +20,7 @@ import {
   verifySupabaseUser,
   upsertUserWithAuth 
 } from './supabaseAuth';
+import { addCredits, consumeOneCredit, getCredits } from './credits';
 import { 
   createAdventureSeries, 
   generateEpisode, 
@@ -4988,12 +4989,13 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   
   // Check subscription status for current user
   app.get('/api/me', async (req, res) => {
-    const customerId = req.session?.customerId || null;
-    if (!customerId) return res.json({ subscribed: false });
+    const cid = req.session?.customerId || null;
+    if (!cid) return res.json({ subscribed: false, credits: 0 });
     
     try {
+      // Check subscription status
       const subs = await stripe.subscriptions.list({ 
-        customer: customerId, 
+        customer: cid, 
         status: "all", 
         limit: 10 
       });
@@ -5001,10 +5003,14 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         ["active", "trialing", "past_due"].includes(s.status) && 
         s.cancel_at_period_end !== true
       );
-      res.json({ subscribed });
+      
+      // Get credit balance
+      const credits = getCredits(cid);
+      
+      res.json({ subscribed, credits });
     } catch (e) {
       console.error('Error checking subscription in /api/me:', e);
-      res.json({ subscribed: false });
+      res.json({ subscribed: false, credits: 0 });
     }
   });
   
@@ -5040,23 +5046,64 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
-  // Checkout callback - set session cookie and redirect
+  // Enhanced checkout callback - set session + grant credits for one-time purchases
   app.get('/auth/callback', async (req, res) => {
     const { session_id } = req.query;
     if (!session_id) return res.redirect('/pricing');
     
     try {
-      const s = await stripe.checkout.sessions.retrieve(session_id.toString());
-      const customerId = typeof s.customer === 'string' ? s.customer : s.customer?.id;
-      
-      // Store customer ID in session
-      req.session.customerId = customerId;
-      
-      res.redirect('/create-story');
+      const s = await stripe.checkout.sessions.retrieve(session_id.toString(), { 
+        expand: ["line_items.data.price","customer","subscription"] 
+      });
+      const customerId = typeof s.customer === "string" ? s.customer : s.customer?.id;
+      if (customerId) req.session.customerId = customerId;
+
+      // Determine what was bought
+      const mode = s.mode; // "subscription" or "payment"
+      if (mode === "subscription") {
+        // Unlimited: go to subscription page
+        return res.redirect("/create-story");
+      }
+      if (mode === "payment") {
+        // One-time: inspect line items to grant credits (Single = +1, 3-Pack = +3)
+        const items = s?.line_items?.data || [];
+        let creditDelta = 0;
+        for (const li of items) {
+          const priceId = li.price?.id || li.price; // depending on expansion
+          if (!priceId) continue;
+          if (priceId === "price_1S0lwMPrRLuLK9cYGeOEyANZ") creditDelta += 1;  // Single
+          if (priceId === "price_1S0mPOPrRLuLK9cYPeToSC4k") creditDelta += 3;  // 3-Pack
+        }
+        if (customerId && creditDelta > 0) addCredits(customerId, creditDelta);
+        // Route to one-time creation page
+        return res.redirect("/create-story-onetime");
+      }
+      return res.redirect("/pricing");
     } catch (e: any) {
       console.error('Auth callback error:', e);
-      res.redirect('/pricing');
+      return res.redirect("/pricing?checkout=error");
     }
+  });
+
+  // Credit guard middleware - requires at least one credit
+  async function requireOneTimeCredit(req: any, res: any, next: any) {
+    const customerId = req.session?.customerId;
+    if (!customerId) return res.redirect("/pricing");
+    const credits = getCredits(customerId);
+    if (credits <= 0) return res.redirect("/pricing?need=credit");
+    return next();
+  }
+
+  // One-time story creation page (handled by React router)
+  // The requireOneTimeCredit middleware is handled by the frontend
+
+  // Consume one credit for story generation
+  app.post("/api/one-time/consume", async (req, res) => {
+    const customerId = req.session?.customerId;
+    if (!customerId) return res.status(401).json({ error: "Not signed in" });
+    if (!consumeOneCredit(customerId)) return res.status(402).json({ error: "No credits" });
+    // Credit consumed successfully
+    return res.json({ ok: true });
   });
 
   // Subscription status check helper

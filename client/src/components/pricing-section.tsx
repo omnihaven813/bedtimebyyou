@@ -1,14 +1,15 @@
 import { useLocation } from "wouter";
-import { Check, Crown, Heart, Zap, Star, BookOpen, Users, Mic, Sparkles } from "lucide-react";
+import { Check, Crown, Heart, Zap, Star, BookOpen, Users, Mic, Sparkles, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { SubscriptionCard } from "@/components/subscription-card";
 
 export default function PricingSection() {
   const [, setLocation] = useLocation();
-  const [isSubscribed, setIsSubscribed] = useState(false);
+  const [userStatus, setUserStatus] = useState({ subscribed: false, credits: 0 });
   
   // Add-on states for single-story
   const [singleExtraImages, setSingleExtraImages] = useState(false);
@@ -19,17 +20,17 @@ export default function PricingSection() {
   const [packVoiceClone, setPackVoiceClone] = useState(false);
 
   useEffect(() => {
-    // Check subscription status
-    const checkSubscription = async () => {
+    // Check subscription and credit status
+    const checkUserStatus = async () => {
       try {
         const response = await fetch('/api/me');
-        const { subscribed } = await response.json();
-        setIsSubscribed(subscribed);
+        const data = await response.json();
+        setUserStatus({ subscribed: data.subscribed, credits: data.credits || 0 });
       } catch (e) {
-        console.error('Failed to check subscription:', e);
+        console.error('Failed to check user status:', e);
       }
     };
-    checkSubscription();
+    checkUserStatus();
   }, []);
 
   return (
@@ -48,6 +49,25 @@ export default function PricingSection() {
             Create magical memories that last a lifetime. Every story is professionally crafted with your child as the hero.
           </p>
         </div>
+
+        {/* Credits Status Alert */}
+        {userStatus.credits > 0 && (
+          <Alert className="mb-6 md:mb-8 max-w-4xl mx-auto border-green-200 bg-green-50 text-green-800">
+            <CreditCard className="h-4 w-4" />
+            <AlertDescription>
+              <span className="font-semibold">You have {userStatus.credits} credit{userStatus.credits !== 1 ? 's' : ''} available!</span>{' '}
+              Use your credits to create personalized stories without additional purchase.{' '}
+              <Button 
+                onClick={() => setLocation("/create-story-onetime")}
+                variant="link"
+                className="text-green-700 hover:text-green-800 p-0 h-auto font-semibold underline"
+                data-testid="use-credits-link"
+              >
+                Use Credits Now →
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 md:gap-8 max-w-7xl mx-auto">
           {/* Mobile-Optimized Free Trial */}
@@ -175,34 +195,45 @@ export default function PricingSection() {
                 </label>
               </div>
               
-              <Button 
-                onClick={async () => {
-                  try {
-                    const body = {
-                      extraImages: singleExtraImages,
-                      voiceClone: singleVoiceClone
-                    };
-                    const response = await fetch('/api/checkout/single-story', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify(body)
-                    });
-                    const data = await response.json();
-                    if (data.url) {
-                      window.location.href = data.url;
-                    } else {
-                      console.error('Failed to get checkout URL:', data.error);
+              {userStatus.credits > 0 ? (
+                <Button 
+                  onClick={() => setLocation("/create-story-onetime")}
+                  className="w-full bg-gradient-to-r from-green-500 to-teal-500 hover:from-green-600 hover:to-teal-600 text-white font-semibold text-lg py-3"
+                  data-testid="pricing-use-credit"
+                >
+                  <CreditCard className="w-5 h-5 mr-2" />
+                  Use 1 Credit
+                </Button>
+              ) : (
+                <Button 
+                  onClick={async () => {
+                    try {
+                      const body = {
+                        extraImages: singleExtraImages,
+                        voiceClone: singleVoiceClone
+                      };
+                      const response = await fetch('/api/checkout/single-story', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(body)
+                      });
+                      const data = await response.json();
+                      if (data.url) {
+                        window.location.href = data.url;
+                      } else {
+                        console.error('Failed to get checkout URL:', data.error);
+                      }
+                    } catch (error) {
+                      console.error('Failed to start single story checkout:', error);
                     }
-                  } catch (error) {
-                    console.error('Failed to start single story checkout:', error);
-                  }
-                }}
-                className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-semibold text-lg py-3"
-                data-testid="pricing-single-story"
-              >
-                <Heart className="w-5 h-5 mr-2" />
-                Buy Single Story – $7
-              </Button>
+                  }}
+                  className="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-semibold text-lg py-3"
+                  data-testid="pricing-single-story"
+                >
+                  <Heart className="w-5 h-5 mr-2" />
+                  Buy Single Story – $7
+                </Button>
+              )}
             </CardContent>
           </Card>
 
@@ -361,7 +392,7 @@ export default function PricingSection() {
               </div>
               <Button 
                 onClick={async () => {
-                  if (isSubscribed) {
+                  if (userStatus.subscribed) {
                     setLocation('/create-story');
                   } else {
                     try {
@@ -383,7 +414,7 @@ export default function PricingSection() {
                 data-testid="pricing-unlimited-subscription"
               >
                 <Zap className="w-5 h-5 mr-2" />
-                {isSubscribed ? 'Go to Create Story' : 'Subscribe for $19.99/month'}
+                {userStatus.subscribed ? 'Go to Create Story' : 'Subscribe for $19.99/month'}
               </Button>
             </CardContent>
           </Card>

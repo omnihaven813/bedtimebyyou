@@ -34,6 +34,7 @@ import AdminAvatarPreview from "@/pages/admin/avatar-preview";
 import AdminAvatarAB from "@/pages/admin/avatar-ab";
 import AdminImagePrompt from "@/pages/admin/image-prompt";
 import AdminCosts from "@/pages/admin/costs";
+import CreateStoryOnetime from "@/pages/create-story-onetime";
 import ProgressStepper from "@/components/progress-stepper";
 import Navigation from "@/components/navigation";
 import { AuthProvider } from "@/components/auth-provider";
@@ -41,7 +42,7 @@ import { useLocation } from "wouter";
 
 function Router() {
   const [location] = useLocation();
-  const showStepper = ["/checkout", "/payment-confirmation", "/story-form", "/download"].some(path => location.startsWith(path));
+  const showStepper = ["/checkout", "/payment-confirmation", "/story-form", "/download", "/create-story-onetime"].some(path => location.startsWith(path));
   
   // Track page views for analytics
   useAnalytics();
@@ -70,6 +71,7 @@ function Router() {
           <Route path="/account" component={Account} />
           <Route path="/subscription-account" component={SubscriptionAccount} />
           <Route path="/create-story" component={UnlimitedStories} />
+          <Route path="/create-story-onetime" component={CreateStoryOnetime} />
           <Route path="/auth/callback" component={SubscriptionAccount} />
           <Route path="/episodes/today" component={EpisodesToday} />
           <Route path="/referrals" component={Referrals} />
