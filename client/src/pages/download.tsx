@@ -88,7 +88,7 @@ export default function Download() {
     if (!orderId) return;
     
     try {
-      const response = await fetch(`/api/download-pdf/${orderId}`);
+      const response = await fetch(`/api/story-orders/${orderId}/download`);
       if (!response.ok) throw new Error("Download failed");
       
       const blob = await response.blob();

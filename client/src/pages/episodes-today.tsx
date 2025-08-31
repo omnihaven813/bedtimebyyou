@@ -302,8 +302,12 @@ export default function EpisodesToday() {
                   variant="outline"
                   className="flex-1"
                   onClick={() => {
-                    // In real app, this would generate and download PDF
-                    alert('PDF generation would be implemented here');
+                    // Generate and download enhanced PDF
+                    if (episode.episodeId) {
+                      window.open(`/api/story-orders/${episode.episodeId}/download`, '_blank');
+                    } else {
+                      alert('Episode not yet available for download');
+                    }
                   }}
                   data-testid="button-download-pdf"
                 >

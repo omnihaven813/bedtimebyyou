@@ -1535,7 +1535,40 @@ Write with the quality of classic children's authors - every word should delight
     }
   });
 
-  // Download PDF
+  // Enhanced PDF download with polished layout (cover → intro → story → gallery)
+  app.get("/api/story-orders/:orderId/download", async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      
+      // Import the PDF renderer
+      const { renderStoryPdf, validateStoryForPdf } = await import('./pdf');
+      
+      // Validate story exists and has content
+      const isValid = await validateStoryForPdf(orderId);
+      if (!isValid) {
+        return res.status(404).json({ error: "Story not found or not ready" });
+      }
+
+      // Generate high-quality PDF
+      console.log(`[PDF] Starting PDF generation for story ${orderId}`);
+      const pdfBuffer = await renderStoryPdf(orderId);
+      
+      // Get story details for filename
+      const order = await storage.getStoryOrder(orderId);
+      const filename = order ? `${order.childName}-bedtime-story.pdf` : `story-${orderId}.pdf`;
+      
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+      res.send(pdfBuffer);
+      
+      console.log(`[PDF] Successfully served PDF for story ${orderId}`);
+    } catch (error: any) {
+      console.error('Error generating enhanced PDF:', error);
+      res.status(500).json({ error: "PDF generation failed" });
+    }
+  });
+
+  // Legacy PDF download (kept for backward compatibility)
   app.get("/api/download-pdf/:orderId", async (req, res) => {
     try {
       const { orderId } = req.params;

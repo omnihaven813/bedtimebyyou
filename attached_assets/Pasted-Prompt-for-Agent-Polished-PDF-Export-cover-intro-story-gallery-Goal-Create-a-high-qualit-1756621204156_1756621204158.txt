@@ -1,0 +1,148 @@
+Prompt for Agent — Polished PDF Export (cover → intro → story → gallery)
+
+Goal: Create a high-quality, on-brand PDF for each story with this order:
+	1.	Cover (title + hero image)
+	2.	Character Intro Card
+	3.	Story (chapters with clean typography, no widows/orphans)
+	4.	Gallery (scene thumbnails)
+	5.	Branded footer + page numbers
+
+Implementation: Use a dedicated print HTML + Puppeteer (server-side) to render to PDF at 300 DPI-equivalent.
+
+1) Add a print template
+
+Create public/story-print.html (do not break the existing viewer). Use Tailwind classes if available or plain CSS; keep the structure below.<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>Bedtime by You — Print</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<link rel="stylesheet" href="/styles.css"/>
+<style>
+  /* Print rules */
+  @page { size: Letter; margin: 0.6in; }
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color:#1b1b1b; }
+  h1,h2,h3 { break-after: avoid; }
+  p { line-height: 1.45; orphans: 3; widows: 3; }
+  .cover { text-align:center; padding-top: 1in; }
+  .hero { width:100%; border-radius:12px; margin: 18px 0; }
+  .meta { color:#555; font-size: 12px; margin-top: 8px; }
+  .card { border:1px solid #eee; border-radius:12px; padding:14px; background:#fafafa; }
+  .page-break { page-break-after: always; }
+  .footer { position: fixed; bottom: 0.4in; left: 0.6in; right: 0.6in; font-size: 11px; color:#666; display:flex; justify-content: space-between;}
+  .page-number:after { content: counter(page); }
+  .gallery { display:grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  img { break-inside: avoid; }
+</style>
+</head>
+<body>
+<div id="pdf-root"></div>
+
+<div class="footer">
+  <span>Bedtime by You</span>
+  <span class="page-number"></span>
+</div>
+
+<script>
+(async ()=>{
+  // Expect ?id= in query
+  const id = new URL(location.href).searchParams.get("id");
+  const data = await fetch(`/api/story/${id}`, {cache:"no-store"}).then(r=>r.json());
+
+  const root = document.getElementById('pdf-root');
+  const intro = data.output?.character_intro || {};
+  const date = new Date(data.created_at ? data.created_at*1000 : Date.now()).toLocaleDateString();
+
+  // 1) Cover
+  const cover = document.createElement('section');
+  cover.className = 'cover page';
+  cover.innerHTML = `
+    <h1 style="font-size:36px; font-weight:800; margin:0;">${data.output?.title || "Your Bedtime Story"}</h1>
+    <div class="meta">Created for ${intro.name || "your child"} • Age ${intro.age || ""} • ${date}</div>
+    ${data.images?.[0] ? `<img class="hero" src="${data.images[0]}" alt="Cover image"/>` : ``}
+  `;
+  root.appendChild(cover);
+  root.appendChild(document.createElement('div')).className='page-break';
+
+  // 2) Character intro
+  const introCard = document.createElement('section');
+  introCard.className = 'card';
+  introCard.innerHTML = `
+    <h2 style="margin:0 0 8px 0; font-size:22px;">Meet ${intro.name || "our hero"}!</h2>
+    <p><strong>Age:</strong> ${intro.age || ""}</p>
+    <p><strong>Traits:</strong> ${(intro.traits||[]).join(", ")}</p>
+    <p><strong>Signature outfit:</strong> ${intro.signature_outfit || ""}</p>
+    <p><strong>Favorite items:</strong> ${(intro.favorite_items||[]).join(", ")}</p>
+  `;
+  root.appendChild(introCard);
+  root.appendChild(document.createElement('div')).className='page-break';
+
+  // 3) Story chapters (interleave scene images if present)
+  const chapters = data.output?.chapters || [];
+  chapters.forEach((c, i) => {
+    const sec = document.createElement('section');
+    sec.innerHTML = `
+      <h2 style="font-size:22px; margin:0 0 8px 0;">${c.heading || `Chapter ${i+1}`}</h2>
+      <p>${(c.text||"").replace(/\n/g,"<br/>")}</p>
+      ${data.images?.[i+1] ? `<img src="${data.images[i+1]}" style="width:100%; border-radius:10px; margin-top:10px;"/>` : ``}
+    `;
+    root.appendChild(sec);
+    root.appendChild(document.createElement('div')).className='page-break';
+  });
+
+  // 4) Gallery (last page)
+  if ((data.images||[]).length) {
+    const gal = document.createElement('section');
+    gal.innerHTML = `<h2 style="font-size:22px; margin:0 0 10px 0;">Story Gallery</h2>`;
+    const grid = document.createElement('div');
+    grid.className='gallery';
+    (data.images||[]).forEach(src=>{
+      const img = new Image(); img.src = src; img.style.width='100%'; img.style.borderRadius='10px';
+      grid.appendChild(img);
+    });
+    gal.appendChild(grid);
+    root.appendChild(gal);
+  }
+})();
+</script>
+</body>
+</html>
+Add Express route:
+import { renderStoryPdf } from "./server/pdf";
+app.get("/api/story/:id/pdf", async (req,res)=>{
+  const id = Number(req.params.id);
+  try {
+    // Optional: check story exists
+    const pdf = await renderStoryPdf(id);
+    res.setHeader("Content-Type","application/pdf");
+    res.setHeader("Content-Disposition", `inline; filename="story_${id}.pdf"`);
+    res.send(pdf);
+  } catch (e:any) {
+    console.error("[pdf]", e?.message || e);
+    res.status(500).json({ error:"pdf_failed" });
+  }
+});
+3) Wire the “Download PDF” button in the viewer
+
+In public/story.html (or your viewer), ensure the button points to the new route:
+document.getElementById("downloadPdf")?.setAttribute("href", `/api/story/${id}/pdf`);4) Quality defaults
+	•	Use printBackground: true so gradients and images render.
+	•	Letter size by default; make size configurable via ?size=A4 later if needed.
+	•	Images are already base64 or remote URLs; Puppeteer will embed them at print time.
+
+5) Acceptance Criteria
+	•	The PDF opens with a clean cover (title + hero image).
+	•	The Character Intro appears on page 2 as a neat card.
+	•	Chapters are readable, without awkward one-line widows/orphans at page tops.
+	•	Scene images appear adjacent to their chapters; extra images land in the gallery page.
+	•	Every page shows a Bedtime by You footer and page number.
+	•	“Download PDF” in the story viewer returns the new PDF.
+
+⸻
+
+Quick test (you)
+	1.	Generate a new story → click Download PDF.
+	2.	Confirm order: Cover → Intro → Chapters → Gallery.
+	3.	Skim for: consistent character, Pixar vibe, no stranded headings, legible margins.
+
+If you want, I can also add brand fonts (e.g., Poppins/Inter for headings, system font for body) and a light cover watermark with your logo—just say the word and I’ll prep the font embedding prompt.

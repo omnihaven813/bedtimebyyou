@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>Bedtime by You — Print</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<style>
+  /* Print rules */
+  @page { size: Letter; margin: 0.6in; }
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color:#1b1b1b; line-height: 1.4; }
+  h1,h2,h3 { break-after: avoid; color: #2d1b69; }
+  p { line-height: 1.45; orphans: 3; widows: 3; margin: 0 0 12px 0; }
+  .cover { text-align:center; padding-top: 1in; min-height: 8in; }
+  .hero { width:100%; max-width: 400px; border-radius:12px; margin: 18px auto; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+  .meta { color:#555; font-size: 12px; margin-top: 8px; }
+  .card { border:1px solid #eee; border-radius:12px; padding:20px; background:#fafafa; margin: 20px 0; }
+  .page-break { page-break-after: always; }
+  .footer { position: fixed; bottom: 0.4in; left: 0.6in; right: 0.6in; font-size: 11px; color:#666; display:flex; justify-content: space-between; border-top: 1px solid #eee; padding-top: 8px; }
+  .page-number:after { content: counter(page); }
+  .gallery { display:grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 20px; }
+  .gallery img { width: 100%; border-radius: 8px; break-inside: avoid; }
+  .chapter { margin-bottom: 30px; break-inside: avoid; }
+  .chapter h2 { font-size: 20px; margin: 0 0 12px 0; color: #2d1b69; }
+  .chapter-image { width: 100%; max-width: 500px; border-radius: 10px; margin: 16px 0; }
+  .intro-item { display: flex; align-items: flex-start; margin: 8px 0; }
+  .intro-label { font-weight: 600; min-width: 120px; color: #2d1b69; }
+  .intro-value { flex: 1; }
+  .title { font-size: 36px; font-weight: 800; margin: 0; background: linear-gradient(135deg, #2d1b69, #7c3aed); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .logline { font-style: italic; color: #666; font-size: 16px; margin: 12px 0; }
+</style>
+</head>
+<body>
+<div id="pdf-root"></div>
+
+<div class="footer">
+  <span>Bedtime by You — Creating magical memories, one story at a time</span>
+  <span class="page-number"></span>
+</div>
+
+<script>
+(async ()=>{
+  try {
+    // Expect ?id= in query
+    const id = new URL(location.href).searchParams.get("id");
+    if (!id) {
+      document.getElementById('pdf-root').innerHTML = '<p>Error: No story ID provided</p>';
+      return;
+    }
+
+    const response = await fetch(`/api/story-orders/${id}`, {cache:"no-store"});
+    if (!response.ok) {
+      throw new Error(`Failed to fetch story: ${response.status}`);
+    }
+    const data = await response.json();
+
+    const root = document.getElementById('pdf-root');
+    
+    // Parse story JSON if available
+    let storyData = {};
+    if (data.storyJson) {
+      try {
+        storyData = JSON.parse(data.storyJson);
+      } catch (e) {
+        console.warn('Failed to parse storyJson:', e);
+      }
+    }
+
+    // Parse character intro if available
+    let characterIntro = {};
+    if (data.characterIntro) {
+      try {
+        characterIntro = JSON.parse(data.characterIntro);
+      } catch (e) {
+        console.warn('Failed to parse characterIntro:', e);
+      }
+    }
+
+    const date = new Date(data.createdAt).toLocaleDateString();
+    const title = storyData.title || `${data.childName}'s Adventure`;
+    const logline = storyData.logline || '';
+
+    // 1) Cover Page
+    const cover = document.createElement('section');
+    cover.className = 'cover page';
+    cover.innerHTML = `
+      <h1 class="title">${title}</h1>
+      ${logline ? `<div class="logline">${logline}</div>` : ''}
+      <div class="meta">Created for ${data.childName} • Age ${data.age} • ${date}</div>
+      ${data.illustrationUrl ? `<img class="hero" src="${data.illustrationUrl}" alt="Cover illustration"/>` : ''}
+    `;
+    root.appendChild(cover);
+    root.appendChild(document.createElement('div')).className='page-break';
+
+    // 2) Character Intro Card (if available)
+    if (Object.keys(characterIntro).length > 0) {
+      const introCard = document.createElement('section');
+      introCard.className = 'card';
+      introCard.innerHTML = `
+        <h2 style="margin:0 0 16px 0; font-size:24px; text-align: center;">Meet ${characterIntro.name || data.childName}!</h2>
+        ${characterIntro.age ? `<div class="intro-item"><span class="intro-label">Age:</span><span class="intro-value">${characterIntro.age}</span></div>` : ''}
+        ${characterIntro.traits && characterIntro.traits.length ? `<div class="intro-item"><span class="intro-label">Traits:</span><span class="intro-value">${characterIntro.traits.join(', ')}</span></div>` : ''}
+        ${characterIntro.signature_outfit ? `<div class="intro-item"><span class="intro-label">Signature outfit:</span><span class="intro-value">${characterIntro.signature_outfit}</span></div>` : ''}
+        ${characterIntro.favorite_items && characterIntro.favorite_items.length ? `<div class="intro-item"><span class="intro-label">Favorite items:</span><span class="intro-value">${characterIntro.favorite_items.join(', ')}</span></div>` : ''}
+      `;
+      root.appendChild(introCard);
+      root.appendChild(document.createElement('div')).className='page-break';
+    }
+
+    // 3) Story Chapters
+    const chapters = storyData.chapters || [];
+    const illustrationPages = data.illustrationPages || [];
+    
+    if (chapters.length > 0) {
+      chapters.forEach((chapter, index) => {
+        const chapterDiv = document.createElement('section');
+        chapterDiv.className = 'chapter';
+        
+        const chapterTitle = chapter.heading || `Chapter ${index + 1}`;
+        const chapterText = (chapter.text || '').replace(/\n/g, '<br/>');
+        
+        // Check for corresponding illustration (skip cover image at index 0)
+        const illustrationIndex = index + 1;
+        const hasIllustration = illustrationPages[illustrationIndex];
+        
+        chapterDiv.innerHTML = `
+          <h2>${chapterTitle}</h2>
+          <p>${chapterText}</p>
+          ${hasIllustration ? `<img class="chapter-image" src="${illustrationPages[illustrationIndex]}" alt="Illustration for ${chapterTitle}"/>` : ''}
+        `;
+        
+        root.appendChild(chapterDiv);
+        
+        // Add page break between chapters (except the last one)
+        if (index < chapters.length - 1) {
+          const pageBreak = document.createElement('div');
+          pageBreak.className = 'page-break';
+          root.appendChild(pageBreak);
+        }
+      });
+    } else {
+      // Fallback: use storyContent if structured chapters aren't available
+      const content = data.storyContent || '';
+      if (content) {
+        const storyDiv = document.createElement('section');
+        storyDiv.className = 'chapter';
+        storyDiv.innerHTML = `
+          <h2>Story</h2>
+          <div>${content.replace(/\n/g, '<br/>')}</div>
+        `;
+        root.appendChild(storyDiv);
+      }
+    }
+
+    // Add closing if available
+    if (storyData.closing) {
+      const closingDiv = document.createElement('section');
+      closingDiv.innerHTML = `<p style="text-align: center; font-style: italic; margin-top: 30px;">${storyData.closing}</p>`;
+      root.appendChild(closingDiv);
+    }
+
+    // 4) Gallery Page (if there are multiple images)
+    const allImages = [data.illustrationUrl, ...(illustrationPages || [])].filter(Boolean);
+    if (allImages.length > 1) {
+      const pageBreak = document.createElement('div');
+      pageBreak.className = 'page-break';
+      root.appendChild(pageBreak);
+
+      const gallerySection = document.createElement('section');
+      gallerySection.innerHTML = `<h2 style="font-size:24px; margin:0 0 20px 0; text-align: center;">Story Gallery</h2>`;
+      
+      const grid = document.createElement('div');
+      grid.className = 'gallery';
+      
+      allImages.forEach((src, index) => {
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = index === 0 ? 'Cover illustration' : `Scene illustration ${index}`;
+        grid.appendChild(img);
+      });
+      
+      gallerySection.appendChild(grid);
+      root.appendChild(gallerySection);
+    }
+
+  } catch (error) {
+    console.error('Error loading story data:', error);
+    document.getElementById('pdf-root').innerHTML = `<p>Error loading story: ${error.message}</p>`;
+  }
+})();
+</script>
+</body>
+</html>
