@@ -1,0 +1,93 @@
+Add this GLOBAL APPLICABILITY block to the master prompt
+============================================================
+GLOBAL APPLICABILITY (ALL PRODUCT TYPES)
+============================================================
+Everything in this spec (LCE lock, 5-beat arc, 7-Habits lesson,
+text↔art consistency, word-count discipline, ending_mode logic,
+progress states, and validation rules) applies to ALL story modes,
+not just samples.
+
+STORY_MODES:
+- "sample"   → ~200 words, 1 illustration (already defined)
+- "single"   → full story, 2–20 pages; 1 illustration every 2 pages
+- "pack"     → array of 3 full stories (same LCE; distinct conflicts/lessons)
+- "monthly"  → episodic series; each episode is a complete mini-arc with a
+               tasteful forward hook to the next episode (no “to be continued”)
+
+ADD-ONS:
+- "addon_images" → increase illustration density; still obey LCE + consistency;
+                   preserve stable seeds so the character remains identical.
+- "addon_voice"  → return a clean narration script (no sound effects) and a
+                   short per-page pronunciation guide for names/places.
+
+PAGE BUDGETS:
+- "single" or "monthly" episode:
+  • 2 pages: 250–350 words total
+  • 4 pages: 450–650 words total
+  • 6–10 pages: 800–1,400 words total
+  • 12–20 pages: 1,600–2,600 words total
+  Always include an illustration every 2 pages with matching briefs.
+
+PACK RULES:
+- Generate 3 distinct full stories sharing the same LCE character.
+- Vary conflict types and rotate 7-Habits focus across the set (no repeats).
+
+EPISODIC RULES (monthly):
+- Each episode: full micro-resolution + soft forward hook (new clue, invitation,
+  or upcoming event). Never use the phrase “to be continued.”
+- Maintain a simple series thread (e.g., a season goal or collection quest)
+  tracked in metadata: {"season_goal": "...", "episode_number": N}.
+
+OUTPUT CONTRACT (NON-SAMPLE)
+- For "single":
+  {
+    "lce_character": { ...visual_lock... },
+    "story_full": {
+      "title": string,
+      "pages": integer (2–20),
+      "lesson_applied": "habit_id",
+      "sections": [
+        { "page": 1, "text": "...", "beat": "hook|problem|effort|growth|resolution" },
+        { "page": 2, "text": "..." },
+        ...
+      ]
+    },
+    "illustrations": [
+      { "for_pages": [1,2], ...illustration_brief... },
+      { "for_pages": [3,4], ... },
+      ...
+    ],
+    "state": "paywall_ready"
+  }
+
+- For "pack": return an array `stories_full[3]` using the same contract as "single".
+
+- For "monthly": add
+  { "series_meta": { "season_goal": string, "episode_number": number, "next_hook": string } }
+
+ADD-ON OUTPUT:
+- "addon_images": increase `illustrations` to every 1 page or add 3 extra images
+  (configurable), using the same brief schema and stable seeding.
+- "addon_voice":
+  {
+    "narration": {
+      "script": "full story text cleaned for voice",
+      "pronunciation_guide": [
+        {"term":"Adley","hint":"AD-lee"},
+        {"term":"Pip","hint":"like 'pip' in 'pipsqueak'"}
+      ]
+    }
+  }
+
+STRICT CONSISTENCY + QA (ALL MODES)
+- Before returning, run a consistency pass:
+  • If story mentions any outfit/prop/color, confirm it matches visual_lock.
+    If mismatch: rewrite TEXT to match visual_lock (never change the lock).
+  • Ensure every illustration brief’s `must_match_visual_lock` keys mirror the lock.
+  • Validate beats exist in order (hook→problem→effort→growth→resolution/cliff).
+  • If ending_mode="resolution": forbid “to be continued.”
+  • If ending_mode="cliffhanger": resolve the small arc, then 1 intrigue line only.
+
+COMMERCE HOOKS (ALL MODES)
+- Always return `sample_card_copy` for the paywall UI (same schema) and compute
+  sample cap messaging using `samples_used`, regardless of mode (safe to ignore in FE).
