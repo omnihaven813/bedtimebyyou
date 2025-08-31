@@ -3253,7 +3253,6 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   app.post("/api/story-orders/unlimited", async (req, res) => {
     try {
       const {
-        subscriptionId,
         childName,
         age,
         interests,
@@ -3268,13 +3267,39 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         voiceType = "professional"
       } = req.body;
 
-      if (!subscriptionId || !childName || !age || !interests) {
+      if (!childName || !age || !interests) {
         return res.status(400).json({ error: "Missing required fields" });
       }
 
+      // Get customer ID from session
+      const customerId = req.session?.customerId;
+      if (!customerId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+
+      // Get active subscription for this customer
+      let activeSubscription = null;
+      try {
+        const subscriptions = await stripe.subscriptions.list({
+          customer: customerId,
+          status: 'active',
+          limit: 1
+        });
+        
+        if (subscriptions.data.length === 0) {
+          return res.status(403).json({ error: "No active subscription found" });
+        }
+        
+        activeSubscription = subscriptions.data[0];
+      } catch (stripeError) {
+        console.error('Error checking subscription:', stripeError);
+        return res.status(500).json({ error: "Failed to verify subscription" });
+      }
+
       const storyOrder = await storage.createStoryOrder({
-        stripeSessionId: `unlimited_${subscriptionId}_${Date.now()}`,
-        subscriptionId,
+        stripeSessionId: `unlimited_${activeSubscription.id}_${Date.now()}`,
+        subscriptionId: activeSubscription.id,
+        customerId: customerId,
         isUnlimitedSubscriber: true,
         childName,
         age: parseInt(age),
