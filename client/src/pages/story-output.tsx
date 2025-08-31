@@ -43,6 +43,8 @@ interface StoryOrder {
   illustrationUrl?: string;
   illustrationPages?: string[];
   characterDescription?: string;
+  characterIntro?: string;
+  storyJson?: string;
   audioUrl?: string;
   canRewrite: boolean;
   seriesId?: string;
@@ -414,6 +416,57 @@ export default function StoryOutput() {
                 </Card>
               </div>
             )}
+
+            {/* Character Intro Card */}
+            {order.characterIntro && (() => {
+              try {
+                const characterIntro = JSON.parse(order.characterIntro);
+                return (
+                  <div className="mb-8">
+                    <Card className="bg-gradient-to-r from-purple-500/20 to-blue-500/20 backdrop-blur-sm border-white/20" data-testid="character-intro-card">
+                      <CardHeader>
+                        <CardTitle className="text-white flex items-center gap-2">
+                          <Sparkles className="w-5 h-5" />
+                          Meet {characterIntro.name}!
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="text-white/90">
+                        <div className="grid gap-3">
+                          <div className="flex items-center gap-2">
+                            <User className="w-4 h-4 text-blue-400" />
+                            <span><strong>Age:</strong> {characterIntro.age}</span>
+                          </div>
+                          
+                          {characterIntro.traits && characterIntro.traits.length > 0 && (
+                            <div className="flex items-start gap-2">
+                              <Star className="w-4 h-4 text-yellow-400 mt-0.5" />
+                              <span><strong>Traits:</strong> {characterIntro.traits.join(', ')}</span>
+                            </div>
+                          )}
+                          
+                          {characterIntro.signature_outfit && (
+                            <div className="flex items-start gap-2">
+                              <Palette className="w-4 h-4 text-pink-400 mt-0.5" />
+                              <span><strong>Signature outfit:</strong> {characterIntro.signature_outfit}</span>
+                            </div>
+                          )}
+                          
+                          {characterIntro.favorite_items && characterIntro.favorite_items.length > 0 && (
+                            <div className="flex items-start gap-2">
+                              <Wand2 className="w-4 h-4 text-purple-400 mt-0.5" />
+                              <span><strong>Favorite items:</strong> {characterIntro.favorite_items.join(', ')}</span>
+                            </div>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                );
+              } catch (error) {
+                console.error('Failed to parse character intro:', error);
+                return null;
+              }
+            })()}
 
             <div className="grid gap-8 lg:grid-cols-3">
               {/* Story Content */}
