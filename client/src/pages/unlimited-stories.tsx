@@ -72,9 +72,17 @@ export default function UnlimitedStories() {
 
   // Check subscription status
   const { data: subscriptionStatus, isLoading: isCheckingSubscription } = useQuery({
-    queryKey: ["/create-story"],
+    queryKey: ["/api/me"],
     retry: false,
   });
+
+  // Redirect to checkout if user doesn't have an active subscription
+  useEffect(() => {
+    if (subscriptionStatus && !subscriptionStatus.subscribed) {
+      console.log('User not subscribed, redirecting to checkout');
+      setLocation('/checkout');
+    }
+  }, [subscriptionStatus, setLocation]);
 
   const createUnlimitedStoryMutation = useMutation({
     mutationFn: async (data: UnlimitedStoryForm) => {
