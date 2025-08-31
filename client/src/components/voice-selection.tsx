@@ -220,6 +220,7 @@ export default function VoiceSelection({
                     </div>
                     
                     <Button
+                      type="button"
                       onClick={() => playVoicePreview(selectedVoiceData.id)}
                       variant="outline"
                       size="sm"
@@ -281,6 +282,7 @@ export default function VoiceSelection({
                       </div>
                       
                       <Button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           playVoicePreview(voice.id);

@@ -1656,7 +1656,7 @@ Write with the quality of classic children's authors - every word should delight
   }
 
   // Legendary 2-pass story generation functions
-  async function generateDraftStory(order: any, openai: any): Promise<any> {
+  async function generateDraftStory(order: any, openai: OpenAI): Promise<any> {
     console.log(`[LEGENDARY] Phase 1: Generating draft story for ${order.childName}`);
     
     const storySpec = `
@@ -1688,7 +1688,7 @@ Generate a high-quality bedtime story following the STORY_SPEC exactly. Return S
     return draft;
   }
 
-  async function criticizeStory(draft: any, openai: any): Promise<any> {
+  async function criticizeStory(draft: any, openai: OpenAI): Promise<any> {
     console.log(`[LEGENDARY] Phase 2: Critic evaluation`);
     
     const criticPrompt = `${STORY_CRITIC}
@@ -1713,7 +1713,7 @@ Evaluate and score this children's bedtime story draft. Return STRICT JSON only.
     return criticism;
   }
 
-  async function reviseStory(draft: any, criticism: any, order: any, openai: any): Promise<any> {
+  async function reviseStory(draft: any, criticism: any, order: any, openai: OpenAI): Promise<any> {
     console.log(`[LEGENDARY] Phase 3: Auto-revision (score was ${criticism.score})`);
     
     const revisionPrompt = `${STORY_SYSTEM}
@@ -1739,7 +1739,7 @@ Apply the critic's fixes and improve the story. Keep the same structure but addr
     return revised;
   }
 
-  async function generateOutfitAwareIllustrations(storyJson: any, order: any, openai: any): Promise<string[]> {
+  async function generateOutfitAwareIllustrations(storyJson: any, order: any, openai: OpenAI): Promise<string[]> {
     console.log(`[LEGENDARY] Phase 4: Outfit-aware illustrations`);
     
     const illustPrompt = `${ILLUST_GUIDE}
@@ -1799,7 +1799,7 @@ Create illustration briefs that match each chapter. Outfits must reflect the sce
     try {
       console.log(`[LEGENDARY] Starting legendary generation pipeline for order ${order.id}`);
       
-      const openai = createOpenAI();
+      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
       
       // Import enhanced quality and model routing modules  
       const { buildVisualDescriptor, validateStoryQuality } = await import('../lib/quality');

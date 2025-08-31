@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { Progress } from "@/components/ui/progress";
 import SEOHead from "@/components/seo-head";
 import { 
   BookOpen, 
@@ -23,7 +24,10 @@ import {
   Palette,
   Volume2,
   FileImage,
-  ArrowLeft
+  ArrowLeft,
+  Sparkles,
+  Wand2,
+  Zap
 } from "lucide-react";
 import { Link } from "wouter";
 import { ShareStoryDialog } from "@/components/share-story-dialog";
@@ -65,11 +69,54 @@ export default function StoryOutput() {
   const [rewriteDialogOpen, setRewriteDialogOpen] = useState(false);
   const [rewriteInstructions, setRewriteInstructions] = useState("");
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [progress, setProgress] = useState(0);
+  const [progressMessage, setProgressMessage] = useState("Initializing story generation...");
 
-  // Fetch story order details
+  // Enhanced progress tracking
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    
+    if (order?.status === 'generating') {
+      // Simulate progress during generation
+      interval = setInterval(() => {
+        setProgress((prev) => {
+          const newProgress = Math.min(prev + Math.random() * 3, 95);
+          
+          // Update progress messages
+          if (newProgress < 20) {
+            setProgressMessage("🎭 Crafting your personalized story...");
+          } else if (newProgress < 40) {
+            setProgressMessage("✨ Adding magical touches and character details...");
+          } else if (newProgress < 60) {
+            setProgressMessage("🎨 Creating beautiful illustrations...");
+          } else if (newProgress < 80) {
+            setProgressMessage("📖 Polishing the final story...");
+          } else {
+            setProgressMessage("🌟 Almost ready! Final touches...");
+          }
+          
+          return newProgress;
+        });
+      }, 800);
+    } else if (order?.status === 'completed') {
+      setProgress(100);
+      setProgressMessage("✅ Story complete!");
+    }
+    
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [order?.status]);
+  
+  // Fetch story order details with auto-refresh for generating stories
   const { data: order, isLoading, error } = useQuery<StoryOrder>({
     queryKey: ['/api/story-orders', orderId],
     enabled: !!orderId,
+    refetchInterval: (data) => {
+      // Auto-refresh every 3 seconds if story is still generating
+      return data?.status === 'generating' ? 3000 : false;
+    },
+    refetchIntervalInBackground: true,
   });
 
   // Fetch revision status
@@ -173,18 +220,78 @@ export default function StoryOutput() {
     return sceneTitles[index] || `Scene ${index + 1}`;
   };
 
-  if (isLoading) {
+  // Enhanced loading state with progress
+  if (isLoading || order?.status === 'generating') {
     return (
       <>
         <SEOHead 
-          title="Loading Story - Starlight Stories"
-          description="Loading your personalized bedtime story"
+          title="Creating Your Story - Bedtime by You"
+          description="Your personalized bedtime story is being crafted with love"
         />
         <div className="min-h-screen pt-20 pb-12">
           <div className="container mx-auto px-4">
-            <div className="text-center">
-              <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-4" />
-              <p className="text-white/80">Loading your story...</p>
+            <div className="max-w-2xl mx-auto">
+              <Card className="bg-gradient-to-br from-purple-900/30 to-pink-900/30 border-purple-500/50 backdrop-blur-sm">
+                <CardHeader className="text-center">
+                  <div className="flex justify-center mb-4">
+                    <div className="relative">
+                      <Wand2 className="w-12 h-12 text-purple-400 animate-pulse" />
+                      <Sparkles className="w-6 h-6 text-yellow-400 absolute -top-2 -right-2 animate-bounce" />
+                    </div>
+                  </div>
+                  <CardTitle className="text-2xl text-white mb-2">
+                    Creating Your Magical Story
+                  </CardTitle>
+                  <CardDescription className="text-purple-200">
+                    Our AI storytellers are crafting a personalized adventure just for {order?.childName || 'your child'}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="space-y-3">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-white/80">{progressMessage}</span>
+                      <span className="text-purple-300">{Math.round(progress)}%</span>
+                    </div>
+                    <Progress 
+                      value={progress} 
+                      className="w-full h-3 bg-white/10"
+                      data-testid="story-progress"
+                    />
+                  </div>
+                  
+                  <div className="grid grid-cols-3 gap-4 text-center">
+                    <div className="space-y-2">
+                      <div className={`w-8 h-8 mx-auto rounded-full flex items-center justify-center transition-all duration-500 ${
+                        progress > 0 ? 'bg-green-500 text-white' : 'bg-white/20 text-white/50'
+                      }`}>
+                        <Zap className="w-4 h-4" />
+                      </div>
+                      <p className="text-xs text-white/70">Story Creation</p>
+                    </div>
+                    <div className="space-y-2">
+                      <div className={`w-8 h-8 mx-auto rounded-full flex items-center justify-center transition-all duration-500 ${
+                        progress > 60 ? 'bg-green-500 text-white' : 'bg-white/20 text-white/50'
+                      }`}>
+                        <Palette className="w-4 h-4" />
+                      </div>
+                      <p className="text-xs text-white/70">Illustrations</p>
+                    </div>
+                    <div className="space-y-2">
+                      <div className={`w-8 h-8 mx-auto rounded-full flex items-center justify-center transition-all duration-500 ${
+                        progress >= 100 ? 'bg-green-500 text-white' : 'bg-white/20 text-white/50'
+                      }`}>
+                        <BookOpen className="w-4 h-4" />
+                      </div>
+                      <p className="text-xs text-white/70">Final Polish</p>
+                    </div>
+                  </div>
+                  
+                  <div className="text-center text-sm text-white/60">
+                    <p>This usually takes 1-2 minutes. Your story will appear automatically when ready!</p>
+                    <p className="mt-2 text-xs">✨ Using our new Legendary Story Engine for premium quality</p>
+                  </div>
+                </CardContent>
+              </Card>
             </div>
           </div>
         </div>
