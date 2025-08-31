@@ -1421,10 +1421,21 @@ Write with the quality of classic children's authors - every word should delight
         });
       }
 
-      // Start story generation (don't wait for completion)
-      generateStoryAsync(order);
+      // Queue story generation job
+      const { QueueService } = await import('./queue/queueService');
+      const jobId = await QueueService.enqueueStoryGeneration({
+        orderId: order.id,
+        storyOrder: order,
+        mode: 'generate'
+      });
+      
+      // Update order with job ID
+      await storage.updateStoryOrder(order.id, { 
+        queueJobId: jobId,
+        status: 'queued' 
+      });
 
-      res.json({ success: true, orderId: order.id });
+      res.json({ success: true, orderId: order.id, jobId });
     } catch (error: any) {
       console.error('Error submitting story form:', error);
       if (error.name === 'ZodError') {
@@ -2586,10 +2597,22 @@ To be continued...`;
         status: "processing"
       });
       
-      // Start rewrite process
-      rewriteStoryAsync({ ...order, rewriteInstructions });
+      // Queue story rewrite job
+      const { QueueService } = await import('./queue/queueService');
+      const jobId = await QueueService.enqueueStoryGeneration({
+        orderId: order.id,
+        storyOrder: { ...order, rewriteInstructions },
+        mode: 'rewrite',
+        rewriteInstructions
+      });
       
-      res.json({ success: true, message: "Story rewrite started" });
+      // Update order with job ID
+      await storage.updateStoryOrder(orderId, { 
+        rewriteQueueJobId: jobId,
+        status: 'queued' 
+      });
+      
+      res.json({ success: true, message: "Story rewrite started", jobId });
     } catch (error: any) {
       console.error('Error starting story rewrite:', error);
       res.status(500).json({ message: "Error starting rewrite: " + error.message });
@@ -6293,16 +6316,70 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     });
   });
 
-  // Admin queue statistics endpoint  
-  app.get('/api/admin/queue-stats', async (req, res) => {
-    // Check admin authentication
-    const adminToken = req.headers['x-admin-token'] as string;
-    if (adminToken !== process.env.ADMIN_TOKEN) {
-      return res.status(401).json({ error: 'Unauthorized' });
+  // Admin queue statistics endpoint (BullMQ)
+  app.get('/api/admin/queue-stats', requireAdmin, async (req, res) => {
+    try {
+      const { QueueService } = await import('./queue/queueService');
+      const metrics = await QueueService.getQueueMetrics();
+      res.json(metrics);
+    } catch (error: any) {
+      console.error('Error fetching queue stats:', error);
+      res.status(500).json({ error: 'Failed to fetch queue statistics' });
     }
-    
-    const stats = imageQueue.getStats();
-    res.json(stats);
+  });
+  
+  // Admin endpoint to view job details
+  app.get('/api/admin/queue/job/:jobId', requireAdmin, async (req, res) => {
+    try {
+      const { jobId } = req.params;
+      const { QueueService } = await import('./queue/queueService');
+      const job = await QueueService.getJobStatus(jobId);
+      
+      if (!job) {
+        return res.status(404).json({ error: 'Job not found' });
+      }
+      
+      res.json(job);
+    } catch (error: any) {
+      console.error('Error fetching job:', error);
+      res.status(500).json({ error: 'Failed to fetch job details' });
+    }
+  });
+  
+  // Admin endpoint to pause/resume queue
+  app.post('/api/admin/queue/pause', requireAdmin, async (req, res) => {
+    try {
+      const { QueueService } = await import('./queue/queueService');
+      await QueueService.pauseQueue();
+      res.json({ message: 'Queue paused successfully' });
+    } catch (error: any) {
+      console.error('Error pausing queue:', error);
+      res.status(500).json({ error: 'Failed to pause queue' });
+    }
+  });
+  
+  app.post('/api/admin/queue/resume', requireAdmin, async (req, res) => {
+    try {
+      const { QueueService } = await import('./queue/queueService');
+      await QueueService.resumeQueue();
+      res.json({ message: 'Queue resumed successfully' });
+    } catch (error: any) {
+      console.error('Error resuming queue:', error);
+      res.status(500).json({ error: 'Failed to resume queue' });
+    }
+  });
+  
+  // Admin endpoint to clean old completed jobs
+  app.post('/api/admin/queue/clean', requireAdmin, async (req, res) => {
+    try {
+      const { grace = 3600000 } = req.body; // Default 1 hour
+      const { QueueService } = await import('./queue/queueService');
+      await QueueService.cleanQueue(grace);
+      res.json({ message: 'Queue cleaned successfully' });
+    } catch (error: any) {
+      console.error('Error cleaning queue:', error);
+      res.status(500).json({ error: 'Failed to clean queue' });
+    }
   });
 
   // Debug route to check BASE_URL resolution

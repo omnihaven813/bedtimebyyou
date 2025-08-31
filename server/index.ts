@@ -6,6 +6,7 @@ import { setupVite, serveStatic, log } from "./vite";
 import { initEmail } from "../lib/email";
 import stripe from "../lib/stripe";
 import type Stripe from 'stripe';
+import { startWorkers } from "./worker";
 
 // Startup sanity check for Stripe configuration
 if (!process.env.STRIPE_SECRET_KEY?.startsWith("sk_")) {
@@ -77,6 +78,16 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Check if we should run in worker mode
+  if (process.env.WORKER === '1' || process.env.WORKER === 'true') {
+    console.log('🔧 Starting in WORKER mode...');
+    await startWorkers();
+    return; // Don't start web server in worker mode
+  }
+  
+  // Normal web server mode
+  console.log('🌐 Starting in WEB mode...');
+  
   // Initialize email service
   initEmail();
   
