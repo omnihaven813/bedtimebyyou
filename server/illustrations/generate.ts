@@ -30,13 +30,20 @@ async function genSDImage(prompt: {positive:string, negative:string, seed:number
   return `https://placehold.co/1024x1024?text=${label}`;
 }
 
-export async function generateIllustrations(finalStoryJson: any, briefs: any[]) {
+export async function generateIllustrations(finalStoryJson: any, briefs: any[], spec?: any) {
   const sheet = buildCharacterSheet(finalStoryJson);
   const urls: string[] = [];
   
+  // Get the character intro from the story JSON
+  const intro = finalStoryJson?.character_intro || {};
+  
+  // Use spec from params or extract from finalStoryJson
+  const finalSpec = spec || finalStoryJson?.spec || {};
+  
   for (const brief of briefs) {
     try {
-      const p = scenePrompt(brief, sheet, brief.outfit);
+      // Pass spec, intro, and outfit_override if present
+      const p = scenePrompt(brief, sheet, finalSpec, intro, brief.outfit_override || brief.outfit);
       const url = backend === "sd" ? await genSDImage(p) : await genOpenAIImage(p);
       urls.push(url);
     } catch (error) {

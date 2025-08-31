@@ -42,12 +42,14 @@ All scenes must feature the same consistent child character.
 
 Rules:
 - Use character_intro (name, age, outfit, favorite_items) for appearance.
-- Outfit stays consistent unless STORY_JSON explicitly changes it.
+- Outfit MUST match character_intro.signature_outfit unless the chapter text explicitly changes clothes.
 - Each scene prompt must mention the same hair color, eye color, and outfit details.
 - Shot type: medium or wide unless close-up adds drama.
 - Style: Pixar-inspired, bedtime palette, soft rim light, expressive eyes.
-- Negative: blurry, text artifacts, extra limbs, inconsistent character, distorted face.
+- One single frame (no collage). No text labels or color-swatch panels.
+- Negative: blurry, text artifacts, extra limbs, inconsistent character, distorted face, collage, mood board, grid.
+- Return briefs with outfit_override ONLY when the story explicitly changes clothes.
 
 STRICT JSON:
-[{ "scene": string, "outfit": string, "setting": string, "shot": string, "style": string, "negative": string }]
+[{ "scene": string, "outfit": string, "setting": string, "shot": string, "style": string, "negative": string, "outfit_override": string? }]
 `;

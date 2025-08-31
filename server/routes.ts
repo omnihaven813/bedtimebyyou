@@ -1834,11 +1834,16 @@ Create illustration briefs that match each chapter. Outfits must reflect the sce
           },
           story: {
             type: order.storyType || 'adventure'
-          }
+          },
+          skinTone: order.skinTone,
+          hairColor: order.hairColor,
+          hairStyle: order.hairStyle,
+          eyeColor: order.eyeColor
         }
       };
       
-      const { urls, sheet } = await generateIllustrations(storyData, briefs);
+      // Pass the story JSON, briefs, and spec to ensure consistency
+      const { urls, sheet } = await generateIllustrations(storyJson, briefs, storyData.spec);
       console.log(`[LEGENDARY] Generated ${urls.length} consistent Pixar-style images with character sheet: ${sheet.name}`);
       return urls;
       
@@ -1852,7 +1857,19 @@ Create illustration briefs that match each chapter. Outfits must reflect the sce
         try {
           console.log(`[LEGENDARY] Generating legacy image ${i + 1}: ${brief.scene}`);
           
-          const imagePrompt = `Pixar-inspired children's book illustration. ${order.childName}, age ${order.age}, ${order.visualDescriptor || 'delightful child'}, wearing ${brief.outfit}. ${brief.scene}. ${brief.setting}. ${brief.shot} shot. Consistent character across scenes. ${brief.negative ? `Avoid: ${brief.negative}` : ''}`;
+          // Import character fingerprint for legacy fallback
+          const { characterFingerprint } = await import('./illustrations/consistency');
+          const spec = {
+            child: { name: order.childName, age: order.age },
+            skinTone: order.skinTone,
+            hairColor: order.hairColor,
+            hairStyle: order.hairStyle,
+            eyeColor: order.eyeColor
+          };
+          const intro = storyJson?.character_intro || {};
+          const fingerprint = characterFingerprint(spec, intro);
+          
+          const imagePrompt = `Single cinematic frame. One child only. ${fingerprint} Pixar-inspired children's book illustration. ${brief.scene}. ${brief.setting}. ${brief.shot} shot. Current outfit: ${brief.outfit}. Avoid: ${brief.negative || 'blurry, text, watermarks'}, collage, mood board, grid, reference sheet, color swatches, inset frames, UI text, labels, watermarks, multiple panels, split screen.`;
           
           const imageResponse = await openai.images.generate({
             model: "dall-e-3",

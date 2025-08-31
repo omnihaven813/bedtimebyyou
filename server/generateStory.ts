@@ -5,6 +5,7 @@ import { buildVisualDescriptor } from '../lib/quality';
 import { compileImagePrompt, generateSceneSnippet, loadImageRoles } from '../lib/image_generation';
 import { costTracker } from './costTracker';
 import { STORY_SYSTEM, ILLUST_GUIDE } from './llm/prompts';
+import { characterFingerprint } from './illustrations/consistency';
 
 /**
  * Generate story content and images for a story order
@@ -103,13 +104,27 @@ Target Length: 4-6 chapters, 600-800 words total
     // Use consistent style seed for character consistency
     const styleSeed = Math.abs(hashCode(storyOrder.childName + orderId)) % 1000000;
     
+    // Build spec object for character fingerprint
+    const spec = {
+      child: {
+        name: storyOrder.childName,
+        age: storyOrder.age
+      },
+      skinTone: storyOrder.skinTone,
+      hairColor: storyOrder.hairColor,
+      hairStyle: storyOrder.hairStyle,
+      eyeColor: storyOrder.eyeColor,
+      interests: storyOrder.interests || [],
+      baseOutfit: storyJson.character_intro?.signature_outfit
+    };
+    
     // Generate images for each illustration brief
     for (let i = 0; i < illustrationBriefs.length; i++) {
       const brief = illustrationBriefs[i];
       
       // Build enhanced prompt with character consistency
       const characterDetails = storyJson.character_intro;
-      const enhancedPrompt = buildScenePrompt(brief, characterDetails, visualDescriptor, styleSeed);
+      const enhancedPrompt = buildScenePrompt(brief, characterDetails, visualDescriptor, styleSeed, spec);
       
       console.log(`[LEGENDARY] Generating scene ${i + 1}: ${brief.scene.substring(0, 50)}...`);
       
@@ -283,29 +298,39 @@ function formatStoryWithCharacterIntro(storyJson: any): string {
 }
 
 /**
- * Build scene-specific prompt with character consistency
+ * Build scene-specific prompt with character consistency using fingerprint
  */
-function buildScenePrompt(brief: any, characterIntro: any, visualDescriptor: string, styleSeed: number): string {
-  const outfit = brief.outfit || characterIntro.signature_outfit || 'their favorite outfit';
+function buildScenePrompt(brief: any, characterIntro: any, visualDescriptor: string, styleSeed: number, spec?: any): string {
+  // Get the character fingerprint for absolute consistency
+  const fingerprint = characterFingerprint(spec || {}, characterIntro || {});
+  
+  // Only use outfit_override if explicitly provided
+  const outfit = brief.outfit_override || brief.outfit || characterIntro.signature_outfit || 'their favorite outfit';
   const setting = brief.setting || 'magical adventure setting';
   const shot = brief.shot || 'medium shot';
   
-  return `${brief.scene}. 
+  // Enhanced negative prompts to block collages/moodboards
+  const negativePrompts = brief.negative || 
+    "blurry, text artifacts, extra limbs, inconsistent character, distorted face, scary elements, " +
+    "collage, mood board, grid, reference sheet, color swatches, inset frames, UI text, labels, watermarks, " +
+    "multiple panels, split screen, comparison chart, style guide, character sheet";
+  
+  return `Single cinematic frame. One child only. Same face and proportions across all scenes.
 
-CHARACTER CONSISTENCY REQUIREMENTS:
-- Child: ${characterIntro.name}, age ${characterIntro.age}
-- Visual appearance: ${visualDescriptor}
-- Outfit: ${outfit}
-- Hair, eyes, and facial features must match exactly across all images
-- Favorite items: ${characterIntro.favorite_items?.join(', ') || 'adventure gear'}
+${fingerprint}
 
-SCENE DETAILS:
+${brief.scene}. 
+
+CURRENT SCENE:
+- Outfit for this scene: ${outfit}
 - Setting: ${setting}
 - Shot type: ${shot}
 - Style: Pixar-inspired, bedtime palette, soft rim lighting, expressive eyes
 - Style seed: ${styleSeed} (for character consistency)
 
-NEGATIVE PROMPTS: blurry, text artifacts, extra limbs, inconsistent character, distorted face, scary elements
+CHARACTER MUST MATCH: ${fingerprint}
+
+NEGATIVE PROMPTS: ${negativePrompts}
 
 Create a warm, magical illustration that maintains perfect character consistency.`;
 }
