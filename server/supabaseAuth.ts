@@ -9,11 +9,20 @@ import { eq } from 'drizzle-orm';
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  console.warn('Supabase not configured - running without auth provider integration');
+// Validate Supabase URL format
+function isValidSupabaseUrl(url: string): boolean {
+  try {
+    return url.startsWith('https://') && url.includes('.supabase.co');
+  } catch {
+    return false;
+  }
 }
 
-export const supabase = supabaseUrl && supabaseAnonKey 
+if (!supabaseUrl || !supabaseAnonKey || !isValidSupabaseUrl(supabaseUrl)) {
+  console.warn('Supabase not configured or invalid URL - running without auth provider integration');
+}
+
+export const supabase = supabaseUrl && supabaseAnonKey && isValidSupabaseUrl(supabaseUrl)
   ? createClient(supabaseUrl, supabaseAnonKey)
   : null;
 

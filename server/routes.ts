@@ -892,8 +892,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Step 1b: Analyze the uploaded photo using GPT-4o Vision with privacy-aware approach
+      const { getTextModelFor } = await import('../lib/model_routing');
+      const visionModel = getTextModelFor('paid_oneoff'); // Use premium model for photo analysis
       const analysisResponse = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: visionModel.includes('gpt-5') ? 'gpt-4o' : visionModel, // GPT-5 doesn't support vision yet
         messages: [
           {
             role: "user",
@@ -1745,12 +1747,11 @@ ${storySpec}
 
 Generate a high-quality bedtime story following the STORY_SPEC exactly. Return STRICT JSON only.`;
 
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
-      messages: [{ role: "user", content: draftPrompt }],
-      response_format: { type: "json_object" },
-      temperature: 0.8,
-    });
+    const { getTextModelFor } = await import('../lib/model_routing');
+    const model = getTextModelFor('paid_oneoff');
+    const params = createOpenAIParams(model, [{ role: "user", content: draftPrompt }], 2000, 0.8);
+    params.response_format = { type: "json_object" };
+    const response = await openai.chat.completions.create(params);
 
     const draft = JSON.parse(response.choices[0]?.message?.content || "{}");
     console.log(`[LEGENDARY] Draft generated: ${draft.word_count} words, ${draft.chapters?.length} chapters`);
@@ -1767,12 +1768,11 @@ ${JSON.stringify(draft, null, 2)}
 
 Evaluate and score this children's bedtime story draft. Return STRICT JSON only.`;
 
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o", 
-      messages: [{ role: "user", content: criticPrompt }],
-      response_format: { type: "json_object" },
-      temperature: 0.3,
-    });
+    const { getTextModelFor } = await import('../lib/model_routing');
+    const model = getTextModelFor('paid_oneoff');
+    const params = createOpenAIParams(model, [{ role: "user", content: criticPrompt }], 1000, 0.3);
+    params.response_format = { type: "json_object" };
+    const response = await openai.chat.completions.create(params);
 
     const criticism = JSON.parse(response.choices[0]?.message?.content || "{}");
     console.log(`[LEGENDARY] Critic score: ${criticism.score}/100`);
@@ -1796,12 +1796,11 @@ Required Fixes: ${criticism.fixes?.join('; ')}
 
 Apply the critic's fixes and improve the story. Keep the same structure but address all issues. Return STRICT JSON only.`;
 
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
-      messages: [{ role: "user", content: revisionPrompt }],
-      response_format: { type: "json_object" },
-      temperature: 0.7,
-    });
+    const { getTextModelFor } = await import('../lib/model_routing');
+    const model = getTextModelFor('paid_oneoff');
+    const params = createOpenAIParams(model, [{ role: "user", content: revisionPrompt }], 2000, 0.7);
+    params.response_format = { type: "json_object" };
+    const response = await openai.chat.completions.create(params);
 
     const revised = JSON.parse(response.choices[0]?.message?.content || "{}");
     console.log(`[LEGENDARY] Story revised: ${revised.word_count} words`);
@@ -1821,12 +1820,11 @@ CHARACTER: ${order.childName}, age ${order.age}, ${order.visualDescriptor || 'de
 
 Create illustration briefs that match each chapter. Outfits must reflect the scene context. Return STRICT JSON only as an array.`;
 
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
-      messages: [{ role: "user", content: illustPrompt }],
-      response_format: { type: "json_object" },
-      temperature: 0.6,
-    });
+    const { getTextModelFor } = await import('../lib/model_routing');
+    const model = getTextModelFor('paid_oneoff');
+    const params = createOpenAIParams(model, [{ role: "user", content: illustPrompt }], 1500, 0.6);
+    params.response_format = { type: "json_object" };
+    const response = await openai.chat.completions.create(params);
 
     let briefs;
     try {
@@ -3380,8 +3378,10 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       // Try GPT-4V analysis if available
       if (process.env.OPENAI_API_KEY) {
         try {
+          const { getTextModelFor } = await import('../lib/model_routing');
+          const visionModel = getTextModelFor('paid_oneoff');
           const analysisResponse = await openai.chat.completions.create({
-            model: "gpt-4o",
+            model: visionModel.includes('gpt-5') ? 'gpt-4o' : visionModel, // GPT-5 doesn't support vision yet
             messages: [
               {
                 role: "system",
