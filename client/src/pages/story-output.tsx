@@ -72,7 +72,18 @@ export default function StoryOutput() {
   const [progress, setProgress] = useState(0);
   const [progressMessage, setProgressMessage] = useState("Initializing story generation...");
 
-  // Enhanced progress tracking
+  // Fetch story order details with auto-refresh for generating stories
+  const { data: order, isLoading, error } = useQuery<StoryOrder>({
+    queryKey: ['/api/story-orders', orderId],
+    enabled: !!orderId,
+    refetchInterval: (data) => {
+      // Auto-refresh every 3 seconds if story is still generating
+      return data?.status === 'generating' ? 3000 : false;
+    },
+    refetchIntervalInBackground: true,
+  });
+
+  // Enhanced progress tracking (moved after order is defined)
   useEffect(() => {
     let interval: NodeJS.Timeout;
     
@@ -107,17 +118,6 @@ export default function StoryOutput() {
       if (interval) clearInterval(interval);
     };
   }, [order?.status]);
-  
-  // Fetch story order details with auto-refresh for generating stories
-  const { data: order, isLoading, error } = useQuery<StoryOrder>({
-    queryKey: ['/api/story-orders', orderId],
-    enabled: !!orderId,
-    refetchInterval: (data) => {
-      // Auto-refresh every 3 seconds if story is still generating
-      return data?.status === 'generating' ? 3000 : false;
-    },
-    refetchIntervalInBackground: true,
-  });
 
   // Fetch revision status
   const { data: revisionStatus } = useQuery({
