@@ -1807,8 +1807,9 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
       let illustrationPages: string[] = [];
       
       // Generate multi-page illustrations (now standard for all premium stories)
-      console.log(`[DEBUG] Checking if order has illustration: ${order.hasIllustration}`);
-      if (order.hasIllustration) {
+      const shouldGenerateImages = order.hasIllustration || order.totalAmount > 0; // Generate for all paid stories
+      console.log(`[DEBUG] Should generate images: ${shouldGenerateImages} (hasIllustration: ${order.hasIllustration}, totalAmount: ${order.totalAmount})`);
+      if (shouldGenerateImages) {
         try {
           console.log(`[IMAGE GEN] Starting multi-page illustrations for order ${order.id}`);
           
