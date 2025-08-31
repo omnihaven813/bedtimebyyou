@@ -230,6 +230,8 @@ export const characterDescriptors = pgTable("character_descriptors", {
 
 export const storyOrders = pgTable("story_orders", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id), // Supabase user linkage
+  email: text("email"), // For backwards compatibility with email-based access
   stripeSessionId: text("stripe_session_id").notNull().unique(),
   childName: text("child_name").notNull(),
   age: integer("age").notNull(),
@@ -324,6 +326,7 @@ import { relations } from "drizzle-orm";
 export const usersRelations = relations(users, ({ many }) => ({
   orders: many(orders),
   subscriptions: many(subscriptions),
+  storyOrders: many(storyOrders),
 }));
 
 export const ordersRelations = relations(orders, ({ one }) => ({
@@ -353,6 +356,10 @@ export const generationJobsRelations = relations(generationJobs, ({ one }) => ({
   order: one(orders, { fields: [generationJobs.orderId], references: [orders.id] }),
   series: one(series, { fields: [generationJobs.seriesId], references: [series.id] }),
   episode: one(episodes, { fields: [generationJobs.episodeId], references: [episodes.id] }),
+}));
+
+export const storyOrdersRelations = relations(storyOrders, ({ one }) => ({
+  user: one(users, { fields: [storyOrders.userId], references: [users.id] }),
 }));
 
 // Updated insert schemas for webhook-based auth

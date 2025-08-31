@@ -35,9 +35,10 @@ import AdminAvatarAB from "@/pages/admin/avatar-ab";
 import AdminImagePrompt from "@/pages/admin/image-prompt";
 import AdminCosts from "@/pages/admin/costs";
 import CreateStoryOnetime from "@/pages/create-story-onetime";
+import Library from "@/pages/library";
 import ProgressStepper from "@/components/progress-stepper";
 import Navigation from "@/components/navigation";
-import { AuthProvider } from "@/components/auth-provider";
+import { AuthProvider } from "@/contexts/AuthContext";
 import { useLocation } from "wouter";
 
 function Router() {
@@ -70,6 +71,7 @@ function Router() {
           <Route path="/story-wizard" component={StoryWizard} />
           <Route path="/payment-confirmation" component={PaymentConfirmation} />
           <Route path="/account" component={Account} />
+          <Route path="/library" component={Library} />
           <Route path="/subscription-account" component={SubscriptionAccount} />
           <Route path="/create-story" component={UnlimitedStories} />
           <Route path="/create-story-onetime" component={CreateStoryOnetime} />

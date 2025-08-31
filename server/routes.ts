@@ -20,6 +20,7 @@ import {
   verifySupabaseUser,
   upsertUserWithAuth 
 } from './supabaseAuth';
+import { getUserFromBearer, isAuthEnabled } from './auth';
 import { addCredits, consumeOneCredit, getCredits } from './credits';
 import { BASE_URL } from "./config/baseUrl";
 import { 
@@ -492,10 +493,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get user auth status
-  app.get("/api/auth/me", (req, res) => {
-    // For payment-based access, we don't require traditional authentication
-    // Authentication is handled via valid Stripe session IDs
-    res.json({ user: null, isAuthenticated: false });
+  app.get("/api/auth/me", async (req, res) => {
+    try {
+      const user = await getUserFromBearer(req);
+      if (user) {
+        res.json({ user, isAuthenticated: true });
+      } else {
+        res.json({ user: null, isAuthenticated: false });
+      }
+    } catch (error) {
+      console.error('Error checking auth status:', error);
+      res.json({ user: null, isAuthenticated: false });
+    }
   });
 
   app.post("/api/auth/logout", (req, res) => {
@@ -506,6 +515,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         res.json({ message: "Logged out successfully" });
       }
     });
+  });
+
+  // Library endpoint - get user's stories
+  app.get("/api/library", async (req, res) => {
+    try {
+      const user = await getUserFromBearer(req);
+      if (!user) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const stories = await storage.getStoriesByUserId(user.id);
+      res.json({ stories });
+    } catch (error) {
+      console.error('Error fetching library:', error);
+      res.status(500).json({ error: "Failed to fetch library" });
+    }
   });
   
   // Voice cloning endpoints
@@ -5189,6 +5214,19 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         return res.status(404).json({ error: "not_found" });
       }
       
+      // Check authentication and ownership
+      if (isAuthEnabled()) {
+        const user = await getUserFromBearer(req);
+        if (!user) {
+          return res.status(401).json({ error: "Authentication required" });
+        }
+        
+        // Verify story ownership
+        if (order.userId !== user.id) {
+          return res.status(403).json({ error: "Access denied" });
+        }
+      }
+      
       // Map status to progress percentage
       const PROGRESS_MAP: Record<string, number> = {
         "generating": 10,
@@ -5226,11 +5264,23 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         return res.status(404).json({ error: "Story not found" });
       }
       
-      // Check if story belongs to current user (if session exists)
-      const customerId = req.session?.customerId;
-      if (customerId && order.customerId !== customerId) {
-        // Allow access for now but log it
-        console.log(`Different customer accessing story: ${customerId} vs ${order.customerId}`);
+      // Check authentication and ownership
+      if (isAuthEnabled()) {
+        const user = await getUserFromBearer(req);
+        if (!user) {
+          return res.status(401).json({ error: "Authentication required" });
+        }
+        
+        // Verify story ownership
+        if (order.userId !== user.id) {
+          return res.status(403).json({ error: "Access denied" });
+        }
+      } else {
+        // Fallback to session-based access for backwards compatibility
+        const customerId = req.session?.customerId;
+        if (customerId && order.customerId !== customerId) {
+          console.log(`Different customer accessing story: ${customerId} vs ${order.customerId}`);
+        }
       }
       
       res.json(order);
@@ -5262,6 +5312,12 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       return res.status(402).json({ error: "Unable to use credit. Please try again." });
     }
 
+    // Get user info if authentication is enabled
+    let user = null;
+    if (isAuthEnabled()) {
+      user = await getUserFromBearer(req);
+    }
+
     try {
       // Create the story order
       const orderId = 'story_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
@@ -5288,6 +5344,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         id: orderId,
         stripeSessionId: 'direct_' + Date.now(), // Session ID for direct creation
         customerId,
+        userId: user?.id, // Attach user ID if authenticated
+        email: user?.email, // Attach user email if authenticated
         childName,
         age,
         interests,

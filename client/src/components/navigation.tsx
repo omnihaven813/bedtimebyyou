@@ -1,8 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/components/auth-provider";
-import { LoginModal } from "@/components/login-modal";
+import { useAuth } from "@/contexts/AuthContext";
 import { BillingPortalButton } from "@/components/billing-portal-button";
 import { 
   NavigationMenu,
@@ -17,8 +16,7 @@ import { Menu, User, LogOut, BookOpen, Sparkles, Crown, Trophy } from "lucide-re
 
 export default function Navigation() {
   const [location, setLocation] = useLocation();
-  const { user, logout } = useAuth();
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const { user, signOut, isAuthenticated, authEnabled } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSubscribed, setIsSubscribed] = useState(false);
 
@@ -37,10 +35,10 @@ export default function Navigation() {
   }, []);
 
   const handleAuthAction = () => {
-    if (user) {
-      logout();
+    if (isAuthenticated) {
+      signOut();
     } else {
-      setIsLoginModalOpen(true);
+      setLocation("/library");
     }
   };
 
@@ -71,6 +69,17 @@ export default function Navigation() {
                     </NavigationMenuTrigger>
                     <NavigationMenuContent>
                       <div className="grid w-[400px] gap-3 p-4">
+                        <NavigationMenuLink asChild>
+                          <Link
+                            href="/library"
+                            className="block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground"
+                          >
+                            <div className="text-sm font-medium leading-none">My Library</div>
+                            <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
+                              View your personalized bedtime stories
+                            </p>
+                          </Link>
+                        </NavigationMenuLink>
                         <NavigationMenuLink asChild>
                           <Link
                             href="/collections"
@@ -205,6 +214,13 @@ export default function Navigation() {
                       <h3 className="text-white font-medium">Stories</h3>
                       <div className="space-y-3 ml-4">
                         <Link
+                          href="/library"
+                          className="block text-white/80 hover:text-purple-300 transition-colors"
+                          onClick={() => setIsMobileMenuOpen(false)}
+                        >
+                          My Library
+                        </Link>
+                        <Link
                           href="/collections"
                           className="block text-white/80 hover:text-purple-300 transition-colors"
                           onClick={() => setIsMobileMenuOpen(false)}
@@ -277,11 +293,11 @@ export default function Navigation() {
                           handleAuthAction();
                           setIsMobileMenuOpen(false);
                         }}
-                        variant={user ? "outline" : "default"}
-                        className={`w-full ${user ? "border-white/20 text-white hover:bg-white/10" : "btn-primary"}`}
-                        data-testid={user ? "button-logout-mobile" : "button-login-mobile"}
+                        variant={isAuthenticated ? "outline" : "default"}
+                        className={`w-full ${isAuthenticated ? "border-white/20 text-white hover:bg-white/10" : "btn-primary"}`}
+                        data-testid={isAuthenticated ? "button-logout-mobile" : "button-login-mobile"}
                       >
-                        {user ? (
+                        {isAuthenticated ? (
                           <>
                             <LogOut className="w-4 h-4 mr-2" />
                             Logout
@@ -302,10 +318,6 @@ export default function Navigation() {
         </div>
       </nav>
 
-      <LoginModal 
-        isOpen={isLoginModalOpen} 
-        onClose={() => setIsLoginModalOpen(false)} 
-      />
     </>
   );
 }

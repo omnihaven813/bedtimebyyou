@@ -67,6 +67,10 @@ export interface IStorage {
   updateStoryOrder(id: string, updates: Partial<StoryOrder>): Promise<StoryOrder>;
   updateStorySharing(id: string): Promise<void>;
   
+  // User-based story access methods
+  getStoriesByUserId(userId: string): Promise<StoryOrder[]>;
+  getUserStoryOrder(storyId: string, userId: string): Promise<StoryOrder | undefined>;
+  
   // Free trial tracking methods
   getFreeTrialAttemptsByEmail(email: string): Promise<FreeTrialAttempt | undefined>;
   incrementFreeTrialAttempt(email: string, ipAddress?: string, trialId?: string): Promise<FreeTrialAttempt>;
@@ -317,6 +321,22 @@ export class DatabaseStorage implements IStorage {
         lastSharedAt: new Date()
       })
       .where(eq(storyOrders.id, id));
+  }
+
+  // User-based story access methods
+  async getStoriesByUserId(userId: string): Promise<StoryOrder[]> {
+    return await db.select().from(storyOrders)
+      .where(eq(storyOrders.userId, userId))
+      .orderBy(desc(storyOrders.createdAt));
+  }
+
+  async getUserStoryOrder(storyId: string, userId: string): Promise<StoryOrder | undefined> {
+    const [order] = await db.select().from(storyOrders)
+      .where(and(
+        eq(storyOrders.id, storyId),
+        eq(storyOrders.userId, userId)
+      ));
+    return order;
   }
 
   // Legacy methods that need basic implementations

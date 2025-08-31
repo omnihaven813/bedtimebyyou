@@ -1,0 +1,145 @@
+One copy-paste Agent prompt — Add login + “My Library” (Supabase Auth, minimal changes)
+
+Goal: Add user accounts with Supabase Auth (email magic link + Google/Apple), show a My Library page listing a user’s stories, and guard story access to the owner. Keep existing Stripe/paywall flow and SQLite stories for now; just add user linkage.
+
+0) Env
+
+Add these App Secrets:
+
+SUPABASE_URL=<your supabase project url>
+SUPABASE_ANON_KEY=<your anon public key>
+AUTH_ENABLED=true
+
+
+(We’ll keep the app working if AUTH_ENABLED is false.)
+
+1) Install deps
+
+Server: @supabase/supabase-js
+
+Web: reuse the same package via ESM
+
+2) Server auth helper
+
+Create server/auth.ts:
+
+import { createClient } from "@supabase/supabase-js";
+export const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!);
+
+export type AuthUser = { id: string; email: string | null };
+
+export async function getUserFromBearer(req): Promise<AuthUser | null> {
+  // Expect 'Authorization: Bearer <access_token>' from Supabase client
+  const hdr = req.headers?.authorization || "";
+  const token = hdr.startsWith("Bearer ") ? hdr.slice(7) : "";
+  if (!token) return null;
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data?.user) return null;
+  return { id: data.user.id, email: data.user.email ?? null };
+}
+
+3) Story table linkage (SQLite)
+
+ALTER your existing stories table to add:
+
+user_id TEXT (Supabase user id)
+
+email TEXT
+
+import { db } from "./server/db";
+try {
+  db.exec(`ALTER TABLE stories ADD COLUMN user_id TEXT`);
+  db.exec(`ALTER TABLE stories ADD COLUMN email TEXT`);
+} catch {}
+
+4) Attach user on create (and require login if AUTH_ENABLED)
+
+In POST /api/story/create:
+
+If AUTH_ENABLED, require Authorization: Bearer <access_token> from the browser and call getUserFromBearer(req).
+
+If user present, set user_id + email on the new row.
+
+If subscribed (Stripe) but not logged in, respond 401 with { loginRequired:true }.
+
+Keep fallback path for now if AUTH_ENABLED=false.
+
+5) Ownership guard
+
+For GET /api/story/:id and /api/story/:id/status and /api/story/:id/pdf:
+
+If AUTH_ENABLED, verify the requester is the owner:
+
+const user = await getUserFromBearer(req);
+if (!user || row.user_id && row.user_id !== user.id) return res.status(403).json({ error: "forbidden" });
+
+
+If the row has user_id null (older stories), allow access if email matches the logged-in user’s email. Else forbid.
+
+6) My Library page
+
+Create public/library.html (match your site shell). It should:
+
+On load, use Supabase JS to ensure the user is signed in; if not, show Login.
+
+Call GET /api/library with Authorization: Bearer <access_token>.
+
+Render a grid of cards: title, created date, “View”, “Download PDF”, “Revise”.
+
+Add server route:
+
+app.get("/api/library", async (req,res) => {
+  if (process.env.AUTH_ENABLED !== "true") return res.json({ items: [] });
+  const user = await getUserFromBearer(req);
+  if (!user) return res.status(401).json({ error: "unauthorized" });
+  const rows = db.prepare(`SELECT id, created_at, output_json FROM stories WHERE user_id = ? ORDER BY id DESC`).all(user.id);
+  const items = rows.map(r => {
+    let title = "Untitled"; try { title = JSON.parse(r.output_json||"{}").title || title; } catch {}
+    return { id: r.id, title, created_at: r.created_at, view: `/story/${r.id}`, pdf: `/api/story/${r.id}/pdf` };
+  });
+  res.json({ items });
+});
+
+7) Front-end auth (Supabase client)
+
+Add to your global script or library page:
+
+<script type="module">
+  import { createClient } from "https://esm.sh/@supabase/supabase-js";
+  const supabase = createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+  async function ensureSession() {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) { await supabase.auth.signInWithOtp({ email: prompt("Enter email for login link:") }); alert("Check your email for the magic link."); }
+    return session?.access_token || null;
+  }
+  window.fetchLibrary = async function() {
+    const token = await ensureSession(); if (!token) return;
+    const r = await fetch("/api/library", { headers: { Authorization: "Bearer " + token }});
+    const j = await r.json(); /* render cards */
+  };
+</script>
+
+
+(You can swap magic link for Google/Apple easily later; this keeps it simple today.)
+
+8) Map Stripe customers to users (soft link)
+
+When /auth/callback finishes a purchase, if AUTH_ENABLED and a Supabase token cookie or header is present, set user_id + email on the story row created afterward.
+
+For older stories without user_id, during first login let the user “claim” stories by email: run a one-time update UPDATE stories SET user_id = ? WHERE email = ? AND user_id IS NULL.
+
+9) Routes
+
+Add a top-nav “My Library” link → /library.html.
+
+Keep /restore (billing email flow) as a fallback if someone buys before making an account.
+
+10) Acceptance
+
+User logs in with magic link → sees My Library grid with their stories.
+
+Clicking a card opens /story/:id (ownership enforced).
+
+New stories created while logged in attach to user_id automatically.
+
+Old stories can be claimed by email on first login.
