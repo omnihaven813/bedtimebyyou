@@ -82,10 +82,20 @@ export default function UnlimitedStories() {
       return response.json();
     },
     onSuccess: (result) => {
-      toast({
-        title: "Story Generation Started! ✨",
-        description: result.message || "Your unlimited story is being created!",
-      });
+      if (result.seriesId) {
+        // Monthly adventure series
+        toast({
+          title: "Monthly Adventure Series Started! 🌟",
+          description: `${result.message} Episode 1 is being created now!`,
+          duration: 6000,
+        });
+      } else {
+        // Regular story
+        toast({
+          title: "Story Generation Started! ✨",
+          description: result.message || "Your unlimited story is being created!",
+        });
+      }
       setLocation(`/story-output/${result.orderId}`);
     },
     onError: (error: any) => {
@@ -372,7 +382,7 @@ export default function UnlimitedStories() {
                         <SelectContent>
                           <SelectItem value="single">Single Adventure</SelectItem>
                           <SelectItem value="series">Series Episode</SelectItem>
-                          <SelectItem value="monthly">Ongoing Monthly Adventure</SelectItem>
+                          <SelectItem value="monthly">🌟 Monthly Adventure Series (10 episodes over 30 days)</SelectItem>
                           <SelectItem value="educational">Educational Story</SelectItem>
                           <SelectItem value="interactive">Interactive Story</SelectItem>
                         </SelectContent>

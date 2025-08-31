@@ -3296,6 +3296,72 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         return res.status(500).json({ error: "Failed to verify subscription" });
       }
 
+      // Handle special case for monthly adventure series
+      if (storyType === "monthly") {
+        // Create a 30-day adventure series
+        const seriesId = `monthly_adventure_${Date.now()}_${customerId}`;
+        
+        // Create the main story order for episode 1
+        const storyOrder = await storage.createStoryOrder({
+          stripeSessionId: `unlimited_${activeSubscription.id}_${Date.now()}`,
+          subscriptionId: activeSubscription.id,
+          customerId: customerId,
+          isUnlimitedSubscriber: true,
+          childName,
+          age: parseInt(age),
+          interests,
+          occasion: occasion || "monthly adventure series",
+          tone,
+          storyLength,
+          storyType: "series", // Convert to series type
+          seriesId: seriesId,
+          educationalTheme,
+          familyMembers,
+          culturalElements,
+          includeAudio,
+          voiceType,
+          hasIllustration: true,
+          storyCount: 1,
+          totalAmount: 0,
+        });
+
+        // Create adventure series with automatic episode scheduling
+        try {
+          await createAdventureSeries({
+            seriesId: seriesId,
+            customerId: customerId,
+            childName: childName,
+            age: parseInt(age),
+            interests: interests,
+            occasion: occasion || "monthly adventure series",
+            totalEpisodes: 10, // 10 episodes over 30 days
+            episodeSchedule: "every_3_days", // New episode every 3 days
+            seriesType: "monthly_adventure",
+            familyMembers: familyMembers,
+            educationalTheme: educationalTheme
+          });
+          
+          console.log(`Monthly adventure series created: ${seriesId}`);
+        } catch (seriesError) {
+          console.error('Error creating adventure series:', seriesError);
+          // Continue with single story creation as fallback
+        }
+
+        // Start generation of first episode
+        generateStoryAsync(storyOrder);
+        
+        res.json({ 
+          orderId: storyOrder.id,
+          seriesId: seriesId,
+          message: "Your monthly adventure series is starting! Episode 1 is being generated, with new episodes every 3 days.",
+          estimatedTime: "1-2 minutes",
+          totalEpisodes: 10,
+          nextEpisodeIn: "3 days"
+        });
+        return;
+      }
+
+      // Regular unlimited story creation
       const storyOrder = await storage.createStoryOrder({
         stripeSessionId: `unlimited_${activeSubscription.id}_${Date.now()}`,
         subscriptionId: activeSubscription.id,
@@ -5279,6 +5345,43 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
   
+  // Auto-generate scheduled episodes for monthly adventure series
+  app.post("/api/episodes/generate-scheduled", async (req, res) => {
+    try {
+      console.log("Checking for scheduled episodes to generate...");
+      
+      // This could be called by a cron job or webhook
+      // For now, we'll trigger it manually or via a scheduled task
+      const pendingEpisodes = await generatePendingEpisodes();
+      
+      res.json({ 
+        generated: pendingEpisodes.length,
+        message: `Generated ${pendingEpisodes.length} scheduled episodes`
+      });
+    } catch (error) {
+      console.error('Error generating scheduled episodes:', error);
+      res.status(500).json({ error: "Failed to generate scheduled episodes" });
+    }
+  });
+
+  // Get user's active adventure series
+  app.get("/api/series/my-adventures", async (req, res) => {
+    try {
+      const customerId = req.session?.customerId;
+      if (!customerId) {
+        return res.status(401).json({ error: "User not authenticated" });
+      }
+
+      // Get all active series for this customer
+      const activeSeries = await storage.getActiveSeriesForCustomer(customerId);
+      
+      res.json(activeSeries);
+    } catch (error) {
+      console.error('Error fetching user series:', error);
+      res.status(500).json({ error: "Failed to fetch series" });
+    }
+  });
+
   // **NEW EPISODIC ENDPOINTS**
   
   // Get today's episode
@@ -5463,7 +5566,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       // Decide destination
       if (s.mode === "subscription") {
         __LAST_CB = { when: Date.now(), session: s.id, mode: "subscription", customerId };
-        return res.redirect(`${BASE_URL}/create-story`);
+        return res.redirect(`${BASE_URL}/unlimited-stories`);
       }
 
       // One-time: grant credits based on purchased price IDs
