@@ -1,0 +1,55 @@
+import OpenAI from "openai";
+import { STORY_SYSTEM, STORY_CRITIC, ILLUST_GUIDE } from "./prompts";
+
+const ALLOWED = ["gpt-4o","gpt-4o-mini","gpt-4o-mini-2024-07-18"];
+const PRIMARY = (process.env.MODEL_TEXT_DEFAULT || "gpt-4o").trim();
+const FALLBACK = (process.env.MODEL_TEXT_FALLBACK || "gpt-4o-mini").trim();
+function pick(m?:string){ const x=(m||PRIMARY).trim(); return ALLOWED.includes(x)?x:PRIMARY; }
+const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+
+type Crit = { score:number; notes:string[]; fixes:string[] };
+const J = (s:string)=>{ try { return JSON.parse(s); } catch { return null; } };
+
+export async function draftStory(storySpec:any, modelPref?:string){
+  const model = pick(modelPref);
+  const messages = [
+    { role:"system", content: STORY_SYSTEM },
+    { role:"user",   content: "STORY_SPEC:\n"+JSON.stringify(storySpec) }
+  ];
+  const r = await client.chat.completions.create({ model, temperature:0.85, max_tokens:2000, messages });
+  const content = r.choices?.[0]?.message?.content?.trim() || "";
+  return { model, content, len: content.length };
+}
+
+export async function criticStory(draftJson:any){
+  const messages = [
+    { role:"system", content: STORY_CRITIC },
+    { role:"user",   content: "DRAFT_JSON:\n"+JSON.stringify(draftJson) }
+  ];
+  const r = await client.chat.completions.create({ model: pick("gpt-4o-mini"), temperature:0.2, max_tokens:800, messages });
+  const content = r.choices?.[0]?.message?.content?.trim() || "";
+  const parsed = J(content) as Crit | null;
+  return parsed || { score: 0, notes: ["critic parse failed"], fixes: ["Return strict JSON"] };
+}
+
+export async function reviseStory(draftJson:any, fixes:string[]){
+  const messages = [
+    { role:"system", content: STORY_SYSTEM },
+    { role:"user", content:
+      "REVISE the previous DRAFT_JSON applying these fixes without increasing words by >10%.\n" +
+      "Fixes:\n"+JSON.stringify(fixes)+"\n\nDRAFT_JSON:\n"+JSON.stringify(draftJson)
+    }
+  ];
+  const r = await client.chat.completions.create({ model: pick(), temperature:0.8, max_tokens:2000, messages });
+  return r.choices?.[0]?.message?.content?.trim() || "";
+}
+
+export async function makeIllustrationBriefs(finalJson:any){
+  const messages = [
+    { role:"system", content: ILLUST_GUIDE },
+    { role:"user", content: "STORY_JSON:\n"+JSON.stringify(finalJson) }
+  ];
+  const r = await client.chat.completions.create({ model: pick("gpt-4o-mini"), temperature:0.7, max_tokens:800, messages });
+  const content = r.choices?.[0]?.message?.content?.trim() || "";
+  return J(content) || [];
+}

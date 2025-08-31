@@ -1,0 +1,74 @@
+Put everything In a standalone .html file 
+
+IDEAS :
+coffin decor
+
+
+On the story creation page, when you select any of the narration previews, it causes the screen to try to advance. It’s almost like it’s defaulted to auto-submit, 
+
+After we press submit for the story it takes us to the next page, although there is a message temporarily that it can take a minute to load, that message disappears quickly and the user has to refresh in order to see the story results. Please choose the best practice for either showing the customer the story is being created ands please stand by, maybe like a unique progress bar or similar and then if possible, please have auto refresh so the story shows.   
+
+Professional Narrator is the only voice you can select that allows you to advance to the story delivery page 
+
+One idea we had was for the user to enter all the information for the story creation, then rather than seeing preview, we advance them to the next screen with a very cool/unique way of showing progress. I think we can also maybe mention that the reader will select narration on the next page on the story creation page and we can skip the actual preview or selection of the narration on the next page.  
+
+I also think we should give an example of the different narration options as a sample on the home page. Lets promote that our product has the narration option included with each story and for an extra fee, people can even clone their own voice as an optional narration option.   
+
+ Download pdf option for story isn’t working, not seeing the images when I refresh page but do notice the story populates after page refresh only though.  Images need to be present too. Please make a beautiful scene type of presentation like a story book. 
+
+Generate audio once presses just looks like its endlessly generating but if you manually refresh the screen, the audio player is there for user to play. Lets by default have the player there with options to have different narration voices via a drop down. Lets also promote the voice cloning feature for add-on. If customer already paid for this then of course have it as an option to clone or if voice has already been cloned this is where we would have it as an option to use as a narration voice option.  
+
+
+
+
+
+
+3) Swap pipeline in server/runStory.ts
+
+Replace its body to call the router:import { setStatus, setOutput, getStory } from "../server/db";
+import { draftStory, criticStory, reviseStory, makeIllustrationBriefs } from "../server/llm/generate";
+
+let __LAST_LLM:any = null;
+export function getLastLlmDiag(){ return __LAST_LLM; }
+
+export async function runStoryPipeline(storyId:number){
+  setStatus.run("running", storyId);
+  const row = getStory.get(storyId);
+  const spec = JSON.parse(row.spec_json);
+  try {
+    // Pass 1: draft
+   const d1 = await draftStory(spec, process.env.MODEL_TEXT_DEFAULT);
+    let story = JSON.parse(d1.content || "{}");
+    // If bad JSON, try fallback
+    if (!story?.title) {
+      const d2 = await draftStory(spec, process.env.MODEL_TEXT_FALLBACK);
+      story = JSON.parse(d2.content || "{}");
+      __LAST_LLM = { pass:"fallback-draft", len:d2.content?.length||0 };
+    }
+    // Critic + optional revise
+    const crit = await criticStory(story);
+    if (crit.score < 88) {
+      const rev = await reviseStory(story, crit.fixes || []);
+      const revised = JSON.parse(rev || "{}");
+      if (revised?.title) story = revised;
+      __LAST_LLM = { pass:"revised", score:crit.score, fixes:crit.fixes?.slice(0,5) };
+    } else {
+      __LAST_LLM = { pass:"accepted", score:crit.score };
+    }
+    // Illustration briefs (outfit-aware); keep placeholders until generator wired
+    const briefs = await makeIllustrationBriefs(story);
+    const placeholders = (briefs||[]).slice(0,3).map((b:any,i:number)=>
+      `https://placehold.co/1200x700?text=${encodeURIComponent(b?.scene||("Scene "+(i+1)))}`
+    );
+    setOutput.run(JSON.stringify(story), JSON.stringify(placeholders), storyId);
+  } catch (e:any) {
+    __LAST_LLM = { error: e?.message || String(e), debug: e?.debug };
+    setStatus.run("error", storyId);
+    throw e;
+  }
+}
+4) Add a tiny diag route
+
+In your Express app (same file as others):
+import { getLastLlmDiag } from "./server/runStory";
+app.get("/__llm/diag-last", (_req,res)=> res.json(getLastLlmDiag() || { msg:"no_llm_calls_yet" }));

@@ -55,6 +55,7 @@ import { generateStoryAsync } from './generateStory';
 import { eq } from 'drizzle-orm';
 import { createRateLimiter } from './rateLimiter';
 import { imageQueue } from './imageQueue';
+import { STORY_SYSTEM, STORY_CRITIC, ILLUST_GUIDE } from './llm/prompts';
 import { costTracker } from './costTracker';
 import { performSafetyCheck, validateChildName } from './imageSafety';
 
@@ -1654,12 +1655,153 @@ Write with the quality of classic children's authors - every word should delight
     }
   }
 
+  // Legendary 2-pass story generation functions
+  async function generateDraftStory(order: any, openai: any): Promise<any> {
+    console.log(`[LEGENDARY] Phase 1: Generating draft story for ${order.childName}`);
+    
+    const storySpec = `
+STORY_SPEC for ${order.childName}:
+- Child: ${order.childName}, age ${order.age}
+- Interests: ${order.interests}
+- Tone: ${order.tone || 'gentle'}
+- Visual: ${order.visualDescriptor || 'a delightful child'}
+- Length: ${getStoryLength(order.storyLength)} words
+- Learning Goal: One gentle lesson (kindness, patience, courage, gratitude)
+- Structure: 3-4 chapters, each with mini-arc (goal → obstacle → small win)
+`;
+
+    const draftPrompt = `${STORY_SYSTEM}
+
+${storySpec}
+
+Generate a high-quality bedtime story following the STORY_SPEC exactly. Return STRICT JSON only.`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [{ role: "user", content: draftPrompt }],
+      response_format: { type: "json_object" },
+      temperature: 0.8,
+    });
+
+    const draft = JSON.parse(response.choices[0]?.message?.content || "{}");
+    console.log(`[LEGENDARY] Draft generated: ${draft.word_count} words, ${draft.chapters?.length} chapters`);
+    return draft;
+  }
+
+  async function criticizeStory(draft: any, openai: any): Promise<any> {
+    console.log(`[LEGENDARY] Phase 2: Critic evaluation`);
+    
+    const criticPrompt = `${STORY_CRITIC}
+
+DRAFT to evaluate:
+${JSON.stringify(draft, null, 2)}
+
+Evaluate and score this children's bedtime story draft. Return STRICT JSON only.`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o", 
+      messages: [{ role: "user", content: criticPrompt }],
+      response_format: { type: "json_object" },
+      temperature: 0.3,
+    });
+
+    const criticism = JSON.parse(response.choices[0]?.message?.content || "{}");
+    console.log(`[LEGENDARY] Critic score: ${criticism.score}/100`);
+    if (criticism.fixes?.length > 0) {
+      console.log(`[LEGENDARY] Suggested fixes:`, criticism.fixes);
+    }
+    return criticism;
+  }
+
+  async function reviseStory(draft: any, criticism: any, order: any, openai: any): Promise<any> {
+    console.log(`[LEGENDARY] Phase 3: Auto-revision (score was ${criticism.score})`);
+    
+    const revisionPrompt = `${STORY_SYSTEM}
+
+ORIGINAL DRAFT:
+${JSON.stringify(draft, null, 2)}
+
+CRITIC FEEDBACK (Score: ${criticism.score}/100):
+Notes: ${criticism.notes?.join('; ')}
+Required Fixes: ${criticism.fixes?.join('; ')}
+
+Apply the critic's fixes and improve the story. Keep the same structure but address all issues. Return STRICT JSON only.`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [{ role: "user", content: revisionPrompt }],
+      response_format: { type: "json_object" },
+      temperature: 0.7,
+    });
+
+    const revised = JSON.parse(response.choices[0]?.message?.content || "{}");
+    console.log(`[LEGENDARY] Story revised: ${revised.word_count} words`);
+    return revised;
+  }
+
+  async function generateOutfitAwareIllustrations(storyJson: any, order: any, openai: any): Promise<string[]> {
+    console.log(`[LEGENDARY] Phase 4: Outfit-aware illustrations`);
+    
+    const illustPrompt = `${ILLUST_GUIDE}
+
+STORY JSON:
+${JSON.stringify(storyJson, null, 2)}
+
+CHARACTER: ${order.childName}, age ${order.age}, ${order.visualDescriptor || 'delightful child'}
+
+Create illustration briefs that match each chapter. Outfits must reflect the scene context. Return STRICT JSON only.`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [{ role: "user", content: illustPrompt }],
+      response_format: { type: "json_object" },
+      temperature: 0.6,
+    });
+
+    const briefs = JSON.parse(response.choices[0]?.message?.content || "[]");
+    console.log(`[LEGENDARY] Generated ${briefs.length} illustration briefs`);
+    
+    const imageUrls: string[] = [];
+    for (let i = 0; i < Math.min(briefs.length, 4); i++) {
+      const brief = briefs[i];
+      try {
+        console.log(`[LEGENDARY] Generating image ${i + 1}: ${brief.scene}`);
+        
+        const imagePrompt = `${brief.style}. ${order.childName}, age ${order.age}, ${order.visualDescriptor}, wearing ${brief.outfit}. ${brief.scene}. ${brief.setting}. ${brief.shot} shot. Character consistency: ${order.childName}_consistency_${order.id}. ${brief.negative}`;
+        
+        const imageResponse = await openai.images.generate({
+          model: "dall-e-3",
+          prompt: imagePrompt,
+          n: 1,
+          size: "1024x1024",
+          quality: "hd",
+          style: "vivid",
+        });
+
+        const imageUrl = imageResponse.data?.[0]?.url;
+        if (imageUrl) {
+          imageUrls.push(imageUrl);
+          console.log(`[LEGENDARY] Image ${i + 1} generated successfully`);
+        }
+        
+        // Rate limiting delay
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      } catch (error: any) {
+        console.log(`[LEGENDARY] Image ${i + 1} failed:`, error.message);
+      }
+    }
+    
+    return imageUrls;
+  }
+
   // Async story generation function with multi-page illustrations
   async function generateStoryAsync(order: any) {
     try {
-      console.log(`Generating story for order ${order.id}`);
+      console.log(`[LEGENDARY] Starting legendary generation pipeline for order ${order.id}`);
       
-      // Import enhanced quality and model routing modules
+      const openai = createOpenAI();
+      
+      // Import enhanced quality and model routing modules  
       const { buildVisualDescriptor, validateStoryQuality } = await import('../lib/quality');
       const { getTextModelFor, loadSystemPrompt, createStoryPrompt, logModelUsage, getWordCountRange } = await import('../lib/model_routing');
       
@@ -1744,20 +1886,37 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
         orderId: order.id
       });
 
-      // Use selected model for master children's author quality
-      console.log(`Making OpenAI API call for order ${order.id} using model: ${selectedModel}`);
-      console.log(`[DEBUG] Enhanced prompt length: ${enhancedPrompt.length}`);
-      console.log(`[DEBUG] Enhanced prompt preview: ${enhancedPrompt.substring(0, 300)}...`);
+      // =========================
+      // LEGENDARY 2-PASS PIPELINE  
+      // =========================
       
-      const storyResponse = await openai.chat.completions.create(
-        createOpenAIParams(selectedModel, [{ role: "user", content: enhancedPrompt }], 1500, 0.8)
-      );
+      // Phase 1: Generate Draft Story
+      let storyJson = await generateDraftStory(order, openai);
       
-      console.log(`[DEBUG] OpenAI API response received for order ${order.id}`);
-      console.log(`[DEBUG] Response usage:`, storyResponse.usage);
-
-      let storyContent = storyResponse.choices[0]?.message?.content || "";
-      console.log(`[DEBUG] Story content length: ${storyContent.length}`);
+      // Phase 2: Critic Evaluation
+      const criticism = await criticizeStory(storyJson, openai);
+      
+      // Phase 3: Auto-Revise if Score < 88
+      if (criticism.score < 88) {
+        console.log(`[LEGENDARY] Auto-revising: score ${criticism.score} < 88`);
+        storyJson = await reviseStory(storyJson, criticism, order, openai);
+        console.log(`[LEGENDARY] Revision complete - moving to illustrations`);
+      } else {
+        console.log(`[LEGENDARY] Draft approved: score ${criticism.score} >= 88`);
+      }
+      
+      // Convert JSON story back to markdown format for compatibility
+      let storyContent = `# ${storyJson.title}\n\n${storyJson.logline}\n\n`;
+      if (storyJson.chapters) {
+        storyContent += storyJson.chapters.map((chapter: any) => 
+          `## ${chapter.heading}\n\n${chapter.text}`
+        ).join('\n\n');
+      }
+      if (storyJson.closing) {
+        storyContent += `\n\n${storyJson.closing}`;
+      }
+      
+      console.log(`[LEGENDARY] Final story length: ${storyContent.length} characters`);
       
       // Enhanced quality validation for paid stories
       const wordRange = getWordCountRange(order.age);
@@ -1806,121 +1965,58 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
       let illustrationUrl = null;
       let illustrationPages: string[] = [];
       
-      // Generate multi-page illustrations (now standard for all premium stories)
+      // =========================
+      // LEGENDARY OUTFIT-AWARE ILLUSTRATIONS
+      // =========================
+      
       const shouldGenerateImages = order.hasIllustration || order.totalAmount > 0; // Generate for all paid stories
-      console.log(`[DEBUG] Should generate images: ${shouldGenerateImages} (hasIllustration: ${order.hasIllustration}, totalAmount: ${order.totalAmount})`);
+      console.log(`[LEGENDARY] Should generate images: ${shouldGenerateImages} (hasIllustration: ${order.hasIllustration}, totalAmount: ${order.totalAmount})`);
       if (shouldGenerateImages) {
         try {
-          console.log(`[IMAGE GEN] Starting multi-page illustrations for order ${order.id}`);
+          console.log(`[LEGENDARY] Starting outfit-aware illustration generation for order ${order.id}`);
           
-          // Enhanced illustration prompts with character-specific details and scene-based activities
-          let baseCharacterDescription = characterDescription;
+          // Use the legendary outfit-aware illustration system
+          const outfitAwareImages = await generateOutfitAwareIllustrations(storyJson, order, openai);
           
-          // Generate consistent character seed for all images
-          const characterSeed = `${order.childName}_${order.id}_consistency`.slice(0, 20);
-          console.log(`[IMAGE GEN] Using character seed: ${characterSeed}`);
+          if (outfitAwareImages.length > 0) {
+            illustrationUrl = outfitAwareImages[0]; // Cover image
+            illustrationPages = outfitAwareImages.slice(1); // Scene images
+            console.log(`[LEGENDARY] Generated ${outfitAwareImages.length} outfit-aware images (1 cover + ${illustrationPages.length} scenes)`);
+          } else {
+            console.log(`[LEGENDARY] No images generated - falling back to legacy system`);
+          }
           
-          // Build enhanced character descriptor for perfect consistency
-          const consistentCharacterDescriptor = `${order.childName}, age ${order.age}, with ${visualDescriptor}`;
-          console.log(`[IMAGE GEN] Character descriptor: ${consistentCharacterDescriptor}`);
-          
-          // Generate activity-specific scene descriptions based on interests
-          const getActivityDescription = (interests: string) => {
-            const interestsLower = interests.toLowerCase();
-            if (interestsLower.includes('golf')) return 'playing golf on a magical course, holding a golf club';
-            if (interestsLower.includes('soccer')) return 'kicking a colorful soccer ball, in soccer gear';
-            if (interestsLower.includes('art')) return 'painting on an easel with magical floating colors';
-            if (interestsLower.includes('dinosaur')) return 'exploring with friendly dinosaurs in a prehistoric landscape';
-            if (interestsLower.includes('unicorn')) return 'riding or playing with sparkling unicorns in an enchanted forest';
-            if (interestsLower.includes('music')) return 'playing musical instruments with magical notes floating around';
-            if (interestsLower.includes('dance')) return 'dancing gracefully with sparkles and motion lines';
-            if (interestsLower.includes('cooking')) return 'cooking in a magical kitchen with floating ingredients';
-            return `engaging in magical activities related to ${interests}`;
-          };
-          
-          // Create character consistency directive
-          const consistencyDirective = `
-CHARACTER CONSISTENCY SEED: ${characterSeed}
-CRITICAL: This is the EXACT SAME CHARACTER in every image - maintain perfect consistency.
-CHARACTER: ${consistentCharacterDescriptor}
-MUST MAINTAIN: Exact same hair color, eye color, skin tone, facial features, and outfit across ALL images.`;
-
-          const illustrationPrompts = [
-            `PIXAR COVER: Beautiful portrait of ${consistentCharacterDescriptor} ready for adventure. ${consistencyDirective}
-SCENE: Opening magical moment, ${getActivityDescription(order.interests)}. 
-STYLE: High-quality Pixar 3D animation, professional children's book cover quality, vibrant colors, perfect centering.
-CRITICAL: NO TEXT, NO WORDS, NO LETTERS anywhere. Pure visual storytelling only.`,
-
-            `PIXAR ADVENTURE: ${consistentCharacterDescriptor} actively ${getActivityDescription(order.interests)} in an exciting discovery moment. ${consistencyDirective}
-SCENE: Mid-adventure exploration, child-friendly challenge or wonder.
-STYLE: Whimsical Pixar animation, bright engaging colors, crystal clear quality.
-CRITICAL: NO TEXT OR WRITING anywhere - focus purely on visual narrative.`,
-
-            `PIXAR CHALLENGE: ${consistentCharacterDescriptor} facing a gentle problem while ${getActivityDescription(order.interests)}. ${consistencyDirective}
-SCENE: Safe conflict moment (toy missing, puzzle to solve, friendly obstacle).
-STYLE: Encouraging Pixar animation with smooth 3D rendering, positive energy.
-CRITICAL: NO TEXT, NO LABELS, NO WORDS - only beautiful visual storytelling.`,
-
-            `PIXAR TRIUMPH: ${consistentCharacterDescriptor} successfully solving the challenge with kindness/courage while ${getActivityDescription(order.interests)}. ${consistencyDirective}
-SCENE: Heartwarming resolution moment, joy and accomplishment.
-STYLE: Professional Pixar children's book illustration, warm lighting, perfect composition.
-CRITICAL: NO TEXT OR WRITING anywhere - pure visual excellence only.`
-          ];
-
-          // Generate enhanced cover illustration with character-specific details
-          console.log(`[IMAGE GEN] Generating cover image for ${order.childName}...`);
-          const coverPrompt = `PIXAR BEDTIME COVER: Beautiful portrait of ${consistentCharacterDescriptor} ready for a magical bedtime adventure. ${consistencyDirective}
-SCENE: Welcoming, magical opening moment with ${getActivityDescription(order.interests)}.
-STYLE: Premium Pixar 3D animation, professional children's book cover quality, vibrant colors, perfect centering.
-CRITICAL: NO TEXT, NO WORDS, NO LETTERS, NO TITLE anywhere. Complete visual-only illustration.`;
-          
-          console.log(`[IMAGE GEN] Cover prompt: ${coverPrompt.substring(0, 200)}...`);
-          
-          const coverResponse = await openai.images.generate({
-            model: "dall-e-3",
-            prompt: coverPrompt,
-            n: 1,
-            size: "1024x1024",
-            quality: "hd",
-            style: "vivid",
-          });
-
-          illustrationUrl = coverResponse.data?.[0]?.url || null;
-          console.log(`[IMAGE GEN] Cover image generated: ${illustrationUrl ? 'SUCCESS' : 'FAILED'}`);
-
-          // Generate 3 internal page illustrations (every other page)
-          console.log(`[IMAGE GEN] Generating 3 page illustrations...`);
-          for (let i = 0; i < 3; i++) {
+          // Legacy fallback if outfit-aware system fails
+          if (outfitAwareImages.length === 0) {
+            console.log(`[LEGENDARY] Falling back to legacy illustration system`);
+            
+            // Generate consistent character seed for all images
+            const characterSeed = `${order.childName}_${order.id}_consistency`.slice(0, 20);
+            
+            // Build enhanced character descriptor for perfect consistency
+            const consistentCharacterDescriptor = `${order.childName}, age ${order.age}, with ${visualDescriptor}`;
+            
+            // Legacy system with basic prompts (simplified version)
+            const legacyPrompt = `PIXAR COVER: Beautiful portrait of ${consistentCharacterDescriptor} in a magical bedtime adventure setting. 
+STYLE: Premium Pixar 3D animation, professional children's book cover quality, vibrant colors.
+CRITICAL: NO TEXT, NO WORDS, NO LETTERS anywhere. Pure visual storytelling only.`;
+            
             try {
-              console.log(`[IMAGE GEN] Generating page ${i + 1} of 3...`);
-              console.log(`[IMAGE GEN] Page ${i + 1} prompt: ${illustrationPrompts[i + 1].substring(0, 200)}...`);
-              
-              const pageResponse = await openai.images.generate({
+              const legacyResponse = await openai.images.generate({
                 model: "dall-e-3",
-                prompt: illustrationPrompts[i + 1], // Skip the opening scene (already covered by cover)
+                prompt: legacyPrompt,
                 n: 1,
                 size: "1024x1024",
                 quality: "hd",
                 style: "vivid",
               });
-
-              const pageUrl = pageResponse.data?.[0]?.url;
-              if (pageUrl) {
-                illustrationPages.push(pageUrl);
-                console.log(`[IMAGE GEN] Page ${i + 1} generated successfully`);
-              } else {
-                console.log(`[IMAGE GEN] Page ${i + 1} failed - no URL returned`);
-              }
               
-              // Small delay between requests to avoid rate limits
-              await new Promise(resolve => setTimeout(resolve, 1000));
-            } catch (pageError: any) {
-              console.log(`[IMAGE GEN] Page illustration ${i + 1} failed for ${order.id}:`, pageError.message);
-              // Continue with other illustrations even if one fails
+              illustrationUrl = legacyResponse.data?.[0]?.url || null;
+              console.log(`[LEGENDARY] Legacy cover image generated: ${illustrationUrl ? 'SUCCESS' : 'FAILED'}`);
+            } catch (legacyError: any) {
+              console.log(`[LEGENDARY] Legacy image generation failed:`, legacyError.message);
             }
           }
-
-          console.log(`Generated ${illustrationPages.length} page illustrations + cover for order ${order.id}`);
         } catch (illustrationError: any) {
           console.log(`Illustration generation failed for ${order.id}, proceeding with story only:`, illustrationError.message);
           // Continue without illustrations rather than failing the entire order
