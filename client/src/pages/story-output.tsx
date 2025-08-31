@@ -32,6 +32,10 @@ import {
 import { Link } from "wouter";
 import { ShareStoryDialog } from "@/components/share-story-dialog";
 import AudioPlayer from "@/components/audio-player";
+import { AnimatedText, RevealText, StaggeredText } from "@/components/ui/animated-text";
+import { AnimatedImage, FloatingImage } from "@/components/ui/animated-image";
+import { InteractiveStoryCard, PulsingHeart } from "@/components/ui/interactive-story-card";
+import { motion } from "framer-motion";
 
 interface StoryOrder {
   id: string;
@@ -371,50 +375,82 @@ export default function StoryOutput() {
 
           <div className="max-w-4xl mx-auto">
             {/* Story Header */}
-            <div className="text-center mb-8">
-              <h1 className="text-4xl font-bold mb-4" data-testid="story-title">
-                <span className="gradient-text">{storyTitle}</span>
-              </h1>
+            <motion.div 
+              className="text-center mb-8"
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, ease: "easeOut" }}
+            >
+              <motion.h1 
+                className="text-4xl font-bold mb-4" 
+                data-testid="story-title"
+                initial={{ scale: 0.8, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ delay: 0.3, duration: 0.6, ease: "easeOut" }}
+              >
+                <AnimatedText 
+                  text={storyTitle}
+                  className="gradient-text"
+                  duration={2}
+                  delay={0.8}
+                  showCursor={false}
+                />
+              </motion.h1>
               
-              <div className="flex flex-wrap justify-center gap-4 mb-6">
-                <Badge variant="outline" className="bg-white/10 border-white/20 text-white">
-                  <User className="w-3 h-3 mr-1" />
-                  {order.childName}, age {order.age}
-                </Badge>
-                
-                <Badge variant="outline" className="bg-white/10 border-white/20 text-white">
-                  <Star className="w-3 h-3 mr-1" />
-                  {order.interests}
-                </Badge>
-                
-                {order.storyType === "monthly" && (
-                  <Badge variant="outline" className="bg-purple-500/20 border-purple-400 text-purple-300">
-                    <Calendar className="w-3 h-3 mr-1" />
-                    Day {order.seriesDay} Adventure
-                  </Badge>
-                )}
-                
-                <Badge variant="outline" className="bg-white/10 border-white/20 text-white">
-                  <Clock className="w-3 h-3 mr-1" />
-                  {new Date(order.createdAt).toLocaleDateString()}
-                </Badge>
-              </div>
-            </div>
+              <motion.div 
+                className="flex flex-wrap justify-center gap-4 mb-6"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 1.5, duration: 0.6 }}
+              >
+                {[
+                  { icon: User, text: `${order.childName}, age ${order.age}`, delay: 1.7 },
+                  { icon: Star, text: order.interests, delay: 1.9 },
+                  ...(order.storyType === "monthly" ? [{ 
+                    icon: Calendar, 
+                    text: `Day ${order.seriesDay} Adventure`, 
+                    delay: 2.1,
+                    className: "bg-purple-500/20 border-purple-400 text-purple-300"
+                  }] : []),
+                  { icon: Clock, text: new Date(order.createdAt).toLocaleDateString(), delay: 2.3 }
+                ].map((badge, index) => (
+                  <motion.div
+                    key={index}
+                    initial={{ opacity: 0, scale: 0.8 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: badge.delay, duration: 0.4 }}
+                  >
+                    <Badge 
+                      variant="outline" 
+                      className={badge.className || "bg-white/10 border-white/20 text-white"}
+                    >
+                      <badge.icon className="w-3 h-3 mr-1" />
+                      {badge.text}
+                    </Badge>
+                  </motion.div>
+                ))}
+              </motion.div>
+            </motion.div>
 
             {/* Cover Image - Full Width Hero */}
             {order.illustrationUrl && (
-              <div className="mb-8">
-                <Card className="bg-white/10 backdrop-blur-sm border-white/20 overflow-hidden">
-                  <CardContent className="p-0">
-                    <img 
-                      src={order.illustrationUrl} 
-                      alt={`Cover illustration for ${storyTitle}`}
-                      className="w-full h-64 object-cover"
-                      data-testid="hero-cover-illustration"
-                    />
-                  </CardContent>
-                </Card>
-              </div>
+              <InteractiveStoryCard 
+                delay={2.8} 
+                className="mb-8"
+                glowOnHover={true}
+                enableParallax={true}
+              >
+                <div className="p-0 overflow-hidden">
+                  <AnimatedImage
+                    src={order.illustrationUrl}
+                    alt={`Cover illustration for ${storyTitle}`}
+                    delay={3.2}
+                    showSparkles={true}
+                    className="w-full h-64 object-cover"
+                    data-testid="hero-cover-illustration"
+                  />
+                </div>
+              </InteractiveStoryCard>
             )}
 
             {/* Character Intro Card */}
@@ -422,45 +458,65 @@ export default function StoryOutput() {
               try {
                 const characterIntro = JSON.parse(order.characterIntro);
                 return (
-                  <div className="mb-8">
-                    <Card className="bg-gradient-to-r from-purple-500/20 to-blue-500/20 backdrop-blur-sm border-white/20" data-testid="character-intro-card">
-                      <CardHeader>
-                        <CardTitle className="text-white flex items-center gap-2">
+                  <InteractiveStoryCard 
+                    delay={3.8} 
+                    className="mb-8 bg-gradient-to-r from-purple-500/20 to-blue-500/20 border-white/20" 
+                    data-testid="character-intro-card"
+                    glowOnHover={true}
+                  >
+                    <div className="p-6">
+                      <RevealText delay={4.2} className="text-white flex items-center gap-2 text-xl font-bold mb-4">
+                        <motion.div
+                          animate={{ rotate: [0, 10, -10, 0] }}
+                          transition={{ duration: 2, repeat: Infinity, repeatType: "loop" }}
+                        >
                           <Sparkles className="w-5 h-5" />
-                          Meet {characterIntro.name}!
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent className="text-white/90">
+                        </motion.div>
+                        <AnimatedText 
+                          text={`Meet ${characterIntro.name}!`}
+                          duration={1.5}
+                          delay={4.5}
+                          showCursor={false}
+                        />
+                        <PulsingHeart className="w-5 h-5" />
+                      </RevealText>
+                      
+                      <motion.div 
+                        className="text-white/90"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ delay: 6, duration: 0.8 }}
+                      >
                         <div className="grid gap-3">
-                          <div className="flex items-center gap-2">
+                          <RevealText delay={6.2} className="flex items-center gap-2">
                             <User className="w-4 h-4 text-blue-400" />
                             <span><strong>Age:</strong> {characterIntro.age}</span>
-                          </div>
+                          </RevealText>
                           
                           {characterIntro.traits && characterIntro.traits.length > 0 && (
-                            <div className="flex items-start gap-2">
+                            <RevealText delay={6.5} className="flex items-start gap-2">
                               <Star className="w-4 h-4 text-yellow-400 mt-0.5" />
                               <span><strong>Traits:</strong> {characterIntro.traits.join(', ')}</span>
-                            </div>
+                            </RevealText>
                           )}
                           
                           {characterIntro.signature_outfit && (
-                            <div className="flex items-start gap-2">
+                            <RevealText delay={6.8} className="flex items-start gap-2">
                               <Palette className="w-4 h-4 text-pink-400 mt-0.5" />
                               <span><strong>Signature outfit:</strong> {characterIntro.signature_outfit}</span>
-                            </div>
+                            </RevealText>
                           )}
                           
                           {characterIntro.favorite_items && characterIntro.favorite_items.length > 0 && (
-                            <div className="flex items-start gap-2">
+                            <RevealText delay={7.1} className="flex items-start gap-2">
                               <Wand2 className="w-4 h-4 text-purple-400 mt-0.5" />
                               <span><strong>Favorite items:</strong> {characterIntro.favorite_items.join(', ')}</span>
-                            </div>
+                            </RevealText>
                           )}
                         </div>
-                      </CardContent>
-                    </Card>
-                  </div>
+                      </motion.div>
+                    </div>
+                  </InteractiveStoryCard>
                 );
               } catch (error) {
                 console.error('Failed to parse character intro:', error);
@@ -471,41 +527,61 @@ export default function StoryOutput() {
             <div className="grid gap-8 lg:grid-cols-3">
               {/* Story Content */}
               <div className="lg:col-span-2">
-                <Card className="bg-white/10 backdrop-blur-sm border-white/20" data-testid="story-content">
-                  <CardHeader>
-                    <CardTitle className="text-white flex items-center gap-2">
-                      <BookOpen className="w-5 h-5" />
+                <InteractiveStoryCard 
+                  delay={7.5} 
+                  data-testid="story-content"
+                  glowOnHover={true}
+                  enableParallax={false}
+                >
+                  <div className="p-6">
+                    <RevealText delay={7.8} className="text-white flex items-center gap-2 text-xl font-bold mb-6">
+                      <motion.div
+                        animate={{ rotateY: [0, 180, 360] }}
+                        transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
+                      >
+                        <BookOpen className="w-5 h-5" />
+                      </motion.div>
                       Story Content
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="prose prose-invert max-w-none">
-                    {storyBody.map((paragraph, index) => {
-                      // Show page illustration every 2 paragraphs if available
-                      const illustrationIndex = Math.floor(index / 2);
-                      const showIllustration = index > 0 && index % 2 === 1 && 
-                        order.illustrationPages && order.illustrationPages[illustrationIndex];
-                      
-                      return (
-                        <div key={index}>
-                          <p className="text-white/90 leading-relaxed mb-4 text-lg">
-                            {paragraph}
-                          </p>
-                          
-                          {showIllustration && (
-                            <div className="my-6 flex justify-center">
-                              <img 
-                                src={order.illustrationPages[illustrationIndex]} 
-                                alt={`Scene illustration ${illustrationIndex + 1}`}
-                                className="max-w-md w-full rounded-lg shadow-lg"
-                                data-testid={`inline-illustration-${illustrationIndex}`}
-                              />
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </CardContent>
-                </Card>
+                    </RevealText>
+                    
+                    <div className="prose prose-invert max-w-none">
+                      {storyBody.map((paragraph, index) => {
+                        // Show page illustration every 2 paragraphs if available
+                        const illustrationIndex = Math.floor(index / 2);
+                        const showIllustration = index > 0 && index % 2 === 1 && 
+                          order.illustrationPages && order.illustrationPages[illustrationIndex];
+                        
+                        return (
+                          <div key={index}>
+                            <RevealText 
+                              delay={8.2 + (index * 0.3)}
+                              className="text-white/90 leading-relaxed mb-4 text-lg"
+                            >
+                              {paragraph}
+                            </RevealText>
+                            
+                            {showIllustration && (
+                              <motion.div 
+                                className="my-6 flex justify-center"
+                                initial={{ opacity: 0, scale: 0.8 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                transition={{ delay: 8.5 + (index * 0.3), duration: 0.8 }}
+                              >
+                                <FloatingImage
+                                  src={order.illustrationPages[illustrationIndex]}
+                                  alt={`Scene illustration ${illustrationIndex + 1}`}
+                                  className="max-w-md w-full"
+                                  floatIntensity={8}
+                                  data-testid={`inline-illustration-${illustrationIndex}`}
+                                />
+                              </motion.div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </InteractiveStoryCard>
 
                 {/* Action Buttons */}
                 <div className="flex flex-wrap gap-4 mt-6">
