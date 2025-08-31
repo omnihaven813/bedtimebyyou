@@ -1742,6 +1742,7 @@ Apply the critic's fixes and improve the story. Keep the same structure but addr
   async function generateOutfitAwareIllustrations(storyJson: any, order: any, openai: OpenAI): Promise<string[]> {
     console.log(`[LEGENDARY] Phase 4: Outfit-aware illustrations`);
     
+    // First generate illustration briefs using the existing prompt system
     const illustPrompt = `${ILLUST_GUIDE}
 
 STORY JSON:
@@ -1749,7 +1750,7 @@ ${JSON.stringify(storyJson, null, 2)}
 
 CHARACTER: ${order.childName}, age ${order.age}, ${order.visualDescriptor || 'delightful child'}
 
-Create illustration briefs that match each chapter. Outfits must reflect the scene context. Return STRICT JSON only.`;
+Create illustration briefs that match each chapter. Outfits must reflect the scene context. Return STRICT JSON only as an array.`;
 
     const response = await openai.chat.completions.create({
       model: "gpt-4o",
@@ -1758,40 +1759,92 @@ Create illustration briefs that match each chapter. Outfits must reflect the sce
       temperature: 0.6,
     });
 
-    const briefs = JSON.parse(response.choices[0]?.message?.content || "[]");
-    console.log(`[LEGENDARY] Generated ${briefs.length} illustration briefs`);
-    
-    const imageUrls: string[] = [];
-    for (let i = 0; i < Math.min(briefs.length, 4); i++) {
-      const brief = briefs[i];
-      try {
-        console.log(`[LEGENDARY] Generating image ${i + 1}: ${brief.scene}`);
-        
-        const imagePrompt = `${brief.style}. ${order.childName}, age ${order.age}, ${order.visualDescriptor}, wearing ${brief.outfit}. ${brief.scene}. ${brief.setting}. ${brief.shot} shot. Character consistency: ${order.childName}_consistency_${order.id}. ${brief.negative}`;
-        
-        const imageResponse = await openai.images.generate({
-          model: "dall-e-3",
-          prompt: imagePrompt,
-          n: 1,
-          size: "1024x1024",
-          quality: "hd",
-          style: "vivid",
-        });
-
-        const imageUrl = imageResponse.data?.[0]?.url;
-        if (imageUrl) {
-          imageUrls.push(imageUrl);
-          console.log(`[LEGENDARY] Image ${i + 1} generated successfully`);
-        }
-        
-        // Rate limiting delay
-        await new Promise(resolve => setTimeout(resolve, 1000));
-      } catch (error: any) {
-        console.log(`[LEGENDARY] Image ${i + 1} failed:`, error.message);
-      }
+    let briefs;
+    try {
+      const responseContent = response.choices[0]?.message?.content || "{}";
+      const parsed = JSON.parse(responseContent);
+      // Handle both array and object with array property
+      briefs = Array.isArray(parsed) ? parsed : (parsed.briefs || parsed.illustrations || []);
+    } catch (error) {
+      console.log(`[LEGENDARY] Failed to parse briefs JSON:`, error);
+      briefs = [];
     }
     
-    return imageUrls;
+    console.log(`[LEGENDARY] Generated ${briefs?.length || 0} illustration briefs`);
+    
+    if (!briefs || briefs.length === 0) {
+      console.log(`[LEGENDARY] No illustration briefs generated, using fallback`);
+      // Create fallback briefs based on story chapters
+      briefs = storyJson.chapters?.map((chapter: any, index: number) => ({
+        scene: chapter.heading || `Chapter ${index + 1}`,
+        outfit: "cozy adventure pajamas",
+        setting: "magical storybook world",
+        shot: "medium",
+        style: "Pixar-inspired children's book illustration",
+        negative: "blurry, text, watermarks"
+      })) || [];
+    }
+    
+    // Now use the new consistent Pixar illustration system
+    try {
+      const { generateIllustrations } = await import("../illustrations/generate");
+      
+      // Build story data compatible with new system
+      const storyData = {
+        story: storyJson,
+        spec: {
+          child: {
+            name: order.childName,
+            age: order.age,
+            gender: order.childGender || 'child',
+            interests: order.interests ? [order.interests] : ['adventure']
+          },
+          story: {
+            type: order.storyType || 'adventure'
+          }
+        }
+      };
+      
+      const { urls, sheet } = await generateIllustrations(storyData, briefs);
+      console.log(`[LEGENDARY] Generated ${urls.length} consistent Pixar-style images with character sheet: ${sheet.name}`);
+      return urls;
+      
+    } catch (error: any) {
+      console.log(`[LEGENDARY] Consistent illustration system failed, using legacy approach:`, error.message);
+      
+      // Legacy fallback with basic Pixar-style generation
+      const imageUrls: string[] = [];
+      for (let i = 0; i < Math.min(briefs.length, 4); i++) {
+        const brief = briefs[i];
+        try {
+          console.log(`[LEGENDARY] Generating legacy image ${i + 1}: ${brief.scene}`);
+          
+          const imagePrompt = `Pixar-inspired children's book illustration. ${order.childName}, age ${order.age}, ${order.visualDescriptor || 'delightful child'}, wearing ${brief.outfit}. ${brief.scene}. ${brief.setting}. ${brief.shot} shot. Consistent character across scenes. ${brief.negative ? `Avoid: ${brief.negative}` : ''}`;
+          
+          const imageResponse = await openai.images.generate({
+            model: "dall-e-3",
+            prompt: imagePrompt,
+            n: 1,
+            size: "1024x1024",
+            quality: "hd",
+            style: "vivid",
+          });
+
+          const imageUrl = imageResponse.data?.[0]?.url;
+          if (imageUrl) {
+            imageUrls.push(imageUrl);
+            console.log(`[LEGENDARY] Image ${i + 1} generated successfully`);
+          }
+          
+          // Rate limiting delay
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        } catch (error: any) {
+          console.log(`[LEGENDARY] Image ${i + 1} failed:`, error.message);
+        }
+      }
+      
+      return imageUrls;
+    }
   }
 
   // Async story generation function with multi-page illustrations

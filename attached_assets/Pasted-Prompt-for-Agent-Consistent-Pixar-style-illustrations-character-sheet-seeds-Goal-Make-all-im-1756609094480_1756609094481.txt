@@ -1,0 +1,152 @@
+Prompt for Agent — Consistent Pixar-style illustrations (character sheet + seeds)
+
+Goal: Make all images within a story consistent (same character identity/outfit, same Pixar-style look) by:
+	•	Creating a per-story Character Sheet from the final STORY_JSON
+	•	Using a single style preset for the whole story
+	•	Reusing a stable seed (per story/character)
+	•	Building per-scene prompts that include the same style token + character sheet
+	•	Supporting two backends, selected by env: IMAGE_BACKEND=openai|sd
+
+DO NOT change UI/routes. Only backend illustration generation.
+
+0) Env & deps
+
+Add these env vars (set in App Secrets later):
+IMAGE_BACKEND=openai            # or "sd" for Stable Diffusion/FLUX
+OPENAI_IMAGE_MODEL=gpt-image-1  # if IMAGE_BACKEND=openai
+SD_API_BASE=                     # if IMAGE_BACKEND=sd (e.g., replicate or your SD server)
+SD_MODEL=flux-schnell           # example; or sdxl, juggernautXL, etc.
+
+If you don’t already have OpenAI images in your project, ensure the OpenAI client is available (we’re already using it for text).
+
+1) Add a Pixar preset and negatives
+
+Create server/illustrations/presets.ts:export const PIXAR_STYLE = {
+  name: "Pixar-inspired",
+  positive:
+    "Pixar-inspired, cinematic, soft global illumination, cozy bedtime palette, filmic depth of field, expressive eyes, clean anatomy, no text, studio quality, volumetric light, rim light, subtle bloom",
+  negative:
+    "blurry, low-res, extra limbs, extra fingers, deformities, text, watermark, logo, artifacts, over-saturation, extreme contrast, distorted faces, multiple heads",
+};
+2) Build a per-story Character Sheet + seed
+
+Create server/illustrations/consistency.ts: import crypto from "crypto";
+import { PIXAR_STYLE } from "./presets";
+
+export type CharacterSheet = {
+  key: string;          // stable story key
+  seed: number;         // stable seed derived from key
+  name: string;         // child name
+  age: number;
+  gender: string;
+  coreTraits: string[]; // interests -> visual hints
+  baseOutfit: string;   // default outfit if scene doesn't override
+  palette: string[];    // 3-5 colors
+  style: typeof PIXAR_STYLE;
+};
+
+export function stableKeyFromStory(storyJson: any) {
+  const name = storyJson?.title || "";
+  const child = storyJson?.chapters?.length || 0;
+  const hash = crypto.createHash("sha1").update(JSON.stringify({name, child})).digest("hex");
+  return hash;
+}
+
+export function seedFromKey(key: string) {
+  // 32-bit deterministic seed
+  return parseInt(key.slice(0,8), 16) >>> 0;
+}
+
+export function buildCharacterSheet(storyJson: any): CharacterSheet {
+  const spec = storyJson?.spec || {}; // allow passing spec if available
+  const child = spec.child || {};
+  const name = child.name || "Hero";
+  const age = Number(child.age || 6);
+  const gender = child.gender || "unspecified";
+  const interests: string[] = (child.interests || []).slice(0,3);
+  const key = stableKeyFromStory(storyJson);
+  const seed = seedFromKey(key);
+
+  const outfitFromType = (t: string) => {
+    switch ((t||"").toLowerCase()) {
+      case "science": return "cozy lab coat over pajamas + fun goggles";
+      case "adventure": return "soft hooded adventure jacket + comfy joggers + sneakers";
+      case "magical": return "comfy starry pajamas + soft cloak";
+      case "family": return "cozy sweater + jeans";
+      default: return "cozy pajamas + favorite slippers";
+    }
+  };
+  const baseOutfit = outfitFromType(storyJson?.story?.type || spec?.story?.type || "adventure");
+  const palette = ["midnight blue", "soft lavender", "warm amber", "forest green", "cloud white"];
+
+  return { key, seed, name, age, gender, coreTraits: interests, baseOutfit, palette, style: PIXAR_STYLE };
+}
+
+export function scenePrompt(scene: any, sheet: CharacterSheet, overrideOutfit?: string) {
+  const outfit = overrideOutfit || scene?.outfit || sheet.baseOutfit;
+  const setting = scene?.setting || "cozy bedroom";
+  const shot = scene?.shot || "medium";
+
+  const style = sheet.style;
+  const paletteTxt = sheet.palette.join(", ");
+
+  const positive =
+    `${style.positive}. Consistent character: ${sheet.name}, age ${sheet.age}, ${sheet.gender}. ` +
+    `Outfit: ${outfit}. Setting: ${setting}. Shot: ${shot}. Color palette: ${paletteTxt}. ` +
+    `Facial consistency across scenes, same character identity, same proportions.`;
+
+  return { positive, negative: style.negative, seed: sheet.seed };
+}
+3) Illustration generator (OpenAI Images or SD/FLUX)
+
+Create server/illustrations/generate.ts:
+import { buildCharacterSheet, scenePrompt } from "./consistency";
+import { openai } from "../llm/openai"; // you already have this
+const backend = (process.env.IMAGE_BACKEND || "openai").toLowerCase();
+
+async function genOpenAIImage(prompt: {positive:string, negative:string}) {
+  // OpenAI Images does not accept negative/seed directly; bake negatives into prompt:
+  const full = `${prompt.positive}. Avoid: ${prompt.negative}. Consistent character across scenes.`;
+  const resp = await openai.images.generate({
+    model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-1",
+    prompt: full,
+    size: "1024x1024",
+    // NOTE: OpenAI images don't support seed; consistency comes from repeating sheet details
+  });
+  const b64 = resp.data?.[0]?.b64_json;
+  if (!b64) throw new Error("No image returned");
+  return `data:image/png;base64,${b64}`;
+}
+
+// Placeholder SD/FLUX caller — wire your API here
+async function genSDImage(prompt: {positive:string, negative:string, seed:number}) {
+  // Replace with your SD server/Replicate call; must pass seed for consistency.
+  // For now, just return a placeholder with the scene text for dev:
+  const label = encodeURIComponent(prompt.positive.slice(0, 60));
+  return `https://placehold.co/1024x1024?text=${label}`;
+}
+
+export async function generateIllustrations(finalStoryJson: any, briefs: any[]) {
+  const sheet = buildCharacterSheet(finalStoryJson);
+  const urls: string[] = [];
+  for (const brief of briefs) {
+    const p = scenePrompt(brief, sheet, brief.outfit);
+    const url = backend === "sd" ? await genSDImage(p) : await genOpenAIImage(p);
+    urls.push(url);
+  }
+  return { urls, sheet };
+}4) Call the new generator from your pipeline
+
+Update server/runStory.ts (where you already call the Legendary router) so after you have the final story and briefs, you replace placeholders with real images:import { generateIllustrations } from "../server/illustrations/generate";
+
+...
+// After you compute: `const briefs = await makeIllustrationBriefs(story);`
+const { urls, sheet } = await generateIllustrations({ story, spec }, briefs);
+// Save the images; keep character sheet handy if you want to display later
+setOutput.run(JSON.stringify(story), JSON.stringify(urls), storyId); If spec isn’t in scope there, pass what you stored with the story record (you have spec_json in DB). Build {story, spec: JSON.parse(row.spec_json)}.
+5) Acceptance
+	•	Set IMAGE_BACKEND=openai and OPENAI_IMAGE_MODEL=gpt-image-1 (or use your preferred OpenAI image model).
+	•	Generate a story → check /story/:id.
+	•	All images should depict the same child, same proportions/style, Pixar-like look.
+	•	Outfits reflect each scene (science → lab coat, rocket scene → space pajamas, etc.).
+	•	Flip to IMAGE_BACKEND=sd once you connect your SD/FLUX endpoint; with seeds, consistency becomes rock-solid.
