@@ -275,18 +275,56 @@ async function makeIllustrationBriefs(storyJson: any, openai: OpenAI): Promise<a
 
 /**
  * Format story JSON into readable content with character intro card
+ * Handles both new prompt format and legacy format
  */
 export function formatStoryWithCharacterIntro(storyJson: any): string {
-  const intro = storyJson.character_intro;
-  const chapters = storyJson.chapters || [];
+  let title = '';
+  let logline = '';
+  let storyText = '';
   
-  let formatted = `# ${storyJson.title}\n\n`;
-  
-  if (storyJson.logline) {
-    formatted += `*${storyJson.logline}*\n\n`;
+  // Handle new prompt formats
+  if (storyJson.story_sample) {
+    // Sample mode format
+    title = storyJson.title || 'Untitled Story';
+    logline = storyJson.logline || '';
+    storyText = storyJson.story_sample.text || '';
+  } else if (storyJson.story_full) {
+    // Single/full story mode format
+    title = storyJson.story_full.title || storyJson.title || 'Untitled Story';
+    logline = storyJson.logline || '';
+    
+    // Combine sections into story text
+    if (storyJson.story_full.sections && Array.isArray(storyJson.story_full.sections)) {
+      storyText = storyJson.story_full.sections.map((section: any) => section.text || '').join('\n\n');
+    }
+  } else {
+    // Legacy format fallback
+    title = storyJson.title || 'Untitled Story';
+    logline = storyJson.logline || '';
+    
+    const chapters = storyJson.chapters || [];
+    storyText = chapters.map((chapter: any) => {
+      let chapterText = '';
+      if (chapter.heading) {
+        chapterText += `## ${chapter.heading}\n\n`;
+      }
+      chapterText += chapter.text || '';
+      return chapterText;
+    }).join('\n\n');
+    
+    if (storyJson.closing) {
+      storyText += `\n\n${storyJson.closing}`;
+    }
   }
   
-  // Add character intro card
+  let formatted = `# ${title}\n\n`;
+  
+  if (logline) {
+    formatted += `*${logline}*\n\n`;
+  }
+  
+  // Add character intro card (legacy format)
+  const intro = storyJson.character_intro;
   if (intro) {
     formatted += `## Meet ${intro.name}!\n\n`;
     formatted += `**Age:** ${intro.age}\n\n`;
@@ -302,17 +340,9 @@ export function formatStoryWithCharacterIntro(storyJson: any): string {
     formatted += `---\n\n`;
   }
   
-  // Add chapters
-  chapters.forEach((chapter: any, index: number) => {
-    if (chapter.heading) {
-      formatted += `## ${chapter.heading}\n\n`;
-    }
-    formatted += `${chapter.text}\n\n`;
-  });
-  
-  // Add closing
-  if (storyJson.closing) {
-    formatted += `${storyJson.closing}\n\n`;
+  // Add the main story content
+  if (storyText) {
+    formatted += `${storyText}\n\n`;
   }
   
   formatted += `*The End.*`;
