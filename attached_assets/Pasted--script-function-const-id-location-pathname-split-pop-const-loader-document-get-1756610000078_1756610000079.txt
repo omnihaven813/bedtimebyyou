@@ -1,0 +1,45 @@
+<script>
+(function(){
+  const id = location.pathname.split("/").pop();
+  const loader = document.getElementById("loader");
+  const setText = (el, t)=>{ const n = document.getElementById(el); if(n) n.textContent=t; };
+  const progBar = (()=>{ 
+    const wrap = document.createElement('div');
+    wrap.className="mt-3 h-2 rounded-full bg-white/10 overflow-hidden";
+    const bar = document.createElement('div'); bar.className="h-full bg-white/60"; bar.style.width="10%";
+    wrap.appendChild(bar); loader?.appendChild(wrap);
+    return (p)=> bar.style.width = Math.max(10,Math.min(100, p))+"%";
+  })();
+
+  async function step(){
+    try{
+      const s = await fetch(`/api/story/${id}/status`, {cache:"no-store"}).then(r=>r.json());
+      progBar(s.progress || 10);
+      if (s.isError) { 
+        if (loader) loader.innerHTML = '<div class="rounded-xl border border-red-600/40 bg-red-600/10 p-4 text-red-200">Story generation failed. Tap “Revise” to try again.</div>';
+        return;
+      }
+      if (!s.isReady) return setTimeout(step, 1200);
+      // ready → fetch full story, render
+      const data = await fetch(`/api/story/${id}`, {cache:"no-store"}).then(r=>r.json());
+      if (loader) loader.style.display = "none";
+      setText("title", data.output?.title || "Your Story");
+      setText("logline", data.output?.logline || "");
+      const ch = document.getElementById("chapters"); ch.innerHTML="";
+      (data.output?.chapters||[]).forEach(c=>{
+        const box=document.createElement("div"); box.className="rounded-2xl border border-white/10 p-6";
+        const h=document.createElement("h3"); h.className="text-xl font-semibold mb-2"; h.textContent=c.heading||"";
+        const p=document.createElement("p"); p.className="leading-relaxed text-white/85"; p.textContent=c.text||"";
+        box.appendChild(h); box.appendChild(p); ch.appendChild(box);
+      });
+      const grid=document.getElementById("images"); grid.innerHTML="";
+      (data.images||[]).forEach(src=>{ const card=document.createElement("div"); card.className="rounded-2xl overflow-hidden border border-white/10 bg-black/20"; const img=new Image(); img.src=src; img.className="w-full block"; card.appendChild(img); grid.appendChild(card);});
+      document.getElementById("revisionBadge")?.replaceChildren(document.createTextNode(`Revisions used: ${s.revision_count??0}/3`));
+    }catch(e){
+      // retry softly on transient errors
+      return setTimeout(step, 1500);
+    }
+  }
+  step();
+})();
+</script>

@@ -1,0 +1,143 @@
+Prompt for Agent — Unstick progress: robust status, final flip, and route alias
+
+Goal: Ensure the story delivery page moves from 95% to Ready, and never dead-ends. Add a robust progress API, make the pipeline set stages, and redirect legacy routes (/story-output/:id) to /story/:id.
+
+Tasks (server + front-end):
+
+1) Add staged status in the pipeline
+
+In server/runStory.ts, set explicit stages while running:import { setStatus, getStory } from "../server/db";
+// Add helper to update a JSON status payload (stage/progress/message)
+import { db } from "../server/db";
+const setStage = db.prepare(`UPDATE stories SET status=?, output_json=COALESCE(output_json,'') , updated_at=strftime('%s','now') WHERE id=?`);
+// We'll store stage in status: "queued" | "running:story" | "running:images" | "running:polish" | "ready" | "error"
+
+export async function runStoryPipeline(storyId:number){
+  const row = getStory.get(storyId);
+  try {
+    setStage.run("running:story", storyId);
+    // draft/critic/revise...
+    // after final story JSON ready:
+    setStage.run("running:images", storyId);
+    // generate illustration briefs & images...
+    setStage.run("running:polish", storyId);
+    // any finishing touches...
+    setStatus.run("ready", storyId);
+  } catch (e) {
+    setStatus.run("error", storyId);
+    throw e;
+  }
+}import { setStatus, getStory } from "../server/db";
+// Add helper to update a JSON status payload (stage/progress/message)
+import { db } from "../server/db";
+const setStage = db.prepare(`UPDATE stories SET status=?, output_json=COALESCE(output_json,'') , updated_at=strftime('%s','now') WHERE id=?`);
+// We'll store stage in status: "queued" | "running:story" | "running:images" | "running:polish" | "ready" | "error"
+
+export async function runStoryPipeline(storyId:number){
+  const row = getStory.get(storyId);
+  try {
+    setStage.run("running:story", storyId);
+    // draft/critic/revise...
+    // after final story JSON ready:
+    setStage.run("running:images", storyId);
+    // generate illustration briefs & images...
+    setStage.run("running:polish", storyId);
+    // any finishing touches...
+    setStatus.run("ready", storyId);
+  } catch (e) {
+    setStatus.run("error", storyId);
+    throw e;
+  }
+}2) Upgrade status endpoint to return progress info
+
+Replace the handler for GET /api/story/:id/status so it maps stage → percentage:const PROG: Record<string, number> = {
+  "queued": 5,
+  "running:story": 45,
+  "running:images": 75,
+  "running:polish": 95,
+  "ready": 100,
+  "error": 100
+};
+app.get("/api/story/:id/status", (req,res)=>{
+  const row = getStory.get(Number(req.params.id));
+  if (!row) return res.status(404).json({ error:"not_found" });
+  const stage = row.status || "queued";
+  res.json({
+    stage,
+    progress: PROG[stage] ?? 10,
+    isReady: stage === "ready",
+    isError: stage === "error",
+    revision_count: row.revision_count
+  });
+});3) Redirect legacy route to the canonical one
+
+Some flows use /story-output/:id — alias it:app.get("/story-output/:id", (req,res)=> res.redirect(302, `/story/${req.params.id}`));4) Make the viewer JS flip to “ready” or show error
+
+In public/story.html, replace the polling block with this more defensive version:
+4) Make the viewer JS flip to “ready” or show error
+
+In public/story.html, replace the polling block with this more defensive version:<script>
+(function(){
+  const id = location.pathname.split("/").pop();
+  const loader = document.getElementById("loader");
+  const setText = (el, t)=>{ const n = document.getElementById(el); if(n) n.textContent=t; };
+  const progBar = (()=>{ 
+    const wrap = document.createElement('div');
+    wrap.className="mt-3 h-2 rounded-full bg-white/10 overflow-hidden";
+    const bar = document.createElement('div'); bar.className="h-full bg-white/60"; bar.style.width="10%";
+    wrap.appendChild(bar); loader?.appendChild(wrap);
+    return (p)=> bar.style.width = Math.max(10,Math.min(100, p))+"%";
+  })();
+
+  async function step(){
+    try{
+      const s = await fetch(`/api/story/${id}/status`, {cache:"no-store"}).then(r=>r.json());
+      progBar(s.progress || 10);
+      if (s.isError) { 
+        if (loader) loader.innerHTML = '<div class="rounded-xl border border-red-600/40 bg-red-600/10 p-4 text-red-200">Story generation failed. Tap “Revise” to try again.</div>';
+        return;
+      }
+      if (!s.isReady) return setTimeout(step, 1200);
+      // ready → fetch full story, render
+      const data = await fetch(`/api/story/${id}`, {cache:"no-store"}).then(r=>r.json());
+      if (loader) loader.style.display = "none";
+      setText("title", data.output?.title || "Your Story");
+      setText("logline", data.output?.logline || "");
+      const ch = document.getElementById("chapters"); ch.innerHTML="";
+      (data.output?.chapters||[]).forEach(c=>{
+        const box=document.createElement("div"); box.className="rounded-2xl border border-white/10 p-6";
+        const h=document.createElement("h3"); h.className="text-xl font-semibold mb-2"; h.textContent=c.heading||"";
+        const p=document.createElement("p"); p.className="leading-relaxed text-white/85"; p.textContent=c.text||"";
+        box.appendChild(h); box.appendChild(p); ch.appendChild(box);
+      });
+      const grid=document.getElementById("images"); grid.innerHTML="";
+      (data.images||[]).forEach(src=>{ const card=document.createElement("div"); card.className="rounded-2xl overflow-hidden border border-white/10 bg-black/20"; const img=new Image(); img.src=src; img.className="w-full block"; card.appendChild(img); grid.appendChild(card);});
+      document.getElementById("revisionBadge")?.replaceChildren(document.createTextNode(`Revisions used: ${s.revision_count??0}/3`));
+    }catch(e){
+      // retry softly on transient errors
+      return setTimeout(step, 1500);
+    }
+  }
+  step();
+})();
+</script>
+5) Add a failsafe timeout on the server (optional but helpful)
+
+If a run exceeds 2 minutes, flip to "error" so UI can show “Revise”:// around the start of runStoryPipeline
+const TIMER = setTimeout(()=> { try{ setStatus.run("error", storyId); }catch{} }, 120000);
+// at every successful finish:
+clearTimeout(TIMER);6) Acceptance
+	•	Hitting /story-output/<id> redirects to /story/<id>.
+	•	/api/story/:id/status returns { stage, progress, isReady } with stage updates.
+	•	Viewer progress animates and flips to the rendered story at 100%, or shows an error box with “Revise” if something fails.
+6) Acceptance
+	•	Hitting /story-output/<id> redirects to /story/<id>.
+	•	/api/story/:id/status returns { stage, progress, isReady } with stage updates.
+	•	Viewer progress animates and flips to the rendered story at 100%, or shows an error box with “Revise” if something fails.
+
+⸻
+
+Quick manual checks (you)
+	•	Open the stuck URL again; if it’s on /story-output/..., confirm it redirects to /story/:id.
+	•	Open /api/story/<id>/status in the address bar — you should see a JSON stage that changes over time: running:story → running:images → running:polish → ready.
+	•	If a story still sticks, open /__llm/diag-last and paste the JSON here—I’ll read the trace and point to the exact line that’s stalling

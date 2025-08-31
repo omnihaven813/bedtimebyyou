@@ -1852,6 +1852,9 @@ Create illustration briefs that match each chapter. Outfits must reflect the sce
     try {
       console.log(`[LEGENDARY] Starting legendary generation pipeline for order ${order.id}`);
       
+      // Update status to indicate story generation
+      await storage.updateStoryOrder(order.id, { status: "generating_story" });
+      
       const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
       
       // Import enhanced quality and model routing modules  
@@ -2026,6 +2029,8 @@ IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think pic
       console.log(`[LEGENDARY] Should generate images: ${shouldGenerateImages} (hasIllustration: ${order.hasIllustration}, totalAmount: ${order.totalAmount})`);
       if (shouldGenerateImages) {
         try {
+          // Update status to indicate image generation
+          await storage.updateStoryOrder(order.id, { status: "generating_images" });
           console.log(`[LEGENDARY] Starting outfit-aware illustration generation for order ${order.id}`);
           
           // Use the legendary outfit-aware illustration system
@@ -2080,6 +2085,8 @@ CRITICAL: NO TEXT, NO WORDS, NO LETTERS anywhere. Pure visual storytelling only.
       let audioUrl = null;
       if (order.includeAudio) {
         try {
+          // Update status to indicate audio generation
+          await storage.updateStoryOrder(order.id, { status: "generating_audio" });
           console.log(`Generating audio narration for order ${order.id}`);
           audioUrl = await generateStoryAudio(storyContent, order.voiceType, order.childName);
           console.log(`Audio narration generated for order ${order.id}`);
@@ -2088,6 +2095,9 @@ CRITICAL: NO TEXT, NO WORDS, NO LETTERS anywhere. Pure visual storytelling only.
           // Continue without audio rather than failing the entire order
         }
       }
+      
+      // Update status to indicate polishing/finalizing
+      await storage.updateStoryOrder(order.id, { status: "polishing" });
 
       // Update order with generated content
       await storage.updateStoryOrder(order.id, {
@@ -5473,6 +5483,48 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     if (!consumeOneCredit(customerId)) return res.status(402).json({ error: "No credits" });
     // Credit consumed successfully
     return res.json({ ok: true });
+  });
+
+  // Redirect legacy route to new route
+  app.get("/story-output/:orderId", (req, res) => {
+    res.redirect(302, `/story/${req.params.orderId}`);
+  });
+  
+  // Get story order status with progress info
+  app.get("/api/story-orders/:orderId/status", async (req, res) => {
+    try {
+      const { orderId } = req.params;
+      const order = await storage.getStoryOrder(orderId);
+      
+      if (!order) {
+        return res.status(404).json({ error: "not_found" });
+      }
+      
+      // Map status to progress percentage
+      const PROGRESS_MAP: Record<string, number> = {
+        "generating": 10,
+        "generating_story": 25,
+        "generating_images": 60,
+        "generating_audio": 80,
+        "polishing": 95,
+        "completed": 100,
+        "failed": 100
+      };
+      
+      const stage = order.status || "generating";
+      const progress = PROGRESS_MAP[stage] ?? 10;
+      
+      res.json({
+        stage,
+        progress,
+        isReady: stage === "completed",
+        isError: stage === "failed",
+        revision_count: order.revisionsUsed || 0
+      });
+    } catch (error) {
+      console.error('Error fetching story status:', error);
+      res.status(500).json({ error: "Failed to fetch status" });
+    }
   });
 
   // Get story order by ID

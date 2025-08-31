@@ -78,46 +78,46 @@ export default function StoryOutput() {
     enabled: !!orderId,
     refetchInterval: (data) => {
       // Auto-refresh every 3 seconds if story is still generating
-      return data?.status === 'generating' ? 3000 : false;
+      const isGenerating = data?.status && !['completed', 'failed'].includes(data.status);
+      return isGenerating ? 3000 : false;
     },
     refetchIntervalInBackground: true,
   });
 
-  // Enhanced progress tracking (moved after order is defined)
+  // Fetch status with progress info
+  const { data: statusInfo } = useQuery({
+    queryKey: ['/api/story-orders', orderId, 'status'],
+    queryFn: async () => {
+      const response = await fetch(`/api/story-orders/${orderId}/status`);
+      if (!response.ok) throw new Error('Failed to fetch status');
+      return response.json();
+    },
+    enabled: !!orderId && order?.status !== 'completed',
+    refetchInterval: order?.status === 'completed' ? false : 2000,
+  });
+
+  // Enhanced progress tracking based on actual status
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    
-    if (order?.status === 'generating') {
-      // Simulate progress during generation
-      interval = setInterval(() => {
-        setProgress((prev) => {
-          const newProgress = Math.min(prev + Math.random() * 3, 95);
-          
-          // Update progress messages
-          if (newProgress < 20) {
-            setProgressMessage("🎭 Crafting your personalized story...");
-          } else if (newProgress < 40) {
-            setProgressMessage("✨ Adding magical touches and character details...");
-          } else if (newProgress < 60) {
-            setProgressMessage("🎨 Creating beautiful illustrations...");
-          } else if (newProgress < 80) {
-            setProgressMessage("📖 Polishing the final story...");
-          } else {
-            setProgressMessage("🌟 Almost ready! Final touches...");
-          }
-          
-          return newProgress;
-        });
-      }, 800);
+    if (statusInfo) {
+      setProgress(statusInfo.progress || 0);
+      
+      // Update progress messages based on stage
+      const messages: Record<string, string> = {
+        "generating": "🎭 Initializing story generation...",
+        "generating_story": "✨ Crafting your personalized story...",
+        "generating_images": "🎨 Creating beautiful illustrations...",
+        "generating_audio": "🎵 Generating voice narration...",
+        "polishing": "🌟 Adding final touches...",
+        "completed": "✅ Story complete!",
+        "failed": "❌ Story generation encountered an issue"
+      };
+      
+      setProgressMessage(messages[statusInfo.stage] || messages.generating);
     } else if (order?.status === 'completed') {
       setProgress(100);
       setProgressMessage("✅ Story complete!");
     }
-    
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [order?.status]);
+  }, [statusInfo, order?.status]);
 
   // Fetch revision status
   const { data: revisionStatus } = useQuery({
@@ -220,8 +220,9 @@ export default function StoryOutput() {
     return sceneTitles[index] || `Scene ${index + 1}`;
   };
 
-  // Enhanced loading state with progress
-  if (isLoading || order?.status === 'generating') {
+  // Enhanced loading state with progress - check all generating states
+  const isGenerating = order?.status && !['completed', 'failed'].includes(order.status);
+  if (isLoading || isGenerating) {
     return (
       <>
         <SEOHead 
