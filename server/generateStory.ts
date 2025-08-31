@@ -6,6 +6,13 @@ import { compileImagePrompt, generateSceneSnippet, loadImageRoles } from '../lib
 import { costTracker } from './costTracker';
 import { STORY_SYSTEM, ILLUST_GUIDE } from './llm/prompts';
 import { characterFingerprint } from './illustrations/consistency';
+import { 
+  createLCECharacter, 
+  calculateIllustrationCount, 
+  generateSeed, 
+  generateSampleCapMessage,
+  type LCEInput
+} from '../lib/legendary_character_engine';
 
 /**
  * Generate story content and images for a story order
@@ -17,33 +24,56 @@ export async function generateStoryAsync(
   openai: OpenAI
 ) {
   try {
-    console.log(`[Story Generation] Starting for order ${orderId}`);
+    console.log(`[Story + Art Orchestrator] Starting for order ${orderId}`);
     
-    // Build visual descriptor for character
-    const visualDescriptor = storyOrder.characterAnalysis || buildVisualDescriptor({
-      skinTone: storyOrder.skinTone,
-      hairColor: storyOrder.hairColor,
-      hairStyle: storyOrder.hairStyle,
-      eyeColor: storyOrder.eyeColor,
-      outfit: 'colorful outfit'
-    });
+    // Create LCE character from story order
+    const lceInput: LCEInput = {
+      child_name: storyOrder.childName,
+      age: storyOrder.age,
+      gender: storyOrder.gender || "skip",
+      pronouns: storyOrder.pronouns || { subject: "they", object: "them", possessive: "their" },
+      skin_tone: storyOrder.skinTone || "medium skin",
+      hair: {
+        color: storyOrder.hairColor || "brown",
+        style: storyOrder.hairStyle || "wavy",
+        length: storyOrder.hairLength || "shoulder-length"
+      },
+      eye_color: storyOrder.eyeColor || "brown",
+      outfit: {
+        top: {
+          type: storyOrder.outfitTop || "t-shirt",
+          color: storyOrder.outfitTopColor || "blue",
+          pattern: storyOrder.outfitTopPattern || "solid"
+        },
+        bottom: {
+          type: storyOrder.outfitBottom || "pants",
+          color: storyOrder.outfitBottomColor || "dark blue"
+        },
+        shoes: {
+          type: storyOrder.shoesType || "sneakers",
+          color: storyOrder.shoesColor || "white"
+        }
+      },
+      interests: Array.isArray(storyOrder.interests) ? storyOrder.interests : [storyOrder.interests],
+      setting: storyOrder.setting || "magical bedroom adventure",
+      lesson_focus: storyOrder.lessonFocus || "habit1",
+      story_mode: storyOrder.storyMode || "single",
+      story_length_pages: storyOrder.pages || 4,
+      ending_mode: storyOrder.endingMode || "resolution",
+      addon_images: storyOrder.addonImages || "none",
+      addon_voice: storyOrder.includeAudio || false
+    };
     
-    console.log(`[Story Generation] Visual descriptor: ${visualDescriptor}`);
+    // Create LCE character with visual lock
+    const lceCharacter = createLCECharacter(lceInput);
+    console.log(`[LCE] Character locked with ID: ${lceCharacter.character_id}`);
     
-    // Build story specification for enhanced Legendary system
-    const storySpec = `
-STORY_SPEC:
-Child: ${storyOrder.childName}, age ${storyOrder.age}
-Interests: ${storyOrder.interests}
-Occasion: ${storyOrder.occasion || 'bedtime adventure'}
-Character Visuals: ${visualDescriptor}
-Tone: gentle and exciting
-Target Length: 4-6 chapters, 600-800 words total
-    `.trim();
+    // Build enhanced story specification using new LCE format
+    const storySpec = buildStorySpecification(lceInput, lceCharacter);
     
-    // Generate story using enhanced Legendary system with GPT-5
-    const model = getTextModelFor('paid_oneoff');
-    console.log(`[LEGENDARY] Using model: ${model} for enhanced story generation`);
+    // Get appropriate model for story mode
+    const model = getTextModelFor(determineStoryPlan(lceInput.story_mode));
+    console.log(`[Story + Art Orchestrator] Using model: ${model} for ${lceInput.story_mode} mode`);
     
     const storyResponse = await openai.chat.completions.create({
       model,
@@ -52,32 +82,32 @@ Target Length: 4-6 chapters, 600-800 words total
         { role: 'user', content: storySpec }
       ],
       temperature: 0.85,
-      max_tokens: 2000,
+      max_tokens: 3000, // Increased for complex output contracts
       response_format: { type: "json_object" }
     });
     
-    console.log(`[LEGENDARY] Story generation response received`);
+    console.log(`[Story + Art Orchestrator] Story generation response received`);
     
     const storyContent = storyResponse.choices[0]?.message?.content || '';
-    console.log(`[LEGENDARY] Raw story content: ${storyContent.substring(0, 200)}...`);
+    console.log(`[Story + Art Orchestrator] Raw story content: ${storyContent.substring(0, 200)}...`);
     
-    // Parse the JSON response to extract story and character intro
+    // Parse the JSON response
     let storyJson;
     try {
       storyJson = JSON.parse(storyContent);
-      console.log(`[LEGENDARY] Parsed story JSON successfully`);
-      console.log(`[LEGENDARY] Character intro:`, JSON.stringify(storyJson.character_intro, null, 2));
+      console.log(`[Story + Art Orchestrator] Parsed story JSON successfully`);
+      console.log(`[Story + Art Orchestrator] LCE Character:`, JSON.stringify(storyJson.lce_character, null, 2));
     } catch (parseError) {
-      console.error(`[LEGENDARY] Failed to parse story JSON:`, parseError);
+      console.error(`[Story + Art Orchestrator] Failed to parse story JSON:`, parseError);
       throw new Error('Story generation returned invalid JSON');
     }
     
-    // Track cost for GPT-5 generation
+    // Track cost for story generation
     costTracker.logTextGeneration({
       model,
-      inputTokens: 100, // Estimate
+      inputTokens: 150, // Estimate
       outputTokens: storyContent.length / 4, // Rough estimate
-      purpose: 'Story generation (GPT-5)'
+      purpose: `Story generation (${lceInput.story_mode} mode)`
     });
     
     // Generate illustration briefs using the new ILLUST_GUIDE system
@@ -87,46 +117,39 @@ Target Length: 4-6 chapters, 600-800 words total
     // Convert story JSON to readable format with character intro card
     const formattedStoryContent = formatStoryWithCharacterIntro(storyJson);
     
+    // Build visual descriptor from LCE character
+    const visualDescriptor = buildVisualDescriptorFromLCE(storyJson.lce_character);
+    
     // Update story order with enhanced content
     await storage.updateStoryOrder(orderId, {
       storyContent: formattedStoryContent,
       storyJson: JSON.stringify(storyJson), // Save full JSON for later use
       visualDescriptor,
       characterDescription: visualDescriptor,
-      characterIntro: JSON.stringify(storyJson.character_intro),
+      lceCharacter: JSON.stringify(storyJson.lce_character),
       status: 'generating_images'
     });
     
-    // Generate scene-by-scene illustrations using character consistency
+    // Generate scene-by-scene illustrations using LCE consistency
     const imageUrls = [];
-    console.log(`[LEGENDARY] Generating ${illustrationBriefs.length} scene-specific images with character consistency`);
+    const illustrations = storyJson.illustrations || [];
+    console.log(`[Story + Art Orchestrator] Generating ${illustrations.length} LCE-consistent images`);
     
-    // Use consistent style seed for character consistency
-    const styleSeed = Math.abs(hashCode(storyOrder.childName + orderId)) % 1000000;
+    // Use LCE character for consistent image generation
+    const lceChar = storyJson.lce_character;
     
-    // Build spec object for character fingerprint
-    const spec = {
-      child: {
-        name: storyOrder.childName,
-        age: storyOrder.age
-      },
-      skinTone: storyOrder.skinTone,
-      hairColor: storyOrder.hairColor,
-      hairStyle: storyOrder.hairStyle,
-      eyeColor: storyOrder.eyeColor,
-      interests: storyOrder.interests || [],
-      baseOutfit: storyJson.character_intro?.signature_outfit
-    };
-    
-    // Generate images for each illustration brief
-    for (let i = 0; i < illustrationBriefs.length; i++) {
-      const brief = illustrationBriefs[i];
+    // Generate images for each illustration from the story JSON
+    for (let i = 0; i < illustrations.length; i++) {
+      const illustration = illustrations[i];
       
-      // Build enhanced prompt with character consistency
-      const characterDetails = storyJson.character_intro;
-      const enhancedPrompt = buildScenePrompt(brief, characterDetails, visualDescriptor, styleSeed, spec);
+      // Generate stable seed for this specific illustration
+      const seed = generateSeed(lceChar.character_id, orderId, `p${illustration.for_pages[0]}`);
       
-      console.log(`[LEGENDARY] Generating scene ${i + 1}: ${brief.scene.substring(0, 50)}...`);
+      // Build LCE-enhanced prompt
+      const enhancedPrompt = buildLCEImagePrompt(illustration, lceChar, seed);
+      
+      console.log(`[Story + Art Orchestrator] Generating scene ${i + 1}: ${illustration.scene ? illustration.scene.substring(0, 50) : `Pages ${illustration.for_pages.join('-')}`}...`);
+      console.log(`[LCE] Using seed ${seed} for character consistency`);
       
       try {
         const imageResponse = await openai.images.generate({
@@ -148,7 +171,7 @@ Target Length: 4-6 chapters, 600-800 words total
           });
         }
       } catch (imageError) {
-        console.error(`[LEGENDARY] Failed to generate scene ${i + 1} image:`, imageError);
+        console.error(`[Story + Art Orchestrator] Failed to generate scene ${i + 1} image:`, imageError);
       }
     }
     
@@ -253,7 +276,7 @@ async function makeIllustrationBriefs(storyJson: any, openai: OpenAI): Promise<a
 /**
  * Format story JSON into readable content with character intro card
  */
-function formatStoryWithCharacterIntro(storyJson: any): string {
+export function formatStoryWithCharacterIntro(storyJson: any): string {
   const intro = storyJson.character_intro;
   const chapters = storyJson.chapters || [];
   
@@ -336,7 +359,7 @@ Create a warm, magical illustration that maintains perfect character consistency
 }
 
 // Simple hash function for consistent seeds
-function hashCode(str: string): number {
+export function hashCode(str: string): number {
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
     const char = str.charCodeAt(i);
@@ -344,4 +367,96 @@ function hashCode(str: string): number {
     hash = hash & hash;
   }
   return hash;
+}
+
+/**
+ * Build story specification for the new LCE system
+ */
+export function buildStorySpecification(lceInput: LCEInput, lceCharacter: any): string {
+  const samplesUsed = 0; // TODO: Get from storage/session
+  const sampleCapMessage = generateSampleCapMessage(samplesUsed);
+  
+  return `
+STORY_ORCHESTRATOR_REQUEST:
+{
+  "lce_input": ${JSON.stringify(lceInput)},
+  "character_locked": ${JSON.stringify(lceCharacter)},
+  "samples_used": ${samplesUsed},
+  "required_state": "paywall_ready"
+}
+
+Generate a ${lceInput.story_mode} story following the complete Story + Art Orchestrator specification.
+Use the exact output contract for "${lceInput.story_mode}" mode.
+Ensure proper illustration density and LCE consistency.
+Sample cap message should be: "${sampleCapMessage}"
+  `.trim();
+}
+
+/**
+ * Map story mode to story plan for model selection
+ */
+export function determineStoryPlan(storyMode: string): 'sample' | 'paid_oneoff' | 'subscriber' | 'default' {
+  switch (storyMode) {
+    case 'sample':
+      return 'sample';
+    case 'single':
+    case 'pack':
+      return 'paid_oneoff';
+    case 'monthly':
+      return 'subscriber';
+    default:
+      return 'default';
+  }
+}
+
+/**
+ * Build visual descriptor from LCE character for backwards compatibility
+ */
+function buildVisualDescriptorFromLCE(lceCharacter: any): string {
+  if (!lceCharacter || !lceCharacter.visual_lock) {
+    return 'a curious child with bright eyes and a warm smile';
+  }
+  
+  const lock = lceCharacter.visual_lock;
+  const hairDesc = `${lock.hair.style} ${lock.hair.color} hair`;
+  const outfitDesc = `${lock.outfit.top.color} ${lock.outfit.top.type} with ${lock.outfit.top.pattern} pattern`;
+  const shoesDesc = `${lock.outfit.shoes.color} ${lock.outfit.shoes.type}`;
+  
+  return `a child with ${lock.skin_tone}, ${lock.eyes}, ${hairDesc}, wearing ${outfitDesc} and ${shoesDesc}`;
+}
+
+/**
+ * Build LCE-enhanced image prompt with perfect character consistency
+ */
+export function buildLCEImagePrompt(illustration: any, lceCharacter: any, seed: number): string {
+  const lock = lceCharacter.visual_lock;
+  const childName = lceCharacter.character_id.substring(0, 8); // Use character ID as name fallback
+  
+  // Build character fingerprint
+  const fingerprint = `${childName}, ${lock.skin_tone}, ${lock.eyes}, ${lock.hair.style} ${lock.hair.color} hair`;
+  
+  // Build outfit description
+  const outfitDesc = `${lock.outfit.top.color} ${lock.outfit.top.type} with ${lock.outfit.top.pattern} pattern, ${lock.outfit.bottom.color} ${lock.outfit.bottom.type}, ${lock.outfit.shoes.color} ${lock.outfit.shoes.type}`;
+  
+  // Get scene and environment
+  const scene = illustration.scene || illustration.character_pose || "child in a magical moment";
+  const environment = illustration.environment || lock.environment.scene;
+  
+  return `Single cinematic frame. One child only. Same face and proportions.
+
+LOCKED CHARACTER: ${fingerprint}, wearing ${outfitDesc}
+
+SCENE: ${scene}
+
+ENVIRONMENT: ${environment}
+- Time: ${lock.environment.time_of_day}
+- Palette: ${lock.environment.palette_notes}
+- Shot: medium shot, ${illustration.framing || "compose safe for 16:9 and 4:5 crops"}
+
+STYLE: Pixar-inspired, warm cinematic lighting, soft depth-of-field, expressive eyes, magical sparkles
+CHARACTER CONSISTENCY SEED: ${seed}
+
+NEGATIVE PROMPTS: blurry, text artifacts, extra limbs, inconsistent character, distorted face, collage, mood board, grid, reference sheet, color swatches, inset frames, UI text, labels, watermarks, multiple panels, split screen, style guide, pattern mismatch, wrong colors, logos/brands, age-inappropriate, extra fingers
+
+Create a warm, magical illustration maintaining perfect LCE character consistency.`;
 }

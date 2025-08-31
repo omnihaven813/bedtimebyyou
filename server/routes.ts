@@ -1897,281 +1897,29 @@ Create illustration briefs that match each chapter. Outfits must reflect the sce
     }
   }
 
-  // Async story generation function with multi-page illustrations
+  // Async story generation function using Story + Art Orchestrator
   async function generateStoryAsync(order: any) {
     try {
-      console.log(`[LEGENDARY] Starting legendary generation pipeline for order ${order.id}`);
+      console.log(`[Story + Art Orchestrator] Starting generation pipeline for order ${order.id}`);
       
       // Update status to indicate story generation
       await storage.updateStoryOrder(order.id, { status: "generating_story" });
       
       const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
       
-      // Import enhanced quality and model routing modules  
-      const { buildVisualDescriptor, validateStoryQuality } = await import('../lib/quality');
-      const { getTextModelFor, loadSystemPrompt, createStoryPrompt, logModelUsage, getWordCountRange } = await import('../lib/model_routing');
+      // Import the new Story + Art Orchestrator generation function
+      const { generateStoryAsync: generateStoryWithLCE } = await import('./generateStory');
       
-      // Build visual descriptor for one-off stories
-      let visualDescriptor = '';
-      if (order.avatarDescriptor) {
-        visualDescriptor = order.avatarDescriptor;
-      } else {
-        visualDescriptor = buildVisualDescriptor({
-          skinTone: order.skinTone,
-          hairColor: order.hairColor,
-          hairStyle: order.hairStyle,
-          eyeColor: order.eyeColor,
-          outfit: order.outfit || 'adventurous outfit'
-        });
-      }
+      // Call the new unified generation system
+      await generateStoryWithLCE(order.id, order, storage, openai);
       
-      // Update order with visual descriptor
-      order.visualDescriptor = visualDescriptor;
+      console.log(`[Story + Art Orchestrator] Generation completed for order ${order.id}`);
       
-      // Build character description for story metadata
-      const characterDescription = `${order.childName}, a ${order.age}-year-old with ${visualDescriptor}`;
-      
-      // Determine plan type for model routing
-      const plan = order.type?.includes('subscription') ? 'subscriber' : 
-                  order.type?.includes('pack') ? 'paid_oneoff' : 'paid_oneoff';
-      
-      // Use enhanced model routing for master children's author quality
-      const selectedModel = getTextModelFor(plan);
-      const systemPrompt = loadSystemPrompt('story');
-      
-      // Create enhanced story prompt with advanced features
-      const basePrompt = createStoryPrompt({
-        systemPrompt,
-        childName: order.childName,
-        age: order.age,
-        interests: order.interests,
-        visualDescriptor,
-        tone: order.tone || 'gentle',
-        isSample: false
-      });
-      
-      // Add advanced features to the base prompt
-      const enhancedPrompt = `${basePrompt}
-
-ADVANCED FEATURES:
-STORY TYPE: ${order.storyType}
-${order.familyMembers && order.familyMembers.length > 0 ? `FAMILY: Include ${order.familyMembers.join(', ')} as supporting characters` : ''}
-${order.culturalElements ? `CULTURAL ELEMENTS: Respectfully incorporate ${order.culturalElements}` : ''}
-${order.storyType === 'educational' && order.educationalTheme ? `EDUCATIONAL FOCUS: ${order.educationalTheme} - weave learning naturally into the adventure` : ''}
-${order.storyType === 'interactive' ? `INTERACTIVE: Include 2-3 choice points where ${order.childName} makes decisions` : ''}
-${order.storyType === 'series' ? `SERIES: This is an ongoing adventure featuring ${order.childName} as the recurring hero` : ''}
-${order.storyType === 'monthly' ? `MONTHLY ADVENTURE: This is Day ${order.seriesDay || 1} of ${order.childName}'s 30-day magical journey. 
-${order.previousNightStory ? `PREVIOUS STORY: Continue from where we left off: "${order.previousNightStory.slice(-300)}"` : 'START: Begin an epic monthly adventure that will continue tomorrow night.'}
-CLIFFHANGER: End with an exciting cliffhanger that makes ${order.childName} eager for tomorrow's continuation.
-CHARACTER CONSISTENCY: Keep ${visualDescriptor} looking exactly the same throughout the entire 30-day series.` : ''}
-
-STORY LENGTH: ${getStoryLength(order.storyLength)} words
-SPECIAL INSTRUCTIONS:
-- Write in the style of a master children's author
-- Make the story unforgettable for kids, parents, and grandparents alike
-- Include interests: ${order.interests}
-- Age-appropriate for ${order.age} years old
-- Weave in at least two subtle visual details from 'Character Visuals' (hair/eyes/outfit/colors) so the child feels seen. Avoid a laundry list; mention naturally.
-- Gently teach one lesson (kindness, patience, courage, or gratitude)
-- No scary content, keep it magical and positive
-- Structure with clear scenes for illustrations
-${order.storyType === 'monthly' ? '- End with an exciting cliffhanger for tomorrow night' : '- End with a calm bedtime closure'}
-- Start with a short, charming TITLE line, then the story
-${order.occasion ? `- Incorporate the special occasion: ${order.occasion}` : ''}
-${order.includeAudio ? `- AUDIO READY: Structure for ${order.voiceType} narration with clear dialogue` : ''}
-${order.storyType === 'interactive' ? `- Add choice points: [CHOICE: Option A / Option B]` : ''}
-
-IMPORTANT: Write with 4-5 distinct scenes for beautiful illustrations. Think picture book quality.
-      `.trim();
-
-      // Log model usage for admin tracking
-      logModelUsage({
-        plan,
-        model: selectedModel,
-        userId: order.userId,
-        orderId: order.id
-      });
-
-      // =========================
-      // LEGENDARY 2-PASS PIPELINE  
-      // =========================
-      
-      // Phase 1: Generate Draft Story
-      let storyJson = await generateDraftStory(order, openai);
-      
-      // Phase 2: Critic Evaluation
-      const criticism = await criticizeStory(storyJson, openai);
-      
-      // Phase 3: Auto-Revise if Score < 88
-      if (criticism.score < 88) {
-        console.log(`[LEGENDARY] Auto-revising: score ${criticism.score} < 88`);
-        storyJson = await reviseStory(storyJson, criticism, order, openai);
-        console.log(`[LEGENDARY] Revision complete - moving to illustrations`);
-      } else {
-        console.log(`[LEGENDARY] Draft approved: score ${criticism.score} >= 88`);
-      }
-      
-      // Convert JSON story back to markdown format for compatibility
-      let storyContent = `# ${storyJson.title}\n\n${storyJson.logline}\n\n`;
-      if (storyJson.chapters) {
-        storyContent += storyJson.chapters.map((chapter: any) => 
-          `## ${chapter.heading}\n\n${chapter.text}`
-        ).join('\n\n');
-      }
-      if (storyJson.closing) {
-        storyContent += `\n\n${storyJson.closing}`;
-      }
-      
-      console.log(`[LEGENDARY] Final story length: ${storyContent.length} characters`);
-      
-      // Enhanced quality validation for paid stories
-      const wordRange = getWordCountRange(order.age);
-      const qualityCheck = validateStoryQuality(storyContent, {
-        minWords: wordRange.min,
-        maxWords: wordRange.max,
-        minNameMentions: 4,
-        childName: order.childName,
-        visualDescriptor: visualDescriptor,
-        minVisualMentions: 2,
-        age: order.age,
-        isSample: false,
-        modelUsed: selectedModel
-      });
-      
-      console.log(`Enhanced quality check for order ${order.id}:`, qualityCheck);
-      
-      // If quality issues, retry once with enhanced directive
-      if (!qualityCheck.valid && (qualityCheck.visualMentions < 2 || !qualityCheck.hasLifeLesson || !qualityCheck.hasProperEnding)) {
-        console.log(`Retrying story generation for order ${order.id} - quality issues:`, qualityCheck.issues);
-        
-        const retryPrompt = enhancedPrompt + `\n\nREVISION REQUIRED: Tighten to age-appropriate length (${wordRange.min}-${wordRange.max} words); ensure descriptors and lesson are present; bedtime cadence; end with "The End."`;
-        
-        const retryResponse = await openai.chat.completions.create(
-          createOpenAIParams(selectedModel, [{ role: "user", content: retryPrompt }], 1500, 0.8)
-        );
-        
-        storyContent = retryResponse.choices[0]?.message?.content || storyContent;
-        
-        // Re-validate with enhanced system
-        const retryQualityCheck = validateStoryQuality(storyContent, {
-          minWords: wordRange.min,
-          maxWords: wordRange.max,
-          minNameMentions: 4,
-          childName: order.childName,
-          visualDescriptor: visualDescriptor,
-          minVisualMentions: 2,
-          age: order.age,
-          isSample: false,
-          modelUsed: selectedModel
-        });
-        
-        console.log(`Retry enhanced quality check for order ${order.id}:`, retryQualityCheck);
-      }
-      
-      let illustrationUrl = null;
-      let illustrationPages: string[] = [];
-      
-      // =========================
-      // LEGENDARY OUTFIT-AWARE ILLUSTRATIONS
-      // =========================
-      
-      const shouldGenerateImages = order.hasIllustration || order.totalAmount > 0; // Generate for all paid stories
-      console.log(`[LEGENDARY] Should generate images: ${shouldGenerateImages} (hasIllustration: ${order.hasIllustration}, totalAmount: ${order.totalAmount})`);
-      if (shouldGenerateImages) {
-        try {
-          // Update status to indicate image generation
-          await storage.updateStoryOrder(order.id, { status: "generating_images" });
-          console.log(`[LEGENDARY] Starting outfit-aware illustration generation for order ${order.id}`);
-          
-          // Use the legendary outfit-aware illustration system
-          const outfitAwareImages = await generateOutfitAwareIllustrations(storyJson, order, openai);
-          
-          if (outfitAwareImages.length > 0) {
-            illustrationUrl = outfitAwareImages[0]; // Cover image
-            illustrationPages = outfitAwareImages.slice(1); // Scene images
-            console.log(`[LEGENDARY] Generated ${outfitAwareImages.length} outfit-aware images (1 cover + ${illustrationPages.length} scenes)`);
-          } else {
-            console.log(`[LEGENDARY] No images generated - falling back to legacy system`);
-          }
-          
-          // Legacy fallback if outfit-aware system fails
-          if (outfitAwareImages.length === 0) {
-            console.log(`[LEGENDARY] Falling back to legacy illustration system`);
-            
-            // Generate consistent character seed for all images
-            const characterSeed = `${order.childName}_${order.id}_consistency`.slice(0, 20);
-            
-            // Build enhanced character descriptor for perfect consistency
-            const consistentCharacterDescriptor = `${order.childName}, age ${order.age}, with ${visualDescriptor}`;
-            
-            // Legacy system with basic prompts (simplified version)
-            const legacyPrompt = `PIXAR COVER: Beautiful portrait of ${consistentCharacterDescriptor} in a magical bedtime adventure setting. 
-STYLE: Premium Pixar 3D animation, professional children's book cover quality, vibrant colors.
-CRITICAL: NO TEXT, NO WORDS, NO LETTERS anywhere. Pure visual storytelling only.`;
-            
-            try {
-              const legacyResponse = await openai.images.generate({
-                model: "dall-e-3",
-                prompt: legacyPrompt,
-                n: 1,
-                size: "1024x1024",
-                quality: "hd",
-                style: "vivid",
-              });
-              
-              illustrationUrl = legacyResponse.data?.[0]?.url || null;
-              console.log(`[LEGENDARY] Legacy cover image generated: ${illustrationUrl ? 'SUCCESS' : 'FAILED'}`);
-            } catch (legacyError: any) {
-              console.log(`[LEGENDARY] Legacy image generation failed:`, legacyError.message);
-            }
-          }
-        } catch (illustrationError: any) {
-          console.log(`Illustration generation failed for ${order.id}, proceeding with story only:`, illustrationError.message);
-          // Continue without illustrations rather than failing the entire order
-        }
-      }
-
-      // Generate audio narration if requested
-      let audioUrl = null;
-      if (order.includeAudio) {
-        try {
-          // Update status to indicate audio generation
-          await storage.updateStoryOrder(order.id, { status: "generating_audio" });
-          console.log(`Generating audio narration for order ${order.id}`);
-          audioUrl = await generateStoryAudio(storyContent, order.voiceType, order.childName);
-          console.log(`Audio narration generated for order ${order.id}`);
-        } catch (audioError: any) {
-          console.log(`Audio generation failed for ${order.id}:`, audioError.message);
-          // Continue without audio rather than failing the entire order
-        }
-      }
-      
-      // Update status to indicate polishing/finalizing
-      await storage.updateStoryOrder(order.id, { status: "polishing" });
-
-      // Update order with generated content
-      await storage.updateStoryOrder(order.id, {
-        storyContent,
-        illustrationUrl,
-        illustrationPages,
-        characterDescription,
-        audioUrl,
-        storyType: order.storyType,
-        educationalTheme: order.educationalTheme,
-        familyMembers: order.familyMembers,
-        culturalElements: order.culturalElements,
-        isInteractive: order.storyType === 'interactive',
-        voiceType: order.voiceType,
-        status: "completed"
-      });
-
-      console.log(`Story generation completed for order ${order.id}`);
     } catch (error: any) {
-      console.error(`Error generating story for order ${order.id}:`, error);
+      console.error(`[Story + Art Orchestrator] Error in story generation for order ${order.id}:`, error);
       
-      // Check if this is a quota/rate limit error and provide helpful message
-      if (error.code === 'insufficient_quota' || error.status === 429) {
-        await storage.updateStoryOrder(order.id, { 
+      if (error.code === 'insufficient_quota' || error.status === 429 || error.code === 'rate_limit_exceeded') {
+        await storage.updateStoryOrder(order.id, {
           status: "failed",
           storyContent: "We're experiencing high demand! Please contact support for assistance with your story generation." 
         });
@@ -2203,10 +1951,10 @@ CRITICAL: NO TEXT, NO WORDS, NO LETTERS anywhere. Pure visual storytelling only.
     return params;
   }
 
-  // Free trial story generation function
+  // Free trial story generation function using Story + Art Orchestrator
   async function generateFreeTrialAsync(trial: any) {
     try {
-      console.log(`Generating free trial story for ${trial.id}`);
+      console.log(`[Story + Art Orchestrator] Generating free trial story for ${trial.id}`);
       console.log('Trial has photo-based character data:', {
         hasCharacterImage: !!trial.characterImage,
         hasVisualDescriptor: !!trial.visualDescriptor,
@@ -2214,319 +1962,173 @@ CRITICAL: NO TEXT, NO WORDS, NO LETTERS anywhere. Pure visual storytelling only.
         hasDescriptorJson: !!trial.descriptorJson
       });
       
-      // Import enhanced quality and model routing modules
-      const { buildVisualDescriptor, validateStoryQuality, detectConflict } = await import('../lib/quality');
-      const { getTextModelFor, logModelUsage, getSampleWordCountRange } = await import('../lib/model_routing');
-      const { compileStoryPrompt } = await import('../lib/prompt_compiler');
-      const { generateSceneSnippet, loadImageRoles, getImageCount, getImageRoles: getImageRolesList, compileImagePrompt } = await import('../lib/image_generation');
+      // Import LCE system and orchestrator modules
+      const { createLCECharacter } = await import('../lib/legendary_character_engine');
+      const { buildVisualDescriptor } = await import('../lib/quality');
+      const { getTextModelFor } = await import('../lib/model_routing');
+      const { STORY_SYSTEM } = await import('./llm/prompts');
+      const { formatStoryWithCharacterIntro, buildLCEImagePrompt, hashCode, determineStoryPlan } = await import('./generateStory');
       
-      // Use character data from photo upload if available, otherwise build from traits
-      let visualDescriptor = '';
-      let descriptorJson = null;
-      let characterSeed = '';
+      // Build LCE input from trial data
+      const lceInput: any = {
+        child_name: trial.childName,
+        age: trial.age,
+        gender: trial.childGender || "skip",
+        pronouns: { subject: "they", object: "them", possessive: "their" },
+        skin_tone: trial.skinTone || "medium skin",
+        hair: {
+          color: trial.hairColor || "brown",
+          style: trial.hairStyle || "wavy",
+          length: "shoulder-length"
+        },
+        eye_color: trial.eyeColor || "brown",
+        outfit: {
+          top: {
+            type: "t-shirt",
+            color: "blue",
+            pattern: "solid"
+          },
+          bottom: {
+            type: "pants",
+            color: "dark blue"
+          },
+          shoes: {
+            type: "sneakers",
+            color: "white"
+          }
+        },
+        interests: Array.isArray(trial.interests) ? trial.interests : [trial.interests],
+        setting: "magical bedroom adventure",
+        lesson_focus: "habit1",
+        story_mode: "sample",
+        story_length_pages: 1, // Sample stories are 1 page equivalent
+        ending_mode: "resolution",
+        addon_images: "none",
+        addon_voice: false
+      };
       
+      // Use photo-based visual data if available
       if (trial.visualDescriptor && trial.characterSeed) {
-        // Use the exact character data from photo upload for consistency
-        console.log('Using photo-based character data for consistency');
-        visualDescriptor = trial.visualDescriptor;
-        descriptorJson = trial.descriptorJson;
-        characterSeed = trial.characterSeed;
-      } else if (trial.avatarDescriptor) {
-        // Use avatar descriptor if available
-        visualDescriptor = trial.avatarDescriptor;
-        characterSeed = trial.id.substring(0, 16);
+        console.log('Using photo-based character data for LCE consistency');
+        trial.visualDescriptor = trial.visualDescriptor;
+        trial.descriptorJson = trial.descriptorJson;
+        trial.characterSeed = trial.characterSeed;
       } else {
-        // Build from individual traits
-        visualDescriptor = buildVisualDescriptor({
+        // Build visual descriptor for character consistency
+        const visualDescriptor = buildVisualDescriptor({
           skinTone: trial.skinTone,
           hairColor: trial.hairColor,
           hairStyle: trial.hairStyle,
           eyeColor: trial.eyeColor,
-          outfit: trial.outfit || 'colorful outfit'
+          outfit: 'colorful outfit'
         });
         
-        characterSeed = trial.id.substring(0, 16);
-        
-        // Build structured descriptor JSON
-        if (trial.skinTone || trial.hairColor || trial.eyeColor) {
-          descriptorJson = {
-            hair: { 
-              color: trial.hairColor || 'brown', 
-              style: trial.hairStyle || 'medium',
-              confidence: 0.9 
-            },
-            eyes: { 
-              color: trial.eyeColor || 'brown',
-              confidence: 0.9 
-            },
-            skin: { 
-              tone: trial.skinTone || 'medium',
-              confidence: 0.9 
-            },
-            outfit: { 
-              colors: ['colorful'], 
-              items: ['outfit'],
-              confidence: 0.8 
-            },
-            overallConfidence: 0.85
-          };
-        }
+        trial.visualDescriptor = visualDescriptor;
+        trial.characterSeed = trial.id.substring(0, 16);
       }
       
-      // Save visual descriptor to the trial object (not a story order)
-      trial.visualDescriptor = visualDescriptor;
-      trial.descriptorJson = descriptorJson;
-      trial.avatarUrl = trial.characterImage || undefined;
-      trial.characterSeed = characterSeed;
+      // Create LCE character with visual lock
+      const lceCharacter = createLCECharacter(lceInput);
+      console.log(`[LCE] Sample character locked with ID: ${lceCharacter.character_id}`);
       
-      // Update the in-memory trial
-      freeTrials.set(trial.id, trial);
-      
-      // Force GPT-5 usage for samples (no fallback to DEFAULT model)
-      const selectedModel = process.env.MODEL_TEXT_PROSE || 'gpt-5-mini';
-      console.log(`[SAMPLE] Using model ${selectedModel} for sample generation (trial ${trial.id})`);
-      
-      // Import gender utilities
-      const { getPronouns, getOutfitDescriptor } = await import('../lib/gender_outfit_utils');
-      
-      // Get pronouns based on gender
-      const pronouns = trial.childGender ? getPronouns(trial.childGender) : undefined;
-      
-      // Get outfit descriptor based on interests
-      const outfitDescriptor = getOutfitDescriptor(trial.interests, undefined, trial.age);
-      
-      // Compile story prompt using new template system (returns system and user messages)
-      const storyPrompts = await compileStoryPrompt('sample', {
-        childName: trial.childName,
-        age: trial.age,
-        interests: trial.interests,
-        visualDescriptor,
-        occasion: trial.occasion,
-        gender: trial.childGender,
-        pronouns,
-        outfitDescriptor
-      });
+      // Build story specification for sample mode
+      const storySpec = `
+STORY_ORCHESTRATOR_REQUEST:
+{
+  "lce_input": ${JSON.stringify(lceInput)},
+  "character_locked": ${JSON.stringify(lceCharacter)},
+  "samples_used": 0,
+  "required_state": "paywall_ready"
+}
 
-      console.log('Compiled prompts:', {
-        systemLength: storyPrompts.system.length,
-        userLength: storyPrompts.user.length,
-        systemPreview: storyPrompts.system.substring(0, 100),
-        userPreview: storyPrompts.user.substring(0, 200)
-      });
-
-      // Log model usage for admin tracking
-      logModelUsage({
-        plan: 'sample',
-        model: selectedModel,
-        userId: trial.email,
-        orderId: trial.id
-      });
-
-      // Use selected model for story generation with proper message roles
-      console.log(`Making OpenAI API call for trial ${trial.id} using model: ${selectedModel}`);
+SAMPLE GENERATION DIRECTIVE:
+- Create exactly 180-220 word teaser showcasing full story quality
+- Include one 5-beat micro-arc with safe conflict and growth
+- Weave in 2+ character visual details naturally
+- End with "The End. To be continued..." for upgrade prompt
+- Generate exactly 1 illustration brief for the key scene
+`;
       
-      const messages = [
-        { role: "system" as const, content: storyPrompts.system },
-        { role: "user" as const, content: storyPrompts.user }
-      ];
+      // Get appropriate model for sample generation
+      const model = getTextModelFor(determineStoryPlan("sample"));
+      console.log(`[Story + Art Orchestrator] Using model: ${model} for sample mode`);
       
-      const apiParams = createOpenAIParams(selectedModel, messages, 5000, 0.8); // GPT-5 needs ~3000 for reasoning + story
-      console.log(`[SAMPLE] OpenAI API params:`, JSON.stringify(apiParams, null, 2));
-      const storyResponse = await openai.chat.completions.create(apiParams);
-
-      console.log(`Full API response for ${trial.id}:`, JSON.stringify(storyResponse, null, 2));
-
-      let storyContent = storyResponse.choices[0]?.message?.content || "";
-      
-      // Enhanced quality validation with conflict detection
-      const wordRange = getSampleWordCountRange();
-      const qualityCheck = validateStoryQuality(storyContent, {
-        minWords: wordRange.min,
-        maxWords: wordRange.max,
-        minNameMentions: 4,
-        childName: trial.childName,
-        visualDescriptor: visualDescriptor,
-        minVisualMentions: 2,
-        age: trial.age,
-        isSample: true,
-        modelUsed: selectedModel
+      // Generate story using new orchestrator system
+      const storyResponse = await openai.chat.completions.create({
+        model,
+        messages: [
+          { role: 'system', content: STORY_SYSTEM },
+          { role: 'user', content: storySpec }
+        ],
+        temperature: 0.85,
+        max_tokens: 3000,
+        response_format: { type: "json_object" }
       });
       
-      // Add conflict detection to quality check
-      const hasConflict = detectConflict(storyContent);
-      qualityCheck.hasConflict = hasConflict;
-      if (!hasConflict) {
-        qualityCheck.issues.push('No safe conflict detected');
-        qualityCheck.valid = false;
-      }
+      const storyContent = storyResponse.choices[0]?.message?.content || "";
+      console.log(`[Story + Art Orchestrator] Generated sample story for ${trial.id}: ${storyContent.length} chars`);
       
-      console.log(`Enhanced quality check for ${trial.id}:`, qualityCheck);
-      
-      // Track retry count
-      let retryCount = 0;
-      
-      // If quality issues, retry once with enhanced directive
-      if (!qualityCheck.valid && (qualityCheck.visualMentions < 2 || !qualityCheck.hasLifeLesson || !qualityCheck.hasProperEnding || !hasConflict)) {
-        console.log(`Retrying story generation for ${trial.id} - quality issues:`, qualityCheck.issues);
-        retryCount++;
-        
-        const retryUserPrompt = storyPrompts.user + `\n\nREVISION REQUIRED: Tighten to age-appropriate length (${wordRange.min}-${wordRange.max} words); include safe conflict and 2 visual details; bedtime cadence; end with "The End. To be continued..."`;
-        
-        const retryMessages = [
-          { role: "system" as const, content: storyPrompts.system },
-          { role: "user" as const, content: retryUserPrompt }
-        ];
-        
-        const retryResponse = await openai.chat.completions.create(
-          createOpenAIParams(selectedModel, retryMessages, 5000, 0.8) // GPT-5 needs ~3000 for reasoning + story
-        );
-        
-        storyContent = retryResponse.choices[0]?.message?.content || storyContent;
-        
-        // Re-validate with enhanced system including conflict detection
-        const retryQualityCheck = validateStoryQuality(storyContent, {
-          minWords: wordRange.min,
-          maxWords: wordRange.max,
-          minNameMentions: 4,
-          childName: trial.childName,
-          visualDescriptor: visualDescriptor,
-          minVisualMentions: 2,
-          age: trial.age,
-          isSample: true,
-          modelUsed: selectedModel
-        });
-        
-        const retryHasConflict = detectConflict(storyContent);
-        retryQualityCheck.hasConflict = retryHasConflict;
-        if (!retryHasConflict) {
-          retryQualityCheck.issues.push('No safe conflict detected');
-          retryQualityCheck.valid = false;
-        }
-        
-        console.log(`Retry enhanced quality check for ${trial.id}:`, retryQualityCheck);
-      }
-      
-      // Debug logging
-      console.log(`Story generation for ${trial.id}:`);
-      console.log(`Response choices length: ${storyResponse.choices?.length || 0}`);
-      console.log(`Story content length: ${storyContent.length}`);
-      console.log(`Story preview: ${storyContent.substring(0, 100)}`);
-      
-      // Never use fallback text - retry if GPT-5 fails or returns empty
       if (!storyContent || storyContent.length < 100) {
-        console.error(`[SAMPLE] GPT-5 returned empty/insufficient content for trial ${trial.id}, retrying once...`);
-        retryCount++;
-        
-        // Retry with the same compiled prompt
-        const retryMessages = [
-          { role: "system" as const, content: storyPrompts.system },
-          { role: "user" as const, content: storyPrompts.user + "\n\nIMPORTANT: Generate a complete 180-220 word story with safe conflict and cozy ending." }
-        ];
-        
-        try {
-          const retryResponse = await openai.chat.completions.create(
-            createOpenAIParams(selectedModel, retryMessages, 5000, 0.8) // GPT-5 needs ~3000 for reasoning + story
-          );
-          storyContent = retryResponse.choices[0]?.message?.content || '';
-          console.log(`[SAMPLE] Retry response length: ${storyContent.length}`);
-        } catch (retryError) {
-          console.error(`[SAMPLE] GPT-5 retry also failed for trial ${trial.id}:`, retryError);
-        }
-        
-        // If still no content after retry, mark as error
-        if (!storyContent || storyContent.length < 100) {
-          trial.status = "error";
-          trial.error = "Story generation temporarily unavailable. Please try again in a moment.";
-          freeTrials.set(trial.id, trial);
-          console.error(`[SAMPLE] Failed to generate story after retry for trial ${trial.id}`);
-          return;
-        }
+        throw new Error("Failed to generate sample story content");
       }
       
-      const finalStoryContent = storyContent;
+      // Parse story JSON response
+      let storyJson;
+      try {
+        storyJson = JSON.parse(storyContent);
+      } catch (parseError) {
+        console.error(`[Story + Art Orchestrator] Failed to parse story JSON for ${trial.id}:`, parseError);
+        throw new Error("Invalid story format generated");
+      }
       
-      // Generate a story-specific illustration with the character in scene
+      // Generate illustration using LCE system
       let trialIllustration = null;
       
       try {
-        console.log(`Generating story scene illustration for trial ${trial.id}`);
+        console.log(`[Story + Art Orchestrator] Generating LCE illustration for trial ${trial.id}`);
         
-        // Import sample image prompt builder
-        const { buildSampleImagePrompt, generateDeterministicSeed } = await import('../lib/sample_image_prompt');
-        
-        // Use the exact same character data for consistency
-        const visualDesc = trial.visualDescriptor || visualDescriptor;
-        const seed = characterSeed; // Use the same seed that was used for the character
-        
-        console.log(`Using character seed for illustration: ${seed}`);
-        console.log(`Using visual descriptor: ${visualDesc}`);
-        
-        // Build the illustration prompt using consistent character
-        const illustrationPrompt = buildSampleImagePrompt({
-          visualDescriptor: visualDesc,
-          childName: trial.childName,
-          age: trial.age,
-          interests: trial.interests,
-          storyContent: storyContent,
-          characterSeed: seed, // Pass the seed for consistency
-          outfitDescriptor // Pass the outfit descriptor for consistency
-        });
-
-        
-        // Generate with optional reference image if avatar exists
-        let imageResponse;
-        const avatarUrl = trial.avatarUrl;
-        
-        // First attempt with regular prompt
-        imageResponse = await openai.images.generate({
-          model: "dall-e-3",
-          prompt: illustrationPrompt,
-          n: 1,
-          size: "1024x1024",
-          quality: "standard",
-        });
-
-        trialIllustration = imageResponse.data?.[0]?.url || null;
-        
-        // If we have an avatar and need better consistency, we could retry
-        // For now, we'll save the generated image to the trial
-        if (trialIllustration) {
-          trial.sampleImageUrl = trialIllustration;
-          trial.illustrationUrl = trialIllustration;
-          freeTrials.set(trial.id, trial);
+        // Extract illustration brief from story
+        const illustrationBriefs = storyJson.illustration_briefs || [];
+        if (illustrationBriefs.length > 0) {
+          const brief = illustrationBriefs[0]; // Use first brief for sample
+          const seed = Math.abs(hashCode(lceCharacter.character_id + trial.id));
+          
+          // Build LCE-enhanced image prompt
+          const enhancedPrompt = buildLCEImagePrompt(brief, lceCharacter, seed);
+          console.log(`[LCE] Using seed ${seed} for sample illustration`);
+          
+          const imageResponse = await openai.images.generate({
+            model: 'dall-e-3',
+            prompt: enhancedPrompt,
+            n: 1,
+            size: '1024x1024',
+            quality: 'hd'
+          });
+          
+          trialIllustration = imageResponse.data?.[0]?.url || null;
+          console.log(`[Story + Art Orchestrator] Sample illustration generated for trial ${trial.id}`);
         }
-        
-        console.log(`Story scene illustration generated for trial ${trial.id}`);
       } catch (illustrationError: any) {
-        console.log(`Story scene illustration failed for trial ${trial.id}:`, illustrationError.message);
-        // Fallback to character preview image if scene generation fails
-        if (trial.characterImage) {
-          trialIllustration = trial.characterImage;
-          console.log(`Falling back to character preview image for trial ${trial.id}`);
-        }
+        console.error(`[Story + Art Orchestrator] Sample illustration failed for trial ${trial.id}:`, illustrationError.message);
+        // Continue without illustration for samples
       }
-
-      // Update trial with generated content and illustration
-      trial.storyContent = finalStoryContent;
+      
+      // Format story text from JSON
+      const formattedStory = formatStoryWithCharacterIntro(storyJson);
+      
+      // Update trial with generated content
+      trial.storyContent = formattedStory;
       trial.illustrationUrl = trialIllustration;
       trial.status = "completed";
-      trial.retryCount = retryCount;
+      trial.lceCharacter = lceCharacter; // Store LCE for potential upgrades
       freeTrials.set(trial.id, trial);
 
-      console.log(`Free trial story generation completed for ${trial.id}`);
+      console.log(`[Story + Art Orchestrator] Free trial generation completed for ${trial.id}`);
     } catch (error: any) {
-      console.error(`Error generating free trial story for ${trial.id}:`, error);
+      console.error(`[Story + Art Orchestrator] Error generating free trial story for ${trial.id}:`, error);
       
-      // Never use fallback story - mark as error and inform user
-      if (error.code === 'insufficient_quota' || error.status === 429 || error.code === 'rate_limit_exceeded') {
-        console.error(`[SAMPLE] API quota limit for trial ${trial.id}`);
-        trial.status = "error";
-        trial.error = "Service temporarily unavailable due to high demand. Please try again later.";
-      } else {
-        trial.status = "error";
-        trial.error = "Story generation failed. Please try again.";
-        console.error(`[SAMPLE] Error details:`, error.message);
-      }
+      trial.status = "error";
+      trial.error = "Story generation temporarily unavailable. Please try again in a moment.";
       freeTrials.set(trial.id, trial);
     }
   }
@@ -2997,131 +2599,17 @@ To be continued...`;
   // Rewrite story function
   async function rewriteStoryAsync(order: any) {
     try {
-      console.log(`Rewriting story for order ${order.id}`);
+      console.log(`[Story + Art Orchestrator] Rewriting story for order ${order.id}`);
       
-      // Import enhanced quality and model routing modules
-      const { buildVisualDescriptor, validateStoryQuality } = await import('../lib/quality');
-      const { getTextModelFor, loadSystemPrompt, logModelUsage, getWordCountRange } = await import('../lib/model_routing');
+      // Import the Story + Art Orchestrator rewrite function
+      const { rewriteStoryAsync: rewriteStoryWithLCE } = await import('./generateStory');
       
-      // Build visual descriptor if not already present
-      let visualDescriptor = order.visualDescriptor;
-      if (!visualDescriptor) {
-        visualDescriptor = buildVisualDescriptor({
-          skinTone: order.skinTone,
-          hairColor: order.hairColor,
-          hairStyle: order.hairStyle,
-          eyeColor: order.eyeColor,
-          outfit: order.outfit || 'adventurous outfit'
-        });
-      }
+      // Call the new unified rewrite system that maintains LCE consistency
+      await rewriteStoryWithLCE(order.id, order, storage);
       
-      // Determine plan type for model routing
-      const plan = order.type?.includes('subscription') ? 'subscriber' : 
-                  order.type?.includes('pack') ? 'paid_oneoff' : 'paid_oneoff';
-      
-      // Use enhanced model routing for master children's author quality
-      const selectedModel = getTextModelFor(plan);
-      const systemPrompt = loadSystemPrompt('story');
-      
-      const rewritePrompt = `${systemPrompt}
-
-REWRITE TASK: Modify the existing story based on specific user feedback while maintaining master children's author quality.
-
-ORIGINAL STORY: 
-${order.storyContent}
-
-CHARACTER: ${order.age}-year-old child named ${order.childName}
-Character Visuals: ${visualDescriptor}
-INTERESTS: ${order.interests}
-TONE: ${order.tone || 'gentle'}
-TARGET LENGTH: ${getWordCountRange(order.age).min}-${getWordCountRange(order.age).max} words
-
-REWRITE INSTRUCTIONS: ${order.rewriteInstructions}
-
-MASTER AUTHOR REQUIREMENTS:
-- Write in the style of a master children's author
-- Make the story unforgettable for kids, parents, and grandparents alike
-- Use child's name "${order.childName}" at least 4 times naturally
-- Weave 2-3 visual details from Character Visuals naturally (no lists)
-- Include exactly one clear life lesson
-- End with "The End."
-- Maintain age-appropriate vocabulary and complexity
-- Apply the specific changes requested while preserving what works well
-- Keep magical, positive, bedtime-safe tone
-- Structure with clear scenes for illustrations
-
-IMPORTANT: Make the requested changes while elevating the story to master children's author standards.
-      `.trim();
-
-      // Log model usage for admin tracking
-      logModelUsage({
-        plan,
-        model: selectedModel,
-        userId: order.userId,
-        orderId: order.id
-      });
-
-      console.log(`Making OpenAI rewrite API call for order ${order.id} using model: ${selectedModel}`);
-      const storyResponse = await openai.chat.completions.create(
-        createOpenAIParams(selectedModel, [{ role: "user", content: rewritePrompt }], 1500, 0.8)
-      );
-
-      let newStoryContent = storyResponse.choices[0].message.content || "";
-      
-      // Enhanced quality validation for rewritten stories
-      const wordRange = getWordCountRange(order.age);
-      const qualityCheck = validateStoryQuality(newStoryContent, {
-        minWords: wordRange.min,
-        maxWords: wordRange.max,
-        minNameMentions: 4,
-        childName: order.childName,
-        visualDescriptor: visualDescriptor,
-        minVisualMentions: 2,
-        age: order.age,
-        isSample: false,
-        modelUsed: selectedModel
-      });
-      
-      console.log(`Enhanced quality check for rewritten story ${order.id}:`, qualityCheck);
-      
-      // If quality issues, retry once with enhanced directive
-      if (!qualityCheck.valid && (qualityCheck.visualMentions < 2 || !qualityCheck.hasLifeLesson || !qualityCheck.hasProperEnding)) {
-        console.log(`Retrying rewrite for order ${order.id} - quality issues:`, qualityCheck.issues);
-        
-        const retryPrompt = rewritePrompt + `\n\nREVISION REQUIRED: Ensure quality standards - ${wordRange.min}-${wordRange.max} words; natural visual descriptors; clear life lesson; proper ending "The End."; age-appropriate vocabulary.`;
-        
-        const retryResponse = await openai.chat.completions.create(
-          createOpenAIParams(selectedModel, [{ role: "user", content: retryPrompt }], 1500, 0.8)
-        );
-        
-        newStoryContent = retryResponse.choices[0]?.message?.content || newStoryContent;
-        
-        // Re-validate
-        const retryQualityCheck = validateStoryQuality(newStoryContent, {
-          minWords: wordRange.min,
-          maxWords: wordRange.max,
-          minNameMentions: 4,
-          childName: order.childName,
-          visualDescriptor: visualDescriptor,
-          minVisualMentions: 2,
-          age: order.age,
-          isSample: false,
-          modelUsed: selectedModel
-        });
-        
-        console.log(`Retry enhanced quality check for rewritten story ${order.id}:`, retryQualityCheck);
-      }
-      
-      // Update with rewritten story
-      await storage.updateStoryOrder(order.id, {
-        storyContent: newStoryContent,
-        visualDescriptor: visualDescriptor, // Ensure visual descriptor is saved
-        status: "completed"
-      });
-
-      console.log(`Story rewrite completed for order ${order.id} with enhanced quality validation`);
+      console.log(`[Story + Art Orchestrator] Story rewrite completed for order ${order.id}`);
     } catch (error: any) {
-      console.error(`Error rewriting story for order ${order.id}:`, error);
+      console.error(`[Story + Art Orchestrator] Error rewriting story for order ${order.id}:`, error);
       await storage.updateStoryOrder(order.id, { status: "failed" });
     }
   }
