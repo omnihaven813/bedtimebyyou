@@ -76,8 +76,9 @@ export default function StoryOutput() {
   const { data: order, isLoading, error } = useQuery<StoryOrder>({
     queryKey: ['/api/story-orders', orderId],
     enabled: !!orderId,
-    refetchInterval: (data) => {
+    refetchInterval: (query) => {
       // Auto-refresh every 3 seconds if story is still generating
+      const data = query.state.data as StoryOrder | undefined;
       const isGenerating = data?.status && !['completed', 'failed'].includes(data.status);
       return isGenerating ? 3000 : false;
     },
@@ -85,15 +86,25 @@ export default function StoryOutput() {
   });
 
   // Fetch status with progress info
-  const { data: statusInfo } = useQuery({
+  const { data: statusInfo } = useQuery<{
+    stage: string;
+    progress: number;
+    isReady: boolean;
+    isError: boolean;
+    revision_count: number;
+  }>({
     queryKey: ['/api/story-orders', orderId, 'status'],
     queryFn: async () => {
       const response = await fetch(`/api/story-orders/${orderId}/status`);
       if (!response.ok) throw new Error('Failed to fetch status');
       return response.json();
     },
-    enabled: !!orderId && order?.status !== 'completed',
-    refetchInterval: order?.status === 'completed' ? false : 2000,
+    enabled: !!orderId,
+    refetchInterval: (query) => {
+      // Stop polling when story is ready or failed
+      const data = query.state.data;
+      return data?.isReady || data?.isError ? false : 2000;
+    },
   });
 
   // Enhanced progress tracking based on actual status
@@ -113,14 +124,19 @@ export default function StoryOutput() {
       };
       
       setProgressMessage(messages[statusInfo.stage] || messages.generating);
+      
+      // Auto-refresh the order data when status becomes ready
+      if (statusInfo.isReady && order?.status !== 'completed') {
+        queryClient.invalidateQueries({ queryKey: ['/api/story-orders', orderId] });
+      }
     } else if (order?.status === 'completed') {
       setProgress(100);
       setProgressMessage("✅ Story complete!");
     }
-  }, [statusInfo, order?.status]);
+  }, [statusInfo, order?.status, queryClient, orderId]);
 
   // Fetch revision status
-  const { data: revisionStatus } = useQuery({
+  const { data: revisionStatus = {} } = useQuery({
     queryKey: ['/api/revision-status', orderId],
     enabled: !!orderId,
   });
@@ -168,8 +184,8 @@ export default function StoryOutput() {
     mutationFn: async () => {
       const response = await apiRequest("POST", `/api/story/generate-audio`, {
         storyId: orderId,
-        voiceType: order?.voiceType || "professional",
-        childGender: order?.childGender || "child"
+        voiceType: (order as any)?.voiceType || "professional",
+        childGender: (order as any)?.childGender || "child"
       });
       return response.json();
     },
@@ -222,7 +238,9 @@ export default function StoryOutput() {
 
   // Enhanced loading state with progress - check all generating states
   const isGenerating = order?.status && !['completed', 'failed'].includes(order.status);
-  if (isLoading || isGenerating) {
+  const showLoadingScreen = isLoading || isGenerating;
+  
+  if (showLoadingScreen) {
     return (
       <>
         <SEOHead 
@@ -300,7 +318,7 @@ export default function StoryOutput() {
     );
   }
 
-  if (error || !order) {
+  if (error || (!order && !isLoading)) {
     return (
       <>
         <SEOHead 
@@ -319,6 +337,10 @@ export default function StoryOutput() {
         </div>
       </>
     );
+  }
+
+  if (!order) {
+    return <div className="min-h-screen pt-20 pb-12"><div className="container mx-auto px-4 text-center">Loading...</div></div>;
   }
 
   const storyLines = formatStoryContent(order.storyContent || "");
@@ -475,7 +497,7 @@ export default function StoryOutput() {
                     </Button>
                   )}
 
-                  {revisionStatus && revisionStatus.canRevise && (
+                  {revisionStatus && (revisionStatus as any).canRevise && (
                     <Dialog open={rewriteDialogOpen} onOpenChange={setRewriteDialogOpen}>
                       <DialogTrigger asChild>
                         <Button 
@@ -484,14 +506,14 @@ export default function StoryOutput() {
                           data-testid="rewrite-story-button"
                         >
                           <Edit3 className="w-4 h-4 mr-2" />
-                          Revise Story ({revisionStatus.revisionsRemaining} left)
+                          Revise Story ({(revisionStatus as any).revisionsRemaining} left)
                         </Button>
                       </DialogTrigger>
                       <DialogContent className="sm:max-w-md">
                         <DialogHeader>
                           <DialogTitle>Revise Story</DialogTitle>
                           <DialogDescription>
-                            Tell us how you'd like the story changed. You have {revisionStatus.revisionsRemaining} revision{revisionStatus.revisionsRemaining !== 1 ? 's' : ''} remaining.
+                            Tell us how you'd like the story changed. You have {(revisionStatus as any).revisionsRemaining} revision{(revisionStatus as any).revisionsRemaining !== 1 ? 's' : ''} remaining.
                           </DialogDescription>
                         </DialogHeader>
                         <div className="space-y-4">
@@ -532,11 +554,11 @@ export default function StoryOutput() {
                   )}
 
                   {/* Revision limit indicator for users who can't revise */}
-                  {revisionStatus && !revisionStatus.canRevise && (
+                  {revisionStatus && !(revisionStatus as any).canRevise && (
                     <div className="bg-amber-600/20 border border-amber-600/30 rounded-lg p-3 flex items-center gap-2">
                       <Edit3 className="w-4 h-4 text-amber-400" />
                       <span className="text-amber-200 text-sm">
-                        You've used all {revisionStatus.maxRevisions} free revisions for this story.
+                        You've used all {(revisionStatus as any).maxRevisions} free revisions for this story.
                       </span>
                     </div>
                   )}

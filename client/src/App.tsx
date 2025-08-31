@@ -66,6 +66,7 @@ function Router() {
           <Route path="/achievements" component={Achievements} />
           <Route path="/unlimited-stories" component={UnlimitedStories} />
           <Route path="/story-output/:orderId" component={StoryOutput} />
+          <Route path="/story/:orderId" component={StoryOutput} />
           <Route path="/story-wizard" component={StoryWizard} />
           <Route path="/payment-confirmation" component={PaymentConfirmation} />
           <Route path="/account" component={Account} />
