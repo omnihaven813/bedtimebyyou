@@ -185,7 +185,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createOrder(order: InsertOrder): Promise<Order> {
-    const [newOrder] = await db.insert(orders).values([order]).returning();
+    const [newOrder] = await db.insert(orders).values(order).returning();
     return newOrder;
   }
 
@@ -265,10 +265,7 @@ export class DatabaseStorage implements IStorage {
     // Ensure we have required fields with defaults and clean up data types
     const orderData: any = {
       ...order,
-      id: order.id || `story_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-      stripeSessionId: order.stripeSessionId || 'direct_' + Date.now(),
-      totalAmount: order.totalAmount || 0,
-      status: order.status || 'generating'
+      // Don't set id or status - they're auto-generated or have defaults
     };
     
     // Remove any undefined or string date fields that should be Date objects
@@ -501,7 +498,7 @@ export class DatabaseStorage implements IStorage {
     const originalContent = story.revisionsUsed === 0 ? story.storyContent : story.originalStoryContent;
     
     // Update revision history
-    const revisionHistory = story.revisionHistory || [];
+    const revisionHistory = Array.isArray(story.revisionHistory) ? [...story.revisionHistory] : [];
     revisionHistory.push({
       date: new Date().toISOString(),
       instruction,
@@ -535,9 +532,9 @@ export class DatabaseStorage implements IStorage {
     
     return {
       visualDescriptor: order.visualDescriptor || '',
-      descriptorJson: order.descriptorJson,
-      avatarUrl: order.avatarUrl,
-      characterSeed: order.characterSeed
+      descriptorJson: order.descriptorJson || undefined,
+      avatarUrl: order.avatarUrl || undefined,
+      characterSeed: order.characterSeed || undefined
     };
   }
 }
@@ -707,7 +704,7 @@ export class MemStorage implements IStorage {
       voiceCloneId: insertOrder.voiceCloneId || null,
       isInteractive: insertOrder.isInteractive || false,
       educationalTheme: insertOrder.educationalTheme || null,
-      familyMembers: Array.isArray(insertOrder.familyMembers) ? insertOrder.familyMembers : null,
+      familyMembers: insertOrder.familyMembers || [],
       culturalElements: insertOrder.culturalElements || null,
       storyLength: insertOrder.storyLength || "medium",
       // Subscription fields
@@ -820,7 +817,7 @@ export class MemStorage implements IStorage {
         category: badgeData.category,
         requirement: badgeData.requirement,
         requirementType: badgeData.requirementType,
-        rarity: badgeData.rarity,
+        rarity: badgeData.rarity || "common",
         isActive: true
       };
       this.badges.set(id, fullBadge);
@@ -839,7 +836,7 @@ export class MemStorage implements IStorage {
       category: badge.category,
       requirement: badge.requirement,
       requirementType: badge.requirementType,
-      rarity: badge.rarity,
+      rarity: badge.rarity || "common",
       isActive: true
     };
     this.badges.set(id, fullBadge);
