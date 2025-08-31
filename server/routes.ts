@@ -293,6 +293,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     console.log(`Order created for user ${user.email} (${user.id}) - Free Sample: ${isFreeStample}`);
 
+    // Update the story order with the userId to associate it with the user
+    try {
+      const storyOrder = await storage.getStoryOrderBySessionId(session.id);
+      if (storyOrder && !storyOrder.userId) {
+        await storage.updateStoryOrder(storyOrder.id, {
+          userId: user.id,
+          email: customerEmail
+        });
+        console.log(`Story order ${storyOrder.id} associated with user ${user.id}`);
+      }
+    } catch (error) {
+      console.error('Failed to update story order with user:', error);
+      // Non-critical, continue processing
+    }
+
     // Track purchase event for analytics (if not a free sample)
     if (!isFreeStample && session.amount_total && session.amount_total > 0) {
       addAnalyticsEvent('purchase', 'Server', {
@@ -1406,6 +1421,9 @@ Write with the quality of classic children's authors - every word should delight
       // Validate form data
       const validatedData = storyFormSchema.parse(formData);
       
+      // Get authenticated user if available
+      const user = await getUserFromBearer(req);
+      
       // Get order by session ID
       let order = await storage.getStoryOrderBySessionId(sessionId);
       
@@ -1413,6 +1431,7 @@ Write with the quality of classic children's authors - every word should delight
         console.log(`Creating new story order for session: ${sessionId}`);
         // Create a new story order if it doesn't exist (for valid sessions from Stripe)
         order = await storage.createStoryOrder({
+          userId: user?.id, // Associate with authenticated user if available
           stripeSessionId: sessionId,
           childName: validatedData.childName,
           age: validatedData.age,
@@ -1439,13 +1458,20 @@ Write with the quality of classic children's authors - every word should delight
           revisionsUsed: 0
         });
       } else {
-        // Update existing order with story details
-        order = await storage.updateStoryOrder(order.id, {
+        // Update existing order with story details and user association
+        const updateData: any = {
           ...validatedData,
           status: "processing",
           characterImage: validatedData.characterImage,
           characterAnalysis: validatedData.characterAnalysis
-        });
+        };
+        
+        // Associate with user if authenticated and not already associated
+        if (user && !order.userId) {
+          updateData.userId = user.id;
+        }
+        
+        order = await storage.updateStoryOrder(order.id, updateData);
       }
 
       // Queue story generation job
@@ -3075,6 +3101,36 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     } catch (error: any) {
       console.error('Error checking order status:', error);
       res.status(500).json({ error: 'Failed to check order status' });
+    }
+  });
+
+  // Checkout verification endpoint for post-payment account creation flow
+  app.get("/api/checkout/verify", async (req, res) => {
+    try {
+      const { session_id } = req.query;
+      
+      if (!session_id || typeof session_id !== 'string') {
+        return res.status(400).json({ error: "session_id is required" });
+      }
+
+      // Get the story order by session ID
+      const order = await storage.getStoryOrderBySessionId(session_id);
+      
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+
+      // Return order info for the post-checkout page
+      res.json({
+        id: order.id,
+        childName: order.childName || "",
+        email: order.email || "",
+        status: order.status,
+        requiresStoryDetails: !order.storyContent // If no story content yet, needs story form
+      });
+    } catch (error: any) {
+      console.error('Error verifying checkout session:', error);
+      res.status(500).json({ error: 'Failed to verify checkout' });
     }
   });
 

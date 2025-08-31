@@ -24,6 +24,7 @@ import Account from "@/pages/account";
 import SubscriptionAccount from "@/pages/subscription-account";
 import EpisodesToday from "@/pages/episodes-today";
 import PaymentConfirmation from "@/pages/payment-confirmation";
+import PostCheckout from "@/pages/post-checkout";
 import Referrals from "@/pages/referrals";
 import AdminPanel from "@/pages/admin-panel";
 import TermsOfService from "@/pages/terms-of-service";
@@ -70,6 +71,7 @@ function Router() {
           <Route path="/story/:orderId" component={StoryOutput} />
           <Route path="/story-wizard" component={StoryWizard} />
           <Route path="/payment-confirmation" component={PaymentConfirmation} />
+          <Route path="/post-checkout" component={PostCheckout} />
           <Route path="/account" component={Account} />
           <Route path="/library" component={Library} />
           <Route path="/subscription-account" component={SubscriptionAccount} />

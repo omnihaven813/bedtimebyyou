@@ -18,8 +18,8 @@ export default function Success() {
     
     if (sessionIdParam) {
       setSessionId(sessionIdParam);
-      // Redirect to payment confirmation page with session ID
-      setLocation(`/payment-confirmation?session_id=${sessionIdParam}`);
+      // Redirect to post-checkout flow for account creation
+      setLocation(`/post-checkout?session_id=${sessionIdParam}`);
     } else {
       setIsLoading(false);
     }
