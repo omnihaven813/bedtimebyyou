@@ -27,7 +27,13 @@ import {
   ArrowLeft,
   Sparkles,
   Wand2,
-  Zap
+  Zap,
+  AlertCircle,
+  X,
+  RotateCcw,
+  HelpCircle,
+  Edit,
+  Play
 } from "lucide-react";
 import { Link } from "wouter";
 import { ShareStoryDialog } from "@/components/share-story-dialog";
@@ -203,9 +209,23 @@ export default function StoryOutput() {
       queryClient.invalidateQueries({ queryKey: ['/api/story-orders', orderId] });
     },
     onError: (error: any) => {
+      console.error('Audio generation error:', error);
+      const errorMessage = error.message || error.toString();
+      
+      let title = "Audio Generation Failed";
+      let description = "Failed to generate audio narration. Please try again.";
+      
+      if (errorMessage.includes("Story content not available") || errorMessage.includes("content not available")) {
+        title = "Story Not Ready";
+        description = "Your story is still being created. Please wait for it to complete before generating audio.";
+      } else if (errorMessage.includes("rate limit") || errorMessage.includes("quota")) {
+        title = "Service Temporarily Unavailable";
+        description = "Our audio service is experiencing high demand. Please try again in a few minutes.";
+      }
+      
       toast({
-        title: "Audio Generation Failed",
-        description: "Failed to generate audio narration. Please try again.",
+        title,
+        description,
         variant: "destructive",
       });
     },
@@ -245,6 +265,83 @@ export default function StoryOutput() {
   // Enhanced loading state with progress - check all generating states
   const isGenerating = order?.status && !['completed', 'failed'].includes(order.status);
   const showLoadingScreen = isLoading || isGenerating;
+  const hasFailed = order?.status === 'failed';
+  
+  // Show error state for failed stories
+  if (hasFailed) {
+    return (
+      <>
+        <SEOHead 
+          title="Story Generation Issue - Bedtime by You"
+          description="We encountered an issue generating your story"
+        />
+        <div className="min-h-screen pt-20 pb-12">
+          <div className="container mx-auto px-4">
+            <div className="max-w-2xl mx-auto">
+              <Card className="bg-gradient-to-br from-red-900/30 to-orange-900/30 border-red-500/50 backdrop-blur-sm">
+                <CardHeader className="text-center">
+                  <div className="flex justify-center mb-4">
+                    <div className="relative">
+                      <AlertCircle className="w-12 h-12 text-red-400" />
+                      <X className="w-6 h-6 text-red-600 absolute -top-2 -right-2" />
+                    </div>
+                  </div>
+                  <CardTitle className="text-2xl text-white mb-2">
+                    Story Generation Issue
+                  </CardTitle>
+                  <CardDescription className="text-red-200">
+                    We encountered a temporary issue while creating {order?.childName || 'your child'}'s story
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-4">
+                    <p className="text-white/90 text-sm leading-relaxed">
+                      Don't worry! This sometimes happens when our AI storytellers are experiencing high demand. 
+                      Your story order is safe and we can try again.
+                    </p>
+                  </div>
+                  
+                  <div className="flex flex-col gap-3">
+                    <Button 
+                      onClick={() => {
+                        // Trigger a retry by invalidating queries
+                        queryClient.invalidateQueries({ queryKey: ['/api/story-orders', orderId] });
+                        window.location.reload();
+                      }}
+                      className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
+                      data-testid="button-retry-story"
+                    >
+                      <RotateCcw className="w-4 h-4 mr-2" />
+                      Try Again
+                    </Button>
+                    
+                    <Button 
+                      variant="outline" 
+                      onClick={() => {
+                        toast({
+                          title: "Support Contact",
+                          description: "Please email support@bedtimebyyou.com with your story ID: " + orderId,
+                        });
+                      }}
+                      className="w-full border-white/20 text-white hover:bg-white/10"
+                    >
+                      <HelpCircle className="w-4 h-4 mr-2" />
+                      Contact Support
+                    </Button>
+                  </div>
+                  
+                  <div className="text-center text-sm text-white/60">
+                    <p>Story ID: <span className="font-mono">{orderId}</span></p>
+                    <p className="mt-2 text-xs">Keep this ID if you need to contact support</p>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
   
   if (showLoadingScreen) {
     return (
@@ -314,6 +411,13 @@ export default function StoryOutput() {
                   <div className="text-center text-sm text-white/60">
                     <p>This usually takes 1-2 minutes. Your story will appear automatically when ready!</p>
                     <p className="mt-2 text-xs">✨ Using our new Legendary Story Engine for premium quality</p>
+                    {statusInfo?.stage === 'failed' && (
+                      <div className="mt-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg">
+                        <p className="text-red-200 text-sm">
+                          ⚠️ Generation is taking longer than expected. Please wait a moment longer or refresh the page.
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -549,7 +653,7 @@ export default function StoryOutput() {
                         // Show page illustration every 2 paragraphs if available
                         const illustrationIndex = Math.floor(index / 2);
                         const showIllustration = index > 0 && index % 2 === 1 && 
-                          order.illustrationPages && order.illustrationPages[illustrationIndex];
+                          order.illustrationPages && order.illustrationPages.length > 0 && order.illustrationPages[illustrationIndex];
                         
                         return (
                           <div key={index}>

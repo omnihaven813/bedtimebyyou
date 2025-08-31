@@ -2095,7 +2095,7 @@ SAMPLE GENERATION DIRECTIVE:
           { role: 'user', content: storySpec }
         ],
         temperature: 0.85,
-        max_tokens: 3000,
+        max_completion_tokens: 3000, // Updated for GPT-5 compatibility
         response_format: { type: "json_object" }
       });
       
@@ -3019,8 +3019,12 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
         return res.status(404).json({ error: "Story not found" });
       }
 
-      if (!story.storyContent) {
-        return res.status(400).json({ error: "Story content not available" });
+      if (!story.storyContent || story.storyContent.trim().length === 0) {
+        return res.status(400).json({ 
+          error: "Story content not available", 
+          details: "Your story may still be generating. Please wait for it to complete before generating audio.",
+          suggestion: "Refresh the page and try again once your story has finished generating."
+        });
       }
 
       const { audioService } = await import("./audioService");
@@ -3404,7 +3408,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
                 ]
               }
             ],
-            max_tokens: 100,
+            max_completion_tokens: 100, // Updated for GPT-5 compatibility
             temperature: 0.3
           });
           

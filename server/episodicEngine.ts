@@ -388,7 +388,7 @@ Format as a 500-word story that builds anticipation for the next episode.`;
         },
         { role: "user", content: prompt }
       ],
-      max_tokens: 1000,
+      max_completion_tokens: 1000, // Updated for consistency with GPT-5 compatibility
       temperature: 0.8,
     });
     
