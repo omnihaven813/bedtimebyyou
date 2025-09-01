@@ -2,6 +2,8 @@ import { db } from './db';
 import { series, episodes, generationJobs, subscriptions, users } from '@shared/schema';
 import { eq, and, desc } from 'drizzle-orm';
 import OpenAI from 'openai';
+import { writeStoryWithQuality, type StoryPlan } from './llm/storyWriter';
+import { callLLM } from './llm/model';
 import { sendSubscriptionStartedEmail, sendAdventureFinaleEmail } from './emailService';
 
 const openai = new OpenAI({
@@ -307,7 +309,7 @@ export async function getSeriesStatus(userId: string): Promise<{
 }
 
 /**
- * Generate story content using AI with episode-specific prompts
+ * Generate story content using AI with episode-specific prompts and quality wrapper
  */
 async function generateEpisodeStory(params: {
   childName: string;

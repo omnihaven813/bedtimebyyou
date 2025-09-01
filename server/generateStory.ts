@@ -6,7 +6,7 @@ import { compileImagePrompt, generateSceneSnippet, loadImageRoles } from '../lib
 import { costTracker } from './costTracker';
 import { STORY_SYSTEM, ILLUST_GUIDE } from './llm/prompts';
 import { characterFingerprint } from './illustrations/consistency';
-import { writeStoryWithQuality, type StoryPlan } from './llm/storyWriter';
+import { writeStoryWithQuality, type StoryPlan, type StoryType } from './llm/storyWriter';
 import { callLLM } from './llm/model';
 import { 
   createLCECharacter, 
@@ -83,16 +83,11 @@ export async function generateStoryAsync(
     // Convert LCE input to StoryPlan for quality wrapper
     const storyPlan: StoryPlan = convertLCEToStoryPlan(lceInput, lceCharacter);
     
-    // Use quality wrapper for story generation
-    console.log(`[Story + Art Orchestrator] Using quality wrapper for story generation`);
+    // Use quality wrapper for story generation with story type specific guardrails
+    console.log(`[Story + Art Orchestrator] Using quality wrapper for ${storyPlan.storyType || 'single'} story generation`);
     const { title, story, wordCount, diagnostics } = await writeStoryWithQuality(storyPlan, {
       callLLM,
-      wordsMin: 450,
-      wordsMax: 650,
-      requiredRefrainMin: 2,
-      requiredRefrainMax: 3,
-      maxGradeLevel: 3,
-      bannedWords: ["inciting", "checklist", "The End"],
+      // Let story type determine appropriate quality guardrails
     });
     
     console.log(`[Story + Art Orchestrator] Quality story generated: ${wordCount} words`);
@@ -473,6 +468,18 @@ function buildVisualDescriptorFromLCE(lceCharacter: any): string {
 function convertLCEToStoryPlan(lceInput: any, lceCharacter: any): StoryPlan {
   const interests = Array.isArray(lceInput.interests) ? lceInput.interests.join(", ") : lceInput.interests || "adventure";
   
+  // Map story_mode to storyType for quality wrapper
+  const storyTypeMap: Record<string, StoryType> = {
+    'sample': 'sample',
+    'preview': 'preview', 
+    'single': 'single',
+    'pack': 'single', // Pack stories are essentially single stories
+    'monthly': 'monthly',
+    'subscription': 'subscription'
+  };
+  
+  const storyType = storyTypeMap[lceInput.story_mode] || 'single';
+  
   return {
     title: `${lceInput.child_name} and the Magical Adventure`,
     child: { 
@@ -495,7 +502,10 @@ function convertLCEToStoryPlan(lceInput: any, lceCharacter: any): StoryPlan {
       set_piece: `The most exciting part of the adventure with ${interests}`,
       soft_landing: `${lceInput.child_name} feels peaceful and ready for sleep`
     },
-    refrain: `${lceInput.child_name} smiled, knowing every dream can come true`
+    refrain: `${lceInput.child_name} smiled, knowing every dream can come true`,
+    storyType: storyType,
+    episodeNumber: lceInput.episode_number,
+    isFinale: lceInput.is_finale
   };
 }
 

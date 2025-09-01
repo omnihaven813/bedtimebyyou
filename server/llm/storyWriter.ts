@@ -2,6 +2,8 @@
 // Drop-in quality wrapper: plan → write → lint/repair
 // Keeps your existing engine; you just call writeStoryWithQuality() instead of raw write().
 
+export type StoryType = 'sample' | 'single' | 'monthly' | 'subscription' | 'preview' | 'paid_oneoff';
+
 export type StoryPlan = {
   // your existing outline fields; only "beats" and "refrain" are used here
   title?: string;
@@ -17,6 +19,9 @@ export type StoryPlan = {
     soft_landing: string;
   };
   refrain?: string; // e.g., "flash-tap, heart-brave, onward we go"
+  storyType?: StoryType; // Determines quality guardrails
+  episodeNumber?: number; // For monthly subscription stories
+  isFinale?: boolean; // For monthly subscription finale
 };
 
 export type WriterOptions = {
@@ -44,16 +49,60 @@ export type WriterOptions = {
   minDialogueLines?: number; // default 2
 };
 
-const DEFAULTS = {
-  wordsMin: 450,
-  wordsMax: 650,
-  requiredRefrainMin: 2,
-  requiredRefrainMax: 3,
-  maxGradeLevel: 3,
-  bannedWords: ["inciting", "checklist", "The End"] as string[],
-  cozyCloser: "And as the room grew quiet, {Name} tucked the memory beside their pillow, warm as a pocket-light.",
-  minDialogueLines: 2,
-};
+// Quality guardrails by story type
+function getQualityConfig(storyType: StoryType = 'single', childAge: number = 6): Required<WriterOptions> {
+  const baseConfig = {
+    maxGradeLevel: 3,
+    bannedWords: ["inciting", "checklist"] as string[],
+    cozyCloser: "And as the room grew quiet, {Name} tucked the memory beside their pillow, warm as a pocket-light.",
+    minDialogueLines: 2,
+  };
+
+  switch (storyType) {
+    case 'sample':
+    case 'preview':
+      return {
+        ...baseConfig,
+        wordsMin: 180,
+        wordsMax: 220,
+        requiredRefrainMin: 1,
+        requiredRefrainMax: 2,
+        bannedWords: [...baseConfig.bannedWords, "The End"],
+        minDialogueLines: 1,
+      };
+    
+    case 'monthly':
+    case 'subscription':
+      // Episodic stories - longer for continuity
+      const episodeWords = childAge <= 5 ? { min: 600, max: 800 } : 
+                           childAge <= 8 ? { min: 800, max: 1000 } : 
+                           { min: 1000, max: 1200 };
+      return {
+        ...baseConfig,
+        wordsMin: episodeWords.min,
+        wordsMax: episodeWords.max,
+        requiredRefrainMin: 2,
+        requiredRefrainMax: 4,
+        bannedWords: [...baseConfig.bannedWords, "The End"], // Episodes end with cliffhangers
+      };
+    
+    case 'single':
+    case 'paid_oneoff':
+    default:
+      // Premium single stories - age-appropriate length
+      const singleWords = childAge <= 5 ? { min: 400, max: 600 } : 
+                          childAge <= 8 ? { min: 600, max: 800 } : 
+                          { min: 800, max: 1000 };
+      return {
+        ...baseConfig,
+        wordsMin: singleWords.min,
+        wordsMax: singleWords.max,
+        requiredRefrainMin: 2,
+        requiredRefrainMax: 3,
+        bannedWords: [...baseConfig.bannedWords],
+      };
+  }
+}
 
 // ————————————————————————————————————————————————————————————————
 
@@ -63,7 +112,10 @@ export async function writeStoryWithQuality(plan: StoryPlan, options: WriterOpti
   wordCount: number;
   diagnostics: Record<string, any>;
 }> {
-  const cfg = { ...DEFAULTS, ...options };
+  const storyType = plan.storyType || 'single';
+  const childAge = plan.child?.age || 6;
+  const typeConfig = getQualityConfig(storyType, childAge);
+  const cfg = { ...typeConfig, ...options };
 
   const childName = plan.child?.name || "Your Explorer";
   const refrain = plan.refrain || "";
@@ -92,10 +144,8 @@ export async function writeStoryWithQuality(plan: StoryPlan, options: WriterOpti
     safetyCounter++;
   }
 
-  // 4) Final cozy close if needed
-  if (!endsCozy(story)) {
-    story = appendCozyCloser(story, cfg.cozyCloser.replace("{Name}", childName));
-  }
+  // 4) Final ending based on story type
+  story = applyStoryTypeEnding(story, plan, cfg, childName);
 
   const wc = countWords(story);
 
@@ -111,14 +161,46 @@ export async function writeStoryWithQuality(plan: StoryPlan, options: WriterOpti
 // Prompt builders
 
 function buildWritePrompt(plan: StoryPlan, name: string, refrain: string, tone: Record<string, string>) {
+  const storyType = plan.storyType || 'single';
   const refrainLine = refrain ? `Use this refrain exactly 2–3 times: "${refrain}".` : "Do not use a refrain.";
+  
+  // Story type specific instructions
+  let typeInstructions = '';
+  let endingInstruction = '';
+  
+  switch (storyType) {
+    case 'sample':
+    case 'preview':
+      typeInstructions = 'This is a FREE SAMPLE teaser story (180-220 words). Create a complete but brief adventure that showcases the magic.';
+      endingInstruction = 'End with "The End. To be continued..." to encourage the full story purchase.';
+      break;
+    case 'monthly':
+    case 'subscription':
+      if (plan.isFinale) {
+        typeInstructions = `This is the FINALE episode ${plan.episodeNumber || 30} of a 30-day adventure series.`;
+        endingInstruction = 'End with a satisfying, cozy resolution that wraps up the entire adventure series.';
+      } else {
+        typeInstructions = `This is episode ${plan.episodeNumber || 1} of a 30-day adventure series.`;
+        endingInstruction = 'End with an exciting cliffhanger that makes the reader eager for tomorrow\'s episode.';
+      }
+      break;
+    case 'single':
+    case 'paid_oneoff':
+    default:
+      typeInstructions = 'This is a premium single story with complete character development and life lessons.';
+      endingInstruction = 'End with a cozy, complete resolution and "The End."';
+      break;
+  }
+  
   return [
     `You are writing a bedtime story for a child named ${name}.`,
     `Audience: ages 4–8. Reading level: ≤ Grade 3.`,
     `Tone: wonder=${tone.wonder}, humor=${tone.humor}, cozy=${tone.cozy}.`,
-    `Absolutely DO NOT use craft terms like "inciting incident/problem", "checklist", or "The End".`,
+    typeInstructions,
+    `Absolutely DO NOT use craft terms like "inciting incident/problem", "checklist".`,
     `Write 6–8 short paragraphs, flowing naturally.`,
     refrainLine,
+    endingInstruction,
     `Weave the following plan into natural, child-friendly prose (do not mention beats):`,
     `• Cold open: ${plan.beats.cold_open}`,
     `• Promise of wonder: ${plan.beats.promise}`,
@@ -266,9 +348,65 @@ function estimateGradeLevel(text: string) {
 function generateTitleFromPlan(plan: StoryPlan) {
   if (plan.title) return plan.title;
   const child = plan.child?.name || "Your Explorer";
+  
+  const storyType = plan.storyType || 'single';
+  if (storyType === 'monthly' || storyType === 'subscription') {
+    const episodeNumber = plan.episodeNumber || 1;
+    return plan.isFinale 
+      ? `${child}'s Grand Finale Adventure`
+      : `${child}'s Adventure - Day ${episodeNumber}`;
+  }
+  
   return `${child} and the ${pickOne(["Night of the Gentle Dinosaurs", "Secret Museum Glow", "Whispering Lanterns"])}`;
 }
 
 function pickOne<T>(arr: T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function applyStoryTypeEnding(
+  story: string,
+  plan: StoryPlan,
+  cfg: Required<WriterOptions>,
+  childName: string
+): string {
+  const storyType = plan.storyType || 'single';
+  
+  switch (storyType) {
+    case 'sample':
+    case 'preview':
+      // Samples end with "The End. To be continued..."
+      if (!story.includes('To be continued')) {
+        story = story.replace(/The End\.?\s*$/, '').trim() + '\n\nThe End. To be continued...';
+      }
+      break;
+    
+    case 'monthly':
+    case 'subscription':
+      if (plan.isFinale) {
+        // Finale gets cozy ending
+        if (!endsCozy(story)) {
+          story = appendCozyCloser(story, cfg.cozyCloser.replace('{Name}', childName));
+        }
+      } else {
+        // Regular episodes should end with cliffhanger (no cozy closer)
+        // Remove any "The End" that might have been added
+        story = story.replace(/The End\.?\s*$/, '').trim();
+      }
+      break;
+    
+    case 'single':
+    case 'paid_oneoff':
+    default:
+      // Premium stories get cozy ending + "The End."
+      if (!endsCozy(story)) {
+        story = appendCozyCloser(story, cfg.cozyCloser.replace('{Name}', childName));
+      }
+      if (!story.trim().endsWith('The End.')) {
+        story = story.trim() + '\n\nThe End.';
+      }
+      break;
+  }
+  
+  return story;
 }
