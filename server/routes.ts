@@ -236,19 +236,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test route for A/B provider selection (no LLM call)
+  app.get("/__test/ab-routing", async (req, res) => {
+    try {
+      const { pickProvider } = await import("./llm/router");
+      
+      const selections = [];
+      for (let i = 0; i < 10; i++) {
+        selections.push(pickProvider());
+      }
+      
+      const counts = selections.reduce((acc, provider) => {
+        acc[provider] = (acc[provider] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+      
+      res.json({
+        ok: true,
+        forced: !!process.env.LLM_PROVIDER,
+        distribution: "70% OpenAI, 20% Anthropic, 10% Mistral",
+        selections,
+        counts,
+        percentages: Object.entries(counts).reduce((acc, [provider, count]) => {
+          acc[provider] = `${(count * 10)}%`;
+          return acc;
+        }, {} as Record<string, string>)
+      });
+    } catch (error: any) {
+      res.status(500).json({
+        ok: false,
+        error: error.message
+      });
+    }
+  });
+
   // Test route for LLM provider routing
   app.post("/__test/llm-routing", express.json(), async (req, res) => {
     try {
       const { prompt, temperature } = req.body;
       const { callLLM } = await import("./llm/model");
+      const { pickProvider } = await import("./llm/router");
       
+      const selectedProvider = pickProvider();
       const startTime = Date.now();
       const result = await callLLM(prompt || "Write a short bedtime story about a brave little mouse.", { temperature });
       const duration = Date.now() - startTime;
       
       res.json({
         ok: true,
-        provider: process.env.LLM_PROVIDER || "openai",
+        provider: selectedProvider,
+        forced: !!process.env.LLM_PROVIDER,
         model: process.env.LLM_MODEL || process.env.MODEL_TEXT_PROSE || "gpt-4o",
         response: result.slice(0, 200) + (result.length > 200 ? "..." : ""),
         fullLength: result.length,
@@ -257,7 +294,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       res.status(500).json({
         ok: false,
-        provider: process.env.LLM_PROVIDER || "openai",
+        provider: process.env.LLM_PROVIDER || "auto-selected",
         error: error.message
       });
     }

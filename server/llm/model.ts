@@ -1,10 +1,12 @@
 // server/llm/model.ts
 // Router: select provider by env; each provider implements the same interface.
 
+import { pickProvider } from "./router";
+
 type CallOpts = { temperature?: number };
 
 export async function callLLM(prompt: string, opts?: CallOpts): Promise<string> {
-  const provider = (process.env.LLM_PROVIDER || "openai").toLowerCase();
+  const provider = pickProvider();
   if (provider === "openai") return callOpenAI(prompt, opts);
   if (provider === "anthropic") return callAnthropic(prompt, opts);
   if (provider === "mistral") return callMistral(prompt, opts);
