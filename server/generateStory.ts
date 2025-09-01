@@ -23,8 +23,18 @@ export async function generateStoryAsync(
   storage: any,
   openai: OpenAI
 ) {
+  const startTime = Date.now();
+  
   try {
     console.log(`[Story + Art Orchestrator] Starting for order ${orderId}`);
+    console.log(`[Story + Art Orchestrator] Order details:`, {
+      childName: storyOrder.childName,
+      age: storyOrder.age,
+      storyType: storyOrder.storyType,
+      storyLength: storyOrder.storyLength,
+      hasIllustration: storyOrder.hasIllustration,
+      includeAudio: storyOrder.includeAudio
+    });
     
     // Create LCE character from story order
     const lceInput: LCEInput = {
@@ -231,10 +241,14 @@ export async function generateStoryAsync(
       }
     }
     
-    console.log(`[Story Generation] Completed successfully for order ${orderId}`);
+    const elapsedMs = Date.now() - startTime;
+    console.log(`[Story Generation] Completed successfully for order ${orderId} in ${elapsedMs}ms`);
     
   } catch (error) {
-    console.error(`[Story Generation] Failed for order ${orderId}:`, error);
+    const elapsedMs = Date.now() - startTime;
+    console.error(`[Story Generation] Failed for order ${orderId} after ${elapsedMs}ms:`, error);
+    console.error(`[Story Generation] Error stack:`, error instanceof Error ? error.stack : 'No stack trace');
+    
     await storage.updateStoryOrder(orderId, {
       status: 'failed',
       error: error instanceof Error ? error.message : 'Unknown error'

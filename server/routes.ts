@@ -1498,6 +1498,165 @@ Write with the quality of classic children's authors - every word should delight
     }
   });
 
+  // New story creation API to fix race conditions
+  app.post("/api/story/start", async (req, res) => {
+    try {
+      console.log('[API Story Start] Request received:', JSON.stringify(req.body, null, 2));
+      
+      // Validate story input
+      const validatedData = storyFormSchema.parse(req.body);
+      
+      // Get authenticated user if available
+      const user = await getUserFromBearer(req);
+      console.log('[API Story Start] User context:', user ? `authenticated (${user.id})` : 'guest');
+      
+      // Create pending story order in database
+      const storyOrder = await storage.createStoryOrder({
+        userId: user?.id,
+        stripeSessionId: `story_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`, // Temporary session ID
+        childName: validatedData.childName,
+        age: validatedData.age,
+        interests: validatedData.interests,
+        occasion: validatedData.occasion,
+        tone: validatedData.tone,
+        storyLength: validatedData.storyLength || "medium",
+        storyType: validatedData.storyType || "single",
+        educationalTheme: validatedData.educationalTheme,
+        includeAudio: validatedData.includeAudio || false,
+        voiceType: validatedData.voiceType || "professional",
+        skinTone: validatedData.skinTone,
+        hairColor: validatedData.hairColor,
+        eyeColor: validatedData.eyeColor,
+        characterImage: validatedData.characterImage,
+        characterAnalysis: validatedData.characterAnalysis,
+        familyMembers: validatedData.familyMembers,
+        culturalElements: validatedData.culturalElements,
+        hasIllustration: true,
+        storyCount: 1,
+        totalAmount: 0, // Free/test story
+        status: "pending", // Initial pending status
+        maxRevisions: 3,
+        revisionsUsed: 0
+      });
+      
+      console.log('[API Story Start] Created story order:', storyOrder.id);
+      
+      // Prepare job data
+      const jobData: StoryJobData = {
+        orderId: storyOrder.id,
+        storyOrder: storyOrder,
+        mode: 'full',
+        rewriteInstructions: undefined
+      };
+      
+      // Enqueue job for processing
+      const { QueueService } = await import('./queue/queueService');
+      const jobId = await QueueService.enqueueStoryGeneration(jobData);
+      console.log('[API Story Start] Enqueued job:', jobId, 'for story:', storyOrder.id);
+      
+      // Update story order with job ID
+      await storage.updateStoryOrder(storyOrder.id, { 
+        queueJobId: jobId,
+        status: 'queued'
+      });
+      
+      res.json({ 
+        jobId, 
+        storyId: storyOrder.id,
+        status: 'queued'
+      });
+      
+    } catch (error: any) {
+      console.error('[API Story Start] Error:', error);
+      if (error.name === 'ZodError') {
+        return res.status(400).json({ 
+          error: "Validation error", 
+          details: error.errors 
+        });
+      }
+      res.status(500).json({ 
+        error: "Failed to start story creation", 
+        message: error.message 
+      });
+    }
+  });
+
+  // New story status API with BullMQ job tracking
+  app.get("/api/story/status", async (req, res) => {
+    try {
+      const { jobId, storyId } = req.query;
+      
+      if (!jobId || !storyId) {
+        return res.status(400).json({ 
+          error: "Both jobId and storyId are required" 
+        });
+      }
+      
+      console.log('[API Story Status] Checking status for job:', jobId, 'story:', storyId);
+      
+      // Get job status from BullMQ
+      const { QueueService } = await import('./queue/queueService');
+      const jobStatus = await QueueService.getJobStatus(jobId as string);
+      
+      // Get story order from database
+      const storyOrder = await storage.getStoryOrder(storyId as string);
+      
+      if (!storyOrder) {
+        return res.status(404).json({ 
+          error: "Story not found",
+          status: "failed" 
+        });
+      }
+      
+      // Map BullMQ status to user-friendly status
+      let mappedStatus = 'pending';
+      let error = null;
+      
+      if (jobStatus) {
+        switch (jobStatus.status) {
+          case 'waiting':
+          case 'delayed':
+            mappedStatus = 'pending';
+            break;
+          case 'active':
+            mappedStatus = 'working';
+            break;
+          case 'completed':
+            mappedStatus = 'completed';
+            break;
+          case 'failed':
+            mappedStatus = 'failed';
+            error = jobStatus.failedReason || 'Story generation failed';
+            break;
+          default:
+            mappedStatus = storyOrder.status || 'pending';
+        }
+      } else {
+        // Fallback to database status if job not found
+        mappedStatus = storyOrder.status || 'pending';
+        if (storyOrder.status === 'failed') {
+          error = storyOrder.error || 'Story generation failed';
+        }
+      }
+      
+      console.log('[API Story Status] Status:', mappedStatus, 'for story:', storyId);
+      
+      res.json({ 
+        status: mappedStatus,
+        storyId: storyId as string,
+        error,
+        jobProgress: jobStatus?.progress
+      });
+      
+    } catch (error: any) {
+      console.error('[API Story Status] Error:', error);
+      res.status(500).json({ 
+        error: "Failed to check story status",
+        status: "failed"
+      });
+    }
+  });
+
   // Check story generation status
   app.get("/api/story-status/:orderId", async (req, res) => {
     try {

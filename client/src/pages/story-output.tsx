@@ -73,7 +73,9 @@ interface StoryOrder {
 
 export default function StoryOutput() {
   const [, params] = useRoute("/story-output/:orderId");
-  const orderId = params?.orderId;
+  // Support both route params and query params for backward compatibility
+  const orderId = params?.orderId || new URLSearchParams(window.location.search).get("storyId") || new URLSearchParams(window.location.search).get("orderId");
+  const jobId = new URLSearchParams(window.location.search).get("jobId");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -84,12 +86,33 @@ export default function StoryOutput() {
   const [progress, setProgress] = useState(0);
   const [progressMessage, setProgressMessage] = useState("Initializing story generation...");
 
+  // Use new async status polling if jobId is available, otherwise fallback to old endpoint
+  const { data: asyncStatus } = useQuery<{
+    status: 'pending' | 'working' | 'completed' | 'failed';
+    storyId: string;
+    error?: string;
+    jobProgress?: any;
+  }>({
+    queryKey: ['/api/story/status', { jobId, storyId: orderId }],
+    enabled: !!(jobId && orderId),
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      return data?.status === 'completed' || data?.status === 'failed' ? false : 2000;
+    },
+    refetchIntervalInBackground: true,
+  });
+
   // Fetch story order details with auto-refresh for generating stories
   const { data: order, isLoading, error } = useQuery<StoryOrder>({
     queryKey: ['/api/story-orders', orderId],
     enabled: !!orderId,
     refetchInterval: (query) => {
-      // Auto-refresh every 3 seconds if story is still generating
+      // Use async status for polling control if available, otherwise use legacy logic
+      if (jobId && asyncStatus) {
+        return asyncStatus.status === 'completed' || asyncStatus.status === 'failed' ? false : 5000;
+      }
+      
+      // Legacy polling logic
       const data = query.state.data as StoryOrder | undefined;
       const isGenerating = data?.status && !['completed', 'failed'].includes(data.status);
       return isGenerating ? 3000 : false;
@@ -119,12 +142,42 @@ export default function StoryOutput() {
     },
   });
 
-  // Enhanced progress tracking based on actual status
+  // Enhanced progress tracking based on async status or legacy status
   useEffect(() => {
-    if (statusInfo) {
+    // Use async status if available (new system), otherwise fall back to legacy status
+    const currentStatus = asyncStatus?.status || order?.status;
+    const currentProgress = asyncStatus?.jobProgress || statusInfo?.progress;
+    
+    if (asyncStatus) {
+      // New async status system
+      const messages: Record<string, string> = {
+        "pending": "🎭 Queuing your story...",
+        "working": "✨ Crafting your personalized story...",
+        "completed": "✅ Story complete!",
+        "failed": "❌ Story generation encountered an issue"
+      };
+      
+      setProgressMessage(messages[asyncStatus.status] || messages.pending);
+      
+      // Map status to progress percentage
+      const progressMap: Record<string, number> = {
+        "pending": 10,
+        "working": 50,
+        "completed": 100,
+        "failed": 0
+      };
+      
+      setProgress(progressMap[asyncStatus.status] || 10);
+      
+      // Auto-refresh order data when async status becomes completed
+      if (asyncStatus.status === 'completed' && order?.status !== 'completed') {
+        console.log('[Story Output] Async status completed, refreshing order data');
+        queryClient.invalidateQueries({ queryKey: ['/api/story-orders', orderId] });
+      }
+    } else if (statusInfo) {
+      // Legacy status system
       setProgress(statusInfo.progress || 0);
       
-      // Update progress messages based on stage
       const messages: Record<string, string> = {
         "generating": "🎭 Initializing story generation...",
         "generating_story": "✨ Crafting your personalized story...",
@@ -137,7 +190,6 @@ export default function StoryOutput() {
       
       setProgressMessage(messages[statusInfo.stage] || messages.generating);
       
-      // Auto-refresh the order data when status becomes ready
       if (statusInfo.isReady && order?.status !== 'completed') {
         queryClient.invalidateQueries({ queryKey: ['/api/story-orders', orderId] });
       }
@@ -145,7 +197,7 @@ export default function StoryOutput() {
       setProgress(100);
       setProgressMessage("✅ Story complete!");
     }
-  }, [statusInfo, order?.status, queryClient, orderId]);
+  }, [asyncStatus, statusInfo, order?.status, queryClient, orderId]);
 
   // Fetch revision status
   const { data: revisionStatus = {} } = useQuery({
@@ -262,10 +314,11 @@ export default function StoryOutput() {
     return sceneTitles[index] || `Scene ${index + 1}`;
   };
 
-  // Enhanced loading state with progress - check all generating states
-  const isGenerating = order?.status && !['completed', 'failed'].includes(order.status);
+  // Enhanced loading state with progress - check async status first, then fallback to order status
+  const currentStatus = asyncStatus?.status || order?.status;
+  const isGenerating = currentStatus && !['completed', 'failed'].includes(currentStatus);
   const showLoadingScreen = isLoading || isGenerating;
-  const hasFailed = order?.status === 'failed';
+  const hasFailed = currentStatus === 'failed' || (asyncStatus?.error && asyncStatus.status === 'failed');
   
   // Show error state for failed stories
   if (hasFailed) {
@@ -299,6 +352,11 @@ export default function StoryOutput() {
                       Don't worry! This sometimes happens when our AI storytellers are experiencing high demand. 
                       Your story order is safe and we can try again.
                     </p>
+                    {asyncStatus?.error && (
+                      <p className="text-red-300 text-xs mt-2 font-mono">
+                        Error details: {asyncStatus.error}
+                      </p>
+                    )}
                   </div>
                   
                   <div className="flex flex-col gap-3">
@@ -653,7 +711,7 @@ export default function StoryOutput() {
                         // Show page illustration every 2 paragraphs if available
                         const illustrationIndex = Math.floor(index / 2);
                         const showIllustration = index > 0 && index % 2 === 1 && 
-                          order.illustrationPages && order.illustrationPages.length > 0 && order.illustrationPages[illustrationIndex];
+                          order?.illustrationPages && order.illustrationPages.length > 0 && order.illustrationPages[illustrationIndex];
                         
                         return (
                           <div key={index}>
@@ -672,7 +730,7 @@ export default function StoryOutput() {
                                 transition={{ delay: 8.5 + (index * 0.3), duration: 0.8 }}
                               >
                                 <FloatingImage
-                                  src={order.illustrationPages[illustrationIndex]}
+                                  src={order?.illustrationPages?.[illustrationIndex] || ''}
                                   alt={`Scene illustration ${illustrationIndex + 1}`}
                                   className="max-w-md w-full"
                                   floatIntensity={8}

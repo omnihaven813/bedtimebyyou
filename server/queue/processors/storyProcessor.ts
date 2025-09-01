@@ -25,14 +25,17 @@ export interface StoryJobResult {
 export async function processStoryGeneration(job: Job<StoryJobData>): Promise<StoryJobResult> {
   const { orderId, storyOrder, mode, rewriteInstructions } = job.data;
   
+  const startTime = Date.now();
+  
   try {
     console.log(`[Story Worker] Processing ${mode} job for order ${orderId}`);
     
-    // Update status to indicate processing
+    // Update status to indicate processing (working)
     await storage.updateStoryOrder(orderId, { 
-      status: 'generating_story',
+      status: 'working',
       queueJobId: job.id 
     });
+    console.log(`[Story Worker] Updated order ${orderId} status to 'working'`);
     
     // Report progress
     await job.updateProgress({
@@ -91,9 +94,12 @@ export async function processStoryGeneration(job: Job<StoryJobData>): Promise<St
     // If no illustrations or audio needed, mark as completed
     if (!updatedOrder.hasIllustration && !updatedOrder.includeAudio) {
       await storage.updateStoryOrder(orderId, { status: 'completed' });
+      const elapsedMs = Date.now() - startTime;
+      console.log(`[Story Worker] Completed story without additional assets for order ${orderId} in ${elapsedMs}ms`);
     }
     
-    console.log(`[Story Worker] Completed ${mode} job for order ${orderId}`);
+    const elapsedMs = Date.now() - startTime;
+    console.log(`[Story Worker] Successfully processed job ${job.id} for order ${orderId} in ${elapsedMs}ms`);
     
     return {
       orderId,
@@ -102,13 +108,19 @@ export async function processStoryGeneration(job: Job<StoryJobData>): Promise<St
     };
     
   } catch (error) {
-    console.error(`[Story Worker] Failed to process ${mode} job for order ${orderId}:`, error);
+    const elapsedMs = Date.now() - startTime;
+    console.error(`[Story Worker] Error processing order ${orderId} after ${elapsedMs}ms:`, error);
     
-    // Update order status
-    await storage.updateStoryOrder(orderId, {
-      status: 'failed',
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
+    // Update order status to failed with detailed error logging
+    try {
+      await storage.updateStoryOrder(orderId, {
+        status: 'failed',
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+      console.log(`[Story Worker] Updated order ${orderId} status to 'failed'`);
+    } catch (updateError) {
+      console.error(`[Story Worker] Failed to update order ${orderId} status to failed:`, updateError);
+    }
     
     // Throw to trigger retry mechanism
     throw error;

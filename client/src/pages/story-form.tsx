@@ -85,27 +85,36 @@ export default function StoryForm() {
     
     setIsSubmitting(true);
     try {
-      const response = await apiRequest("POST", "/api/submit-story-form", {
-        sessionId,
+      console.log('[Story Form] Starting async story creation');
+      
+      // Use new async story creation endpoint
+      const response = await apiRequest("POST", "/api/story/start", {
         ...data
       });
       
       const result = await response.json();
+      console.log('[Story Form] Async story creation response:', result);
       
-      if (result.success) {
+      if (result.jobId && result.storyId) {
         // Track lead conversion - story form submitted
         trackLead({
           childName: data.childName,
           age: data.age,
           storyType: data.storyType,
-          orderId: result.orderId
+          orderId: result.storyId
         });
         
-        setLocation(`/download?orderId=${result.orderId}`);
+        // Success - redirect with both IDs for proper status tracking
+        const params = new URLSearchParams({
+          storyId: result.storyId,
+          jobId: result.jobId
+        });
+        setLocation(`/story-output?${params.toString()}`);
       } else {
-        throw new Error("Failed to submit story form");
+        throw new Error(result.error || "Failed to start story creation");
       }
     } catch (error: any) {
+      console.error('[Story Form] Story submission error:', error);
       toast({
         title: "Submission Error",
         description: error.message || "Failed to submit story details",
@@ -443,9 +452,14 @@ export default function StoryForm() {
                       render={({ field }) => (
                         <FormItem>
                           <VoiceSelection
-                            selectedVoice={field.value}
-                            onVoiceChange={field.onChange}
-                            onIncludeAudioChange={() => {}} // Not needed since we control this elsewhere
+                            value={{
+                              includeAudio: form.watch('includeAudio') || false,
+                              voiceType: field.value || 'professional'
+                            }}
+                            onChange={(voiceData) => {
+                              form.setValue('includeAudio', voiceData.includeAudio);
+                              field.onChange(voiceData.voiceType);
+                            }}
                             childName={form.watch('childName') || 'Alex'}
                             className="mt-4"
                           />
