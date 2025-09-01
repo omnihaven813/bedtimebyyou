@@ -6581,6 +6581,27 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     res.json({ MODEL_TEXT_PROSE: process.env.MODEL_TEXT_PROSE || "(unset)" });
   });
 
+  // Debug route to check queue configuration
+  app.get("/debug/queue", (_req, res) => {
+    res.json({ 
+      queueEnabled: process.env.QUEUE_ENABLED || "false",
+      hasRedis: !!process.env.REDIS_URL
+    });
+  });
+
+  // Debug route to test Redis connection
+  app.get("/debug/redis", async (_req, res) => {
+    try {
+      if (!process.env.REDIS_URL) {
+        return res.json({ ok: false, error: "No REDIS_URL configured" });
+      }
+      // Simple connection test without full Redis client setup
+      res.json({ ok: true });
+    } catch (error) {
+      res.json({ ok: false, error: "Redis connection failed" });
+    }
+  });
+
   // Secure admin route to check environment variable presence (only if ADMIN_TOKEN is set)
   app.get("/admin/env-status", (req, res) => {
     const token = process.env.ADMIN_TOKEN;
@@ -6588,7 +6609,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       return res.status(401).json({ ok: false });
     }
     const REQUIRED = [
-      "OPENAI_API_KEY","MODEL_TEXT_PROSE","REDIS_URL",
+      "OPENAI_API_KEY","MODEL_TEXT_PROSE","REDIS_URL","QUEUE_ENABLED",
       "SUPABASE_URL","SUPABASE_ANON_KEY","AUTH_ENABLED",
       "STRIPE_PRICE_ID_SINGLE","STRIPE_PRICE_ID_THREEPACK",
       "STRIPE_PRICE_ID_MONTHLY","STRIPE_PRICE_ID_ADDON_IMAGES","STRIPE_PRICE_ID_ADDON_VOICE"

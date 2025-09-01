@@ -1,0 +1,43 @@
+1) Add env vars to the Web deployment
+	1.	Open your Replit project → click Deploy (top bar).
+	2.	In the left sidebar under Deployments, click your Web service.
+	3.	Scroll to Environment Variables.
+	4.	Add these two (use the Add secret / Add deployment secret button):
+	•	Key: REDIS_URL
+Value: rediss://default:AYxgAAIncDFhMWUzNjhkNjVmMDE0NmY5OTI3NDdhYjFkNDhjYmVlZXAxMzU5MzY@sure-swift-35936.upstash.io:6379
+	•	Key: QUEUE_ENABLED
+Value: true
+	5.	Click Redeploy for the Web service.
+
+2) Add env vars to the Worker deployment
+	1.	Still on the Deploy page, select your Worker service (the one that runs BullMQ).
+	2.	Scroll to Environment Variables.
+	3.	Add the same two keys/values:
+	•	REDIS_URL = the same rediss://…:6379
+	•	QUEUE_ENABLED = true
+	4.	Click Redeploy for the Worker.
+
+Tip: if you see “secrets out of sync,” click Add secret next to each item so the deployment matches your Workspace Secrets.
+
+3) (Optional) also add to the editor’s Secrets
+	•	Left sidebar → Secrets → add the same REDIS_URL and QUEUE_ENABLED so local/editor runs match prod.
+
+4) Verify it’s live
+	•	Visit https://<your-domain>/debug/queue → should show:
+{ "queueEnabled": "true", "hasRedis": true }
+	•	Visit https://<your-domain>/debug/redis → should show:
+{ "ok": true }
+	•	If you added /debug/model, it should still show "gpt-5-mini".
+
+5) Quick sanity run
+	•	In the Shell, re-run your helper (optional):
+node scripts/worker-env-helper.mjs
+→ It should no longer warn about REDIS_URL.
+	•	Generate a story and watch Deploy → Logs → Worker for lines like:
+✅ generate done <jobId>
+
+Common gotchas (easy fixes)
+	•	No quotes in values (use rediss://… not "rediss://…")
+	•	Make sure Upstash is on TOKEN (not Read-Only) for queues.
+	•	Use rediss:// (TLS), not redis://.
+	•	Add the vars to both Web and Worker deployments, then Redeploy each.

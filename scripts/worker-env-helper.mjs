@@ -8,6 +8,7 @@ const REQUIRED = [
   "MODEL_TEXT_PROSE",
   // Queue
   "REDIS_URL",
+  "QUEUE_ENABLED",
   // Data
   "SUPABASE_URL",
   "SUPABASE_ANON_KEY",
