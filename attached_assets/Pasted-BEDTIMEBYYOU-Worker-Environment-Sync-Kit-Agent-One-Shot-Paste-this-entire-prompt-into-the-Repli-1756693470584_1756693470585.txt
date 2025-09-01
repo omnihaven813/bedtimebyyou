@@ -1,0 +1,80 @@
+BEDTIMEBYYOU — Worker Environment Sync Kit (Agent One-Shot)
+(Paste this entire prompt into the Replit Agent. Ask it to “apply step-by-step and make atomic commits.”)
+
+WHY
+Replit Deployments don’t let code write Deployment Environment Variables. So we’ll:
+1) Add a helper script that prints a clean KEY=VALUE block from your current Workspace env.
+2) You will copy-paste that block into **Deploy → Your Worker → Environment Variables**.
+3) Add safe debug routes to verify at runtime (no secret leakage).
+
+SCOPE / SAFETY
+- Do NOT print or expose full secret values to any public route.
+- Any admin route must require `ADMIN_TOKEN` via the `x-admin-token` header.
+- Don’t change pricing/checkout/db schemas.
+- Keep changes minimal and atomic.
+
+============================================================
+TASK 1 — Create scripts/worker-env-helper.mjs
+============================================================
+Create a new file: **scripts/worker-env-helper.mjs** with the EXACT content below:
+
+```js
+#!/usr/bin/env node
+// scripts/worker-env-helper.mjs
+// Prints required env vars for the background worker and a copy-paste block for Replit Deploy.
+// This does NOT auto-write deployment vars (unsupported). It only reads from current Workspace env.
+
+const REQUIRED = [
+  // Core LLM
+  "OPENAI_API_KEY",
+  "MODEL_TEXT_PROSE",
+  // Queue
+  "REDIS_URL",
+  // Data
+  "SUPABASE_URL",
+  "SUPABASE_ANON_KEY",
+  // Feature toggles
+  "AUTH_ENABLED",
+  // Stripe (if worker sends receipts/post-purchase hooks)
+  "STRIPE_PRICE_ID_SINGLE",
+  "STRIPE_PRICE_ID_THREEPACK",
+  "STRIPE_PRICE_ID_MONTHLY",
+  "STRIPE_PRICE_ID_ADDON_IMAGES",
+  "STRIPE_PRICE_ID_ADDON_VOICE",
+];
+
+function getenv(k) {
+  return process.env[k] ?? null;
+}
+
+const present = {};
+const missing = [];
+
+for (const key of REQUIRED) {
+  const v = getenv(key);
+  if (v && String(v).trim().length) {
+    present[key] = v;
+  } else {
+    missing.push(key);
+  }
+}
+
+console.log("=== Worker Environment — Required Keys ===");
+for (const key of REQUIRED) {
+  const ok = key in present ? "✅" : "❌";
+  console.log(`${ok} ${key}`);
+}
+
+console.log("\n=== Copy this into Replit → Deploy → Worker → Environment Variables ===");
+// NOTE: values are taken from your Workspace env. If blank, set them before re-running this script.
+const block = REQUIRED.map(k => `${k}=${present[k] ?? ""}`).join("\n");
+console.log(block);
+
+if (missing.length) {
+  console.error("\nWARNING: Missing values in Workspace env:", missing.join(", "));
+  console.error("Set them in the left-side **Secrets** panel, then run:");
+  console.error("  node scripts/worker-env-helper.mjs");
+} else {
+  console.log("\nAll required keys found in Workspace env.");
+  console.log("Paste the block above into your Worker deployment and **Redeploy**.");
+}
