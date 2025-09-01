@@ -603,14 +603,19 @@ export default function StoryOutput() {
                 enableParallax={true}
               >
                 <div className="p-0 overflow-hidden">
-                  <AnimatedImage
-                    src={order.illustrationUrl}
-                    alt={`Cover illustration for ${storyTitle}`}
-                    delay={3.2}
-                    showSparkles={true}
-                    className="w-full h-64 object-cover"
-                    data-testid="hero-cover-illustration"
-                  />
+                  <div className="relative h-[42vw] max-h-[420px] rounded-2xl overflow-hidden">
+                    <picture>
+                      <source media="(min-width: 768px)" srcSet={order.illustrationUrl} />
+                      <img
+                        src={order.illustrationUrl}
+                        alt={`Cover illustration for ${storyTitle}`}
+                        style={{ objectFit: "cover", objectPosition: "center center" }}
+                        className="w-full h-full"
+                        data-testid="hero-cover-illustration"
+                      />
+                    </picture>
+                    <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/30 to-transparent" />
+                  </div>
                 </div>
               </InteractiveStoryCard>
             )}

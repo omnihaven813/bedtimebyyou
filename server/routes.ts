@@ -236,6 +236,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test route for story quality wrapper
+  app.post("/__test/story-quality", express.json(), async (req, res) => {
+    try {
+      const plan = req.body?.plan;
+      const { writeStoryWithQuality } = await import("./llm/storyWriter");
+      const { callLLM } = await import("./llm/model");
+      const result = await writeStoryWithQuality(plan, { callLLM });
+      res.json({ ok: true, result });
+    } catch (e: any) {
+      res.status(500).json({ ok: false, error: e.message });
+    }
+  });
+
   // Temporary debug route for environment variables
   app.get("/__env", (req, res) => {
     const key = process.env.STRIPE_SECRET_KEY || "";

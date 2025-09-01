@@ -1,0 +1,102 @@
+# Instructions for Replit Agent – Integrate storyWriter.ts Quality Wrapper
+
+1. **Locate the story generation worker**  
+   - Search for where the app currently turns a plan/outline into prose.  
+   - Files to check: `server/worker/story.ts`, `server/worker/index.ts`, `server/llm/generateStory.ts`, or similar.  
+   - Identify the line that calls the engine to "write" the story.
+
+2. **Import the new quality writer**  
+   - In that file, add:
+     ```ts
+     import { writeStoryWithQuality } from "../llm/storyWriter";
+     import { callLLM } from "../llm/model"; // will create in step 3
+     ```
+
+3. **Create a minimal model adapter**  
+   - Create a new file at `server/llm/model.ts` with this content:
+     ```ts
+     // server/llm/model.ts
+     export async function callLLM(prompt: string, opts?: { temperature?: number }): Promise<string> {
+       const resp = await fetch(process.env.LLM_BASE_URL || "https://api.openai.com/v1/chat/completions", {
+         method: "POST",
+         headers: {
+           "Authorization": `Bearer ${process.env.OPENAI_API_KEY}`,
+           "Content-Type": "application/json",
+         },
+         body: JSON.stringify({
+           model: process.env.LLM_MODEL || "gpt-4.1-mini",
+           temperature: opts?.temperature ?? 0.7,
+           messages: [
+             { role: "system", content: "You write cozy, cinematic bedtime stories for kids 4–8. No craft jargon." },
+             { role: "user", content: prompt }
+           ]
+         })
+       });
+       const data = await resp.json();
+       const text = data?.choices?.[0]?.message?.content?.trim();
+       if (!text) throw new Error("LLM returned no content");
+       return text;
+     }
+     ```
+
+4. **Replace the old write call with the new quality wrapper**  
+   - Change the old code like:
+     ```ts
+     const storyText = await engine.write(plan);
+     ```
+   - To:
+     ```ts
+     const { title, story, diagnostics } = await writeStoryWithQuality(plan, {
+       callLLM,
+       wordsMin: 450,
+       wordsMax: 650,
+       requiredRefrainMin: 2,
+       requiredRefrainMax: 3,
+       maxGradeLevel: 3,
+       bannedWords: ["inciting", "checklist", "The End"],
+     });
+     ```
+   - Use `story` instead of `storyText` for the rest of the pipeline (PDF, images, narration).
+
+5. **Add a quick test route for dev verification**  
+   - In `server/routes.ts` inside `registerRoutes`, add:
+     ```ts
+     app.post("/__test/story-quality", express.json(), async (req, res) => {
+       try {
+         const plan = req.body?.plan;
+         const { writeStoryWithQuality } = await import("./llm/storyWriter");
+         const { callLLM } = await import("./llm/model");
+         const result = await writeStoryWithQuality(plan, { callLLM });
+         res.json({ ok: true, result });
+       } catch (e:any) {
+         res.status(500).json({ ok: false, error: e.message });
+       }
+     });
+     ```
+
+6. **Fix the delivery page banner crop**  
+   - In the front-end component that renders the story hero/banner, adjust to use a `<picture>` element with two sources and object-position. Example:
+     ```tsx
+     <div className="relative h-[42vw] max-h-[420px] rounded-2xl overflow-hidden">
+       <picture>
+         <source media="(min-width: 768px)" srcSet={heroWideUrl} />
+         <img
+           src={heroSquareUrl}
+           alt={title}
+           style={{ objectFit: "cover", objectPosition: `${focusX}% ${focusY}%` }}
+           className="w-full h-full"
+         />
+       </picture>
+       <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/30 to-transparent" />
+     </div>
+     ```
+   - Ensure two versions of each hero image are generated (`hero_wide` and `thumb_square`) and pass a `focusX, focusY` value from generation time.
+
+7. **Restart the server**  
+   - After changes, restart the repl.  
+   - Test by POSTing a sample plan JSON to `/__test/story-quality` to confirm output:  
+     - No banned words (“inciting,” “checklist,” “The End”)  
+     - Cozy ending present  
+     - 2+ dialogue lines  
+     - Word count in range  
+     - Refrain appears 2–3× if specified.

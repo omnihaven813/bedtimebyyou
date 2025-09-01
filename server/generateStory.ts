@@ -6,6 +6,8 @@ import { compileImagePrompt, generateSceneSnippet, loadImageRoles } from '../lib
 import { costTracker } from './costTracker';
 import { STORY_SYSTEM, ILLUST_GUIDE } from './llm/prompts';
 import { characterFingerprint } from './illustrations/consistency';
+import { writeStoryWithQuality, type StoryPlan } from './llm/storyWriter';
+import { callLLM } from './llm/model';
 import { 
   createLCECharacter, 
   calculateIllustrationCount, 
@@ -78,53 +80,42 @@ export async function generateStoryAsync(
     const lceCharacter = createLCECharacter(lceInput);
     console.log(`[LCE] Character locked with ID: ${lceCharacter.character_id}`);
     
-    // Build enhanced story specification using new LCE format
-    const storySpec = buildStorySpecification(lceInput, lceCharacter);
+    // Convert LCE input to StoryPlan for quality wrapper
+    const storyPlan: StoryPlan = convertLCEToStoryPlan(lceInput, lceCharacter);
     
-    // Get appropriate model for story mode
-    const model = getTextModelFor(determineStoryPlan(lceInput.story_mode));
-    console.log(`[Story + Art Orchestrator] Using model: ${model} for ${lceInput.story_mode} mode`);
-    
-    const storyResponse = await openai.chat.completions.create({
-      model,
-      messages: [
-        { role: 'system', content: STORY_SYSTEM },
-        { role: 'user', content: storySpec }
-      ],
-      max_completion_tokens: 4000, // Increased for longer responses
-      response_format: { type: "json_object" }
+    // Use quality wrapper for story generation
+    console.log(`[Story + Art Orchestrator] Using quality wrapper for story generation`);
+    const { title, story, wordCount, diagnostics } = await writeStoryWithQuality(storyPlan, {
+      callLLM,
+      wordsMin: 450,
+      wordsMax: 650,
+      requiredRefrainMin: 2,
+      requiredRefrainMax: 3,
+      maxGradeLevel: 3,
+      bannedWords: ["inciting", "checklist", "The End"],
     });
     
-    console.log(`[Story + Art Orchestrator] Story generation response received`);
+    console.log(`[Story + Art Orchestrator] Quality story generated: ${wordCount} words`);
+    console.log(`[Story + Art Orchestrator] Story diagnostics:`, diagnostics);
     
-    const storyContent = storyResponse.choices[0]?.message?.content || '';
-    console.log(`[Story + Art Orchestrator] Raw story content length: ${storyContent.length}`);
-    console.log(`[Story + Art Orchestrator] Full raw content:`, storyContent);
+    // Create story JSON structure compatible with existing system
+    const storyJson = {
+      title,
+      story_full: {
+        title,
+        sections: [{ text: story }]
+      },
+      lce_character: lceCharacter,
+      illustrations: generateIllustrationPlaceholders(lceInput.story_length_pages || 4),
+      word_count: wordCount,
+      state: "paywall_ready"
+    };
     
-    // Check if response was truncated
-    if (!storyContent.trim()) {
-      throw new Error('OpenAI returned empty response');
-    }
-    
-    // Parse the JSON response
-    let storyJson;
-    try {
-      storyJson = JSON.parse(storyContent);
-      console.log(`[Story + Art Orchestrator] Parsed story JSON successfully`);
-      console.log(`[Story + Art Orchestrator] LCE Character:`, JSON.stringify(storyJson.lce_character, null, 2));
-    } catch (parseError) {
-      console.error(`[Story + Art Orchestrator] Failed to parse story JSON:`, parseError);
-      console.error(`[Story + Art Orchestrator] Raw content for debugging:`, storyContent);
-      console.error(`[Story + Art Orchestrator] Finish reason:`, storyResponse.choices[0]?.finish_reason);
-      const errorMessage = parseError instanceof Error ? parseError.message : 'Unknown parsing error';
-      throw new Error(`Story generation returned invalid JSON: ${errorMessage}`);
-    }
-    
-    // Track cost for story generation
+    // Track cost for story generation  
     costTracker.logTextGeneration({
-      model,
+      model: process.env.MODEL_TEXT_PROSE || "gpt-4o",
       inputTokens: 150, // Estimate
-      outputTokens: storyContent.length / 4, // Rough estimate
+      outputTokens: story.length / 4, // Rough estimate
       purpose: `Story generation (${lceInput.story_mode} mode)`
     });
     
@@ -474,6 +465,62 @@ function buildVisualDescriptorFromLCE(lceCharacter: any): string {
   const shoesDesc = `${lock.outfit.shoes.color} ${lock.outfit.shoes.type}`;
   
   return `a child with ${lock.skin_tone}, ${lock.eyes}, ${hairDesc}, wearing ${outfitDesc} and ${shoesDesc}`;
+}
+
+/**
+ * Convert LCE input to StoryPlan for quality wrapper
+ */
+function convertLCEToStoryPlan(lceInput: any, lceCharacter: any): StoryPlan {
+  const interests = Array.isArray(lceInput.interests) ? lceInput.interests.join(", ") : lceInput.interests || "adventure";
+  
+  return {
+    title: `${lceInput.child_name} and the Magical Adventure`,
+    child: { 
+      name: lceInput.child_name,
+      age: lceInput.age 
+    },
+    preferences: {
+      loves: [interests],
+      tone: { wonder: "high", humor: "medium", cozy: "high" }
+    },
+    beats: {
+      cold_open: `${lceInput.child_name} discovers something amazing related to ${interests}`,
+      promise: `A wonderful adventure awaits with ${interests}`,
+      call: `${lceInput.child_name} decides to explore and learn`,
+      two_obstacles: [
+        `A small challenge that makes ${lceInput.child_name} think creatively`,
+        `A moment where ${lceInput.child_name} shows kindness and courage`
+      ],
+      mentor: `A wise friend helps ${lceInput.child_name} understand something important`,
+      set_piece: `The most exciting part of the adventure with ${interests}`,
+      soft_landing: `${lceInput.child_name} feels peaceful and ready for sleep`
+    },
+    refrain: `${lceInput.child_name} smiled, knowing every dream can come true`
+  };
+}
+
+/**
+ * Generate illustration placeholders for compatibility with existing system
+ */
+function generateIllustrationPlaceholders(pageCount: number) {
+  const illustrations = [];
+  const illustrationCount = Math.max(1, Math.floor(pageCount / 2));
+  
+  for (let i = 0; i < illustrationCount; i++) {
+    const startPage = (i * 2) + 1;
+    const endPage = Math.min(startPage + 1, pageCount);
+    
+    illustrations.push({
+      for_pages: [startPage, endPage],
+      scene: `Illustration for pages ${startPage}-${endPage}`,
+      character_pose: "engaging with the story elements",
+      environment: "magical adventure setting",
+      style: "pixar-like, warm cinematic lighting",
+      framing: "compose safe for 16:9 and 4:5 crops"
+    });
+  }
+  
+  return illustrations;
 }
 
 /**

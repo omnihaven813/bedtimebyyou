@@ -50,10 +50,10 @@ const DEFAULTS = {
   requiredRefrainMin: 2,
   requiredRefrainMax: 3,
   maxGradeLevel: 3,
-  bannedWords: ["inciting", "checklist", "The End"],
+  bannedWords: ["inciting", "checklist", "The End"] as string[],
   cozyCloser: "And as the room grew quiet, {Name} tucked the memory beside their pillow, warm as a pocket-light.",
   minDialogueLines: 2,
-} as const;
+};
 
 // ————————————————————————————————————————————————————————————————
 
