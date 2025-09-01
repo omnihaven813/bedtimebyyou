@@ -4335,8 +4335,8 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
       // Check if it's a free trial
       const trial = freeTrials.get(orderId);
       if (trial) {
-        // Force GPT-5 for samples
-        const modelUsed = process.env.MODEL_TEXT_PROSE || 'gpt-5-mini';
+        // Force GPT-4o for samples  
+        const modelUsed = process.env.MODEL_TEXT_PROSE || 'gpt-4o';
         
         // Recreate the prompt using the new compiler
         const prompts = await compileStoryPrompt('sample', {

@@ -107,6 +107,12 @@ app.use((req, res, next) => {
   // Normal web server mode
   console.log('🌐 Starting in WEB mode...');
   
+  // Start workers in development mode for story processing
+  if (app.get("env") === "development") {
+    console.log('🔧 Starting workers in development mode...');
+    await startWorkers();
+  }
+  
   // Initialize email service
   initEmail();
   

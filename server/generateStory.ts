@@ -91,14 +91,20 @@ export async function generateStoryAsync(
         { role: 'system', content: STORY_SYSTEM },
         { role: 'user', content: storySpec }
       ],
-      max_completion_tokens: 3000, // Updated for GPT-5 compatibility
+      max_completion_tokens: 4000, // Increased for longer responses
       response_format: { type: "json_object" }
     });
     
     console.log(`[Story + Art Orchestrator] Story generation response received`);
     
     const storyContent = storyResponse.choices[0]?.message?.content || '';
-    console.log(`[Story + Art Orchestrator] Raw story content: ${storyContent.substring(0, 200)}...`);
+    console.log(`[Story + Art Orchestrator] Raw story content length: ${storyContent.length}`);
+    console.log(`[Story + Art Orchestrator] Full raw content:`, storyContent);
+    
+    // Check if response was truncated
+    if (!storyContent.trim()) {
+      throw new Error('OpenAI returned empty response');
+    }
     
     // Parse the JSON response
     let storyJson;
@@ -108,7 +114,10 @@ export async function generateStoryAsync(
       console.log(`[Story + Art Orchestrator] LCE Character:`, JSON.stringify(storyJson.lce_character, null, 2));
     } catch (parseError) {
       console.error(`[Story + Art Orchestrator] Failed to parse story JSON:`, parseError);
-      throw new Error('Story generation returned invalid JSON');
+      console.error(`[Story + Art Orchestrator] Raw content for debugging:`, storyContent);
+      console.error(`[Story + Art Orchestrator] Finish reason:`, storyResponse.choices[0]?.finish_reason);
+      const errorMessage = parseError instanceof Error ? parseError.message : 'Unknown parsing error';
+      throw new Error(`Story generation returned invalid JSON: ${errorMessage}`);
     }
     
     // Track cost for story generation
