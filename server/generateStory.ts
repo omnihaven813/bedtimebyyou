@@ -81,7 +81,6 @@ export async function generateStoryAsync(
         { role: 'system', content: STORY_SYSTEM },
         { role: 'user', content: storySpec }
       ],
-      temperature: 0.85,
       max_completion_tokens: 3000, // Updated for GPT-5 compatibility
       response_format: { type: "json_object" }
     });
@@ -254,7 +253,6 @@ async function makeIllustrationBriefs(storyJson: any, openai: OpenAI): Promise<a
         { role: 'system', content: ILLUST_GUIDE },
         { role: 'user', content: `STORY_JSON:\n${JSON.stringify(storyJson)}` }
       ],
-      temperature: 0.7,
       max_completion_tokens: 800, // Updated for consistency with GPT-5 compatibility
       response_format: { type: "json_object" }
     });

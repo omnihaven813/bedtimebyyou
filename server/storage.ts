@@ -462,22 +462,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async incrementFreeTrialAttempt(email: string, ipAddress?: string, trialId?: string): Promise<FreeTrialAttempt> {
-    const existingAttempt = await this.getFreeTrialAttemptsByEmail(email);
-    
-    if (existingAttempt) {
-      // Update existing attempt
-      const [updated] = await db
-        .update(freeTrialAttempts)
-        .set({ 
-          attemptCount: existingAttempt.attemptCount + 1,
-          trialId: trialId || existingAttempt.trialId,
-          updatedAt: new Date()
-        })
-        .where(eq(freeTrialAttempts.email, email))
-        .returning();
-      return updated;
-    } else {
-      // Create new attempt record
+    // Use atomic upsert operation to prevent race conditions
+    try {
+      // First, try to insert a new record
       const [newAttempt] = await db
         .insert(freeTrialAttempts)
         .values({
@@ -488,6 +475,18 @@ export class DatabaseStorage implements IStorage {
         })
         .returning();
       return newAttempt;
+    } catch (error) {
+      // If insertion fails due to duplicate email, increment existing record
+      const [updated] = await db
+        .update(freeTrialAttempts)
+        .set({ 
+          attemptCount: sql`${freeTrialAttempts.attemptCount} + 1`,
+          trialId: trialId ? trialId : freeTrialAttempts.trialId,
+          updatedAt: new Date()
+        })
+        .where(eq(freeTrialAttempts.email, email))
+        .returning();
+      return updated;
     }
   }
 
@@ -724,7 +723,7 @@ export class MemStorage implements IStorage {
       voiceCloneId: insertOrder.voiceCloneId || null,
       isInteractive: insertOrder.isInteractive || false,
       educationalTheme: insertOrder.educationalTheme || null,
-      familyMembers: insertOrder.familyMembers || [],
+      familyMembers: Array.isArray(insertOrder.familyMembers) ? insertOrder.familyMembers : [],
       culturalElements: insertOrder.culturalElements || null,
       storyLength: insertOrder.storyLength || "medium",
       // Subscription fields
@@ -741,7 +740,7 @@ export class MemStorage implements IStorage {
       maxRevisions: insertOrder.maxRevisions || 3, // Default 3 revisions for all paid stories
       revisionsUsed: insertOrder.revisionsUsed || 0,
       originalStoryContent: insertOrder.originalStoryContent || null,
-      revisionHistory: insertOrder.revisionHistory || [],
+      revisionHistory: Array.isArray(insertOrder.revisionHistory) ? insertOrder.revisionHistory : [],
     };
     this.storyOrders.set(id, order);
     return order;
@@ -1041,6 +1040,21 @@ export class MemStorage implements IStorage {
   async canCreateFreeTrial(email: string): Promise<boolean> {
     const attempt = this.freeTrialAttempts.get(email);
     return !attempt || attempt.attemptCount < 3;
+  }
+
+  // User-based story access methods
+  async getStoriesByUserId(userId: string): Promise<StoryOrder[]> {
+    return Array.from(this.storyOrders.values())
+      .filter(story => story.userId === userId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async getUserStoryOrder(storyId: string, userId: string): Promise<StoryOrder | undefined> {
+    const story = this.storyOrders.get(storyId);
+    if (!story || story.userId !== userId) {
+      return undefined;
+    }
+    return story;
   }
 
   // Story revision methods for MemStorage

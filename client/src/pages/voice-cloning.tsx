@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -39,6 +39,7 @@ export default function VoiceCloning() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [step, setStep] = useState<"setup" | "record" | "upload" | "processing" | "complete">("setup");
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const form = useForm<VoiceCloneData>({
     resolver: zodResolver(voiceCloneSchema),
@@ -72,6 +73,16 @@ export default function VoiceCloning() {
     },
   });
 
+  // Cleanup timer on component unmount
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, []);
+
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -98,11 +109,10 @@ export default function VoiceCloning() {
       recorder.start();
 
       // Start timer
-      const timer = setInterval(() => {
+      timerRef.current = setInterval(() => {
         setRecordingTime(prev => {
           if (prev >= 300) { // Auto-stop at 5 minutes
             stopRecording();
-            clearInterval(timer);
             return prev;
           }
           return prev + 1;
@@ -122,6 +132,10 @@ export default function VoiceCloning() {
     if (mediaRecorder && isRecording) {
       mediaRecorder.stop();
       setIsRecording(false);
+    }
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
     }
   };
 

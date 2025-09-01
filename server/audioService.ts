@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import fs from "fs/promises";
+import { mkdirSync } from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
 
@@ -31,9 +32,9 @@ export class AudioNarrationService {
     this.ensureUploadsDir();
   }
 
-  private async ensureUploadsDir() {
+  private ensureUploadsDir() {
     try {
-      await fs.mkdir(this.uploadsDir, { recursive: true });
+      mkdirSync(this.uploadsDir, { recursive: true });
     } catch (error) {
       console.error("Error creating uploads directory:", error);
     }
