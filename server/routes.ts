@@ -303,9 +303,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Test route for premium narration flow (story → SSML → TTS)
   app.post("/__test/narration", express.json(), async (req, res) => {
     try {
-      const { story, setPieceHint, voiceType } = req.body;
+      const { story, setPieceHint, voiceType, provider: requestProvider } = req.body;
       const { storyToSsml } = await import("./llm/ssml");
       const { synthesizeTTS } = await import("./audio/tts");
+      
+      // Temporarily set provider for testing
+      const originalProvider = process.env.TTS_PROVIDER;
+      if (requestProvider) {
+        process.env.TTS_PROVIDER = requestProvider;
+      }
       
       // Generate SSML
       const ssml = storyToSsml(story, { 
@@ -318,6 +324,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Synthesize audio
       const audio = await synthesizeTTS({ ssml, voice: voiceType });
       
+      // Restore original provider
+      if (originalProvider !== undefined) {
+        process.env.TTS_PROVIDER = originalProvider;
+      } else if (requestProvider) {
+        delete process.env.TTS_PROVIDER;
+      }
+      
       res.json({
         ok: true,
         pipeline: "story → SSML → TTS",
@@ -327,11 +340,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         hasMusicCue: ssml.includes('music_bed_on'),
         audioSize: audio.audioBuffer.length,
         mimeType: audio.mimeType,
-        provider: process.env.TTS_PROVIDER || "openai"
+        provider: requestProvider || process.env.TTS_PROVIDER || "openai",
+        voiceUsed: voiceType || "default"
       });
     } catch (error: any) {
       res.status(500).json({
         ok: false,
+        provider: req.body.provider || process.env.TTS_PROVIDER || "openai",
         error: error.message
       });
     }
@@ -340,14 +355,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Test route for TTS synthesis
   app.post("/__test/tts", express.json(), async (req, res) => {
     try {
-      const { ssml, voice } = req.body;
+      const { ssml, voice, provider: requestProvider } = req.body;
       const { synthesizeTTS } = await import("./audio/tts");
+      
+      // Temporarily set provider for testing
+      const originalProvider = process.env.TTS_PROVIDER;
+      if (requestProvider) {
+        process.env.TTS_PROVIDER = requestProvider;
+      }
       
       const result = await synthesizeTTS({ ssml, voice });
       
+      // Restore original provider
+      if (originalProvider !== undefined) {
+        process.env.TTS_PROVIDER = originalProvider;
+      } else if (requestProvider) {
+        delete process.env.TTS_PROVIDER;
+      }
+      
       res.json({
         ok: true,
-        provider: process.env.TTS_PROVIDER || "openai",
+        provider: requestProvider || process.env.TTS_PROVIDER || "openai",
         mimeType: result.mimeType,
         audioSize: result.audioBuffer.length,
         preview: result.audioBuffer.toString('utf8').slice(0, 100) + '...'
@@ -355,6 +383,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       res.status(500).json({
         ok: false,
+        provider: req.body.provider || process.env.TTS_PROVIDER || "openai",
         error: error.message
       });
     }
