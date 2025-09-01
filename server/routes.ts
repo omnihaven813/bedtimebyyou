@@ -236,6 +236,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test route for LLM provider routing
+  app.post("/__test/llm-routing", express.json(), async (req, res) => {
+    try {
+      const { prompt, temperature } = req.body;
+      const { callLLM } = await import("./llm/model");
+      
+      const startTime = Date.now();
+      const result = await callLLM(prompt || "Write a short bedtime story about a brave little mouse.", { temperature });
+      const duration = Date.now() - startTime;
+      
+      res.json({
+        ok: true,
+        provider: process.env.LLM_PROVIDER || "openai",
+        model: process.env.LLM_MODEL || process.env.MODEL_TEXT_PROSE || "gpt-4o",
+        response: result.slice(0, 200) + (result.length > 200 ? "..." : ""),
+        fullLength: result.length,
+        durationMs: duration
+      });
+    } catch (error: any) {
+      res.status(500).json({
+        ok: false,
+        provider: process.env.LLM_PROVIDER || "openai",
+        error: error.message
+      });
+    }
+  });
+
   // Test route for premium narration flow (story → SSML → TTS)
   app.post("/__test/narration", express.json(), async (req, res) => {
     try {
