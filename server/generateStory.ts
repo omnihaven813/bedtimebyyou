@@ -126,6 +126,28 @@ export async function generateStoryAsync(
     // Build visual descriptor from LCE character
     const visualDescriptor = buildVisualDescriptorFromLCE(storyJson.lce_character);
     
+    // Generate premium narration if voice add-on purchased (before image generation)
+    let audioUrl = null;
+    let ssmlContent = null;
+    if (storyOrder.addonVoice && storyOrder.voiceType) {
+      console.log(`[Story Generation] Generating premium SSML narration with voice: ${storyOrder.voiceType}`);
+      
+      try {
+        const setPieceHint = storyPlan.beats?.set_piece || "";
+        const audioInfo = await maybeGenerateNarration(story, setPieceHint, storyOrder.voiceType);
+        
+        // Save narration info if successfully generated
+        if (audioInfo.url) {
+          audioUrl = audioInfo.url;
+          ssmlContent = audioInfo.ssml;
+          console.log(`[Story Generation] Premium narration generated successfully`);
+        }
+      } catch (audioError) {
+        console.error(`[Story Generation] Premium narration failed for order ${orderId}:`, audioError);
+        // Continue without failing the whole order
+      }
+    }
+    
     // Update story order with enhanced content
     await storage.updateStoryOrder(orderId, {
       storyContent: formattedStoryContent,
@@ -133,6 +155,8 @@ export async function generateStoryAsync(
       visualDescriptor,
       characterDescription: visualDescriptor,
       lceCharacter: JSON.stringify(storyJson.lce_character),
+      audioUrl, // Include narration URL if generated
+      ssmlContent, // Include SSML content if generated
       status: 'generating_images'
     });
     
@@ -183,84 +207,17 @@ export async function generateStoryAsync(
     
     console.log(`[Story Generation] Generated ${imageUrls.length} images`);
     
-    // Update with images
+    // Update with images - story is now completed since narration was generated earlier
     await storage.updateStoryOrder(orderId, {
       illustrationUrl: imageUrls[0], // Cover image
       illustrationPages: imageUrls.slice(1), // Other images
-      status: storyOrder.includeAudio ? 'generating_audio' : 'completed'
+      status: 'completed' // Always completed since narration was generated before image generation
     });
     
-    // Generate premium narration if voice add-on purchased
-    if (storyOrder.includeAudio && storyOrder.voiceType) {
-      console.log(`[Story Generation] Generating premium SSML narration with voice: ${storyOrder.voiceType}`);
-      
-      try {
-        const setPieceHint = storyPlan.beats?.set_piece || "";
-        const audioInfo = await maybeGenerateNarration(story, setPieceHint, storyOrder.voiceType);
-        
-        // Update order with narration URL if successfully generated
-        if (audioInfo.url) {
-          await storage.updateStoryOrder(orderId, { 
-            audioUrl: audioInfo.url,
-            ssmlContent: audioInfo.ssml
-          });
-        }
-      } catch (audioError) {
-        console.error(`[Story Generation] Premium narration failed for order ${orderId}:`, audioError);
-        // Continue without failing the whole order
-      }
-    }
+    // Story generation completed successfully
+    console.log(`[Story Generation] Order ${orderId} completed with ${audioUrl ? 'premium narration' : 'story + images'}`);
     
-    // Legacy audio fallback if needed
-    if (storyOrder.includeAudio && storyOrder.voiceType && !storyOrder.audioUrl) {
-      console.log(`[Story Generation] Fallback to legacy audio generation`);
-      try {
-        // Map voice types to OpenAI voices
-        const voiceMap: Record<string, string> = {
-          'professional': 'alloy',
-          'american-male': 'onyx',
-          'american-female': 'nova',
-          'british-male': 'onyx',
-          'british-female': 'fable',
-          'child': 'nova'
-        };
-        
-        const voice = voiceMap[storyOrder.voiceType] || 'alloy';
-        
-        const audioResponse = await openai.audio.speech.create({
-          model: 'tts-1-hd',
-          voice: voice as any,
-          input: formattedStoryContent,
-          speed: 0.95 // Slightly slower for bedtime stories
-        });
-        
-        // Convert to buffer and save
-        const buffer = Buffer.from(await audioResponse.arrayBuffer());
-        const audioFileName = `${orderId}.mp3`;
-        
-        // In production, this would save to cloud storage
-        // For now, we'll store a placeholder URL
-        const audioUrl = `/api/audio/${audioFileName}`;
-        
-        await storage.updateStoryOrder(orderId, { 
-          audioUrl,
-          status: 'completed'
-        });
-        
-        costTracker.logTTSGeneration({
-          model: 'tts-1-hd',
-          characters: formattedStoryContent.length
-        });
-        console.log(`[Story Generation] Audio generated successfully`);
-      } catch (audioError) {
-        console.error('[Story Generation] Audio generation failed:', audioError);
-        // Don't fail the whole order if audio fails
-        await storage.updateStoryOrder(orderId, { status: 'completed' });
-      }
-    }
-    
-    const elapsedMs = Date.now() - startTime;
-    console.log(`[Story Generation] Completed successfully for order ${orderId} in ${elapsedMs}ms`);
+    return orderId;
     
   } catch (error) {
     const elapsedMs = Date.now() - startTime;
