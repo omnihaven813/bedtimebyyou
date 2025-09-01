@@ -7,6 +7,7 @@ import { initEmail } from "../lib/email";
 import stripe from "../lib/stripe";
 import type Stripe from 'stripe';
 import { startWorkers } from "./worker";
+import { stripeWebhook } from "./stripeWebhook";
 
 // Startup sanity check for Stripe configuration
 if (!process.env.STRIPE_SECRET_KEY?.startsWith("sk_")) {
@@ -27,6 +28,9 @@ const app = express();
 
 // Trust proxy for secure cookies behind reverse proxy
 app.set("trust proxy", 1);
+
+// Mount Stripe webhook BEFORE express.json() for raw body access
+app.use(stripeWebhook);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));

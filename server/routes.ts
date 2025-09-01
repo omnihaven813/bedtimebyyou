@@ -6602,6 +6602,13 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
+  // Debug endpoint to check webhook secret presence
+  app.get("/debug/stripe", (req, res) => {
+    res.json({ 
+      hasWebhookSecret: !!process.env.STRIPE_WEBHOOK_SECRET 
+    });
+  });
+
   // Secure admin route to check environment variable presence (only if ADMIN_TOKEN is set)
   app.get("/admin/env-status", (req, res) => {
     const token = process.env.ADMIN_TOKEN;

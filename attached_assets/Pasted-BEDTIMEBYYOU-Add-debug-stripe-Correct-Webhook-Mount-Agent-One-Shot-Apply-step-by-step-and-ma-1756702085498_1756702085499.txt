@@ -1,0 +1,69 @@
+BEDTIMEBYYOU — Add /debug/stripe + Correct Webhook Mount (Agent One-Shot)
+(Apply step-by-step and make atomic commits. Keep changes minimal.)
+
+GOAL
+1) Add GET /debug/stripe that returns { hasWebhookSecret: boolean }.
+2) Ensure POST /api/stripe/webhook uses raw body and is mounted BEFORE express.json().
+3) Leave everything else untouched.
+
+SAFETY
+- Do not print secrets.
+- Do not modify pricing/checkout/db schemas.
+- Keep existing routes and middleware order except for inserting the webhook before JSON parsing.
+
+============================================================
+TASK 1 — Ensure Stripe SDK present
+============================================================
+- If "stripe" is NOT in package.json dependencies, add it (node SDK):
+  npm i stripe
+  (Types: the SDK ships its own types.)
+
+============================================================
+TASK 2 — Create/Update the webhook router
+============================================================
+Create (or overwrite) file: server/stripeWebhook.ts with EXACT content:
+
+```ts
+// server/stripeWebhook.ts
+import express from "express";
+import Stripe from "stripe";
+
+export const stripeWebhook = express.Router();
+
+// Use your API version (adjust if your project uses a different one)
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string, {
+  apiVersion: "2024-06-20",
+});
+
+// IMPORTANT: raw body for signature verification
+stripeWebhook.post(
+  "/api/stripe/webhook",
+  express.raw({ type: "application/json" }),
+  (req, res) => {
+    try {
+      const sig = req.headers["stripe-signature"] as string;
+      const secret = process.env.STRIPE_WEBHOOK_SECRET;
+      if (!secret) {
+        console.warn("STRIPE_WEBHOOK_SECRET not set");
+        return res.sendStatus(200); // don't fail silently in prod, but don't crash either
+      }
+      const event = stripe.webhooks.constructEvent(req.body, sig, secret);
+
+      // Minimal handlers (extend as needed)
+      switch (event.type) {
+        case "checkout.session.completed":
+          // TODO: fulfill order
+          break;
+        case "payment_intent.succeeded":
+        case "customer.subscription.updated":
+        case "customer.subscription.deleted":
+          // TODO: handle
+          break;
+      }
+      return res.sendStatus(200);
+    } catch (err) {
+      console.error("Stripe webhook error:", err);
+      return res.status(400).send("Webhook Error");
+    }
+  }
+);
