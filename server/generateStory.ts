@@ -8,6 +8,8 @@ import { STORY_SYSTEM, ILLUST_GUIDE } from './llm/prompts';
 import { characterFingerprint } from './illustrations/consistency';
 import { writeStoryWithQuality, type StoryPlan, type StoryType } from './llm/storyWriter';
 import { callLLM } from './llm/model';
+import { storyToSsml } from './llm/ssml';
+import { synthesizeTTS } from './audio/tts';
 import { 
   createLCECharacter, 
   calculateIllustrationCount, 
@@ -188,9 +190,30 @@ export async function generateStoryAsync(
       status: storyOrder.includeAudio ? 'generating_audio' : 'completed'
     });
     
-    // Generate audio if requested
+    // Generate premium narration if voice add-on purchased
     if (storyOrder.includeAudio && storyOrder.voiceType) {
-      console.log(`[Story Generation] Generating audio narration with voice: ${storyOrder.voiceType}`);
+      console.log(`[Story Generation] Generating premium SSML narration with voice: ${storyOrder.voiceType}`);
+      
+      try {
+        const setPieceHint = storyPlan.beats?.set_piece || "";
+        const audioInfo = await maybeGenerateNarration(story, setPieceHint, storyOrder.voiceType);
+        
+        // Update order with narration URL if successfully generated
+        if (audioInfo.url) {
+          await storage.updateStoryOrder(orderId, { 
+            audioUrl: audioInfo.url,
+            ssmlContent: audioInfo.ssml
+          });
+        }
+      } catch (audioError) {
+        console.error(`[Story Generation] Premium narration failed for order ${orderId}:`, audioError);
+        // Continue without failing the whole order
+      }
+    }
+    
+    // Legacy audio fallback if needed
+    if (storyOrder.includeAudio && storyOrder.voiceType && !storyOrder.audioUrl) {
+      console.log(`[Story Generation] Fallback to legacy audio generation`);
       try {
         // Map voice types to OpenAI voices
         const voiceMap: Record<string, string> = {
@@ -248,6 +271,51 @@ export async function generateStoryAsync(
       status: 'failed',
       error: error instanceof Error ? error.message : 'Unknown error'
     });
+  }
+}
+
+/**
+ * Generate premium SSML narration with voice synthesis
+ * Wired to voice add-on entitlement
+ */
+async function maybeGenerateNarration(
+  storyText: string, 
+  setPieceHint?: string,
+  voiceType?: string
+): Promise<{ url?: string; ssml: string; placeholder?: boolean }> {
+  try {
+    console.log(`[Premium Narration] Generating SSML with set-piece hint: "${setPieceHint}"`);
+    
+    // Generate premium SSML with whispers, emphasis, and music cues
+    const ssml = storyToSsml(storyText, { 
+      setPieceHint, 
+      musicCue: true,
+      rate: "medium",
+      volume: "medium"
+    });
+    
+    console.log(`[Premium Narration] SSML generated (${ssml.length} chars, has whisper: ${ssml.includes('whispered')})`);
+    
+    // Synthesize audio using provider-agnostic TTS
+    const ttsVoice = voiceType || process.env.TTS_VOICE || "warm_parent";
+    const audio = await synthesizeTTS({ ssml, voice: ttsVoice });
+    
+    console.log(`[Premium Narration] Audio synthesized (${audio.audioBuffer.length} bytes, ${audio.mimeType})`);
+    
+    // TODO: Persist audioBuffer to storage (S3, GCS, etc.) and save URL on the order
+    // Example:
+    // const url = await storage.saveAudio(orderId, audio.audioBuffer, audio.mimeType);
+    // return { url, ssml };
+    
+    // For now, return placeholder indicating narration was generated
+    return { 
+      ssml,
+      placeholder: true 
+    };
+    
+  } catch (error) {
+    console.error('[Premium Narration] Generation failed:', error);
+    throw error;
   }
 }
 

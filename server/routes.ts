@@ -236,6 +236,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test route for premium narration flow (story → SSML → TTS)
+  app.post("/__test/narration", express.json(), async (req, res) => {
+    try {
+      const { story, setPieceHint, voiceType } = req.body;
+      const { storyToSsml } = await import("./llm/ssml");
+      const { synthesizeTTS } = await import("./audio/tts");
+      
+      // Generate SSML
+      const ssml = storyToSsml(story, { 
+        setPieceHint, 
+        musicCue: true,
+        rate: "medium",
+        volume: "medium"
+      });
+      
+      // Synthesize audio
+      const audio = await synthesizeTTS({ ssml, voice: voiceType });
+      
+      res.json({
+        ok: true,
+        pipeline: "story → SSML → TTS",
+        ssmlLength: ssml.length,
+        hasWhisper: ssml.includes('whispered'),
+        hasEmphasis: ssml.includes('emphasis'),
+        hasMusicCue: ssml.includes('music_bed_on'),
+        audioSize: audio.audioBuffer.length,
+        mimeType: audio.mimeType,
+        provider: process.env.TTS_PROVIDER || "openai"
+      });
+    } catch (error: any) {
+      res.status(500).json({
+        ok: false,
+        error: error.message
+      });
+    }
+  });
+
   // Test route for TTS synthesis
   app.post("/__test/tts", express.json(), async (req, res) => {
     try {
