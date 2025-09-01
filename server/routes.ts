@@ -236,6 +236,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test route for TTS synthesis
+  app.post("/__test/tts", express.json(), async (req, res) => {
+    try {
+      const { ssml, voice } = req.body;
+      const { synthesizeTTS } = await import("./audio/tts");
+      
+      const result = await synthesizeTTS({ ssml, voice });
+      
+      res.json({
+        ok: true,
+        provider: process.env.TTS_PROVIDER || "openai",
+        mimeType: result.mimeType,
+        audioSize: result.audioBuffer.length,
+        preview: result.audioBuffer.toString('utf8').slice(0, 100) + '...'
+      });
+    } catch (error: any) {
+      res.status(500).json({
+        ok: false,
+        error: error.message
+      });
+    }
+  });
+
   // Test route for SSML generation
   app.post("/__test/ssml", express.json(), async (req, res) => {
     try {
