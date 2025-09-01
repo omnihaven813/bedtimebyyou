@@ -236,6 +236,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test route for SSML generation
+  app.post("/__test/ssml", express.json(), async (req, res) => {
+    try {
+      const { story, options } = req.body;
+      const { storyToSsml } = await import("./llm/ssml");
+      
+      const ssml = storyToSsml(story, options || {});
+      
+      res.json({
+        ok: true,
+        ssml,
+        length: ssml.length,
+        hasWhisper: ssml.includes('whispered'),
+        hasEmphasis: ssml.includes('emphasis'),
+        hasMusicCue: ssml.includes('music_bed_on')
+      });
+    } catch (error: any) {
+      res.status(500).json({
+        ok: false,
+        error: error.message
+      });
+    }
+  });
+
   // Test route for story quality wrapper
   app.post("/__test/story-quality", express.json(), async (req, res) => {
     try {
