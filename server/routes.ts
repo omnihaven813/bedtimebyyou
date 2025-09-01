@@ -5427,21 +5427,30 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   app.get("/api/story-orders/:orderId/status", async (req, res) => {
     try {
       const { orderId } = req.params;
+      console.log(`[Story Status] Checking status for order: ${orderId}`);
+      
       const order = await storage.getStoryOrder(orderId);
       
       if (!order) {
+        console.log(`[Story Status] Order not found: ${orderId}`);
         return res.status(404).json({ error: "not_found" });
       }
       
-      // Check authentication and ownership
-      if (isAuthEnabled()) {
+      console.log(`[Story Status] Order ${orderId} - status: ${order.status}, userId: ${order.userId || 'guest'}`);
+      
+      // Check authentication and ownership only if story has a userId
+      if (isAuthEnabled() && order.userId) {
         const user = await getUserFromBearer(req);
-        if (!user) {
+        
+        // Allow access to guest stories (no userId) or if auth is disabled
+        if (!user && order.userId) {
+          console.log(`[Story Status] Auth required for owned story: ${orderId}`);
           return res.status(401).json({ error: "Authentication required" });
         }
         
-        // Verify story ownership
-        if (order.userId !== user.id) {
+        // Verify story ownership if user is authenticated
+        if (user && order.userId && order.userId !== user.id) {
+          console.log(`[Story Status] Access denied - User ${user.id} != Owner ${order.userId}`);
           return res.status(403).json({ error: "Access denied" });
         }
       }
@@ -5477,24 +5486,35 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   app.get("/api/story-orders/:orderId", async (req, res) => {
     try {
       const { orderId } = req.params;
+      console.log(`[Story Fetch] Fetching story order: ${orderId}`);
+      
       const order = await storage.getStoryOrder(orderId);
       
       if (!order) {
+        console.log(`[Story Fetch] Story not found: ${orderId}`);
         return res.status(404).json({ error: "Story not found" });
       }
       
-      // Check authentication and ownership
-      if (isAuthEnabled()) {
+      console.log(`[Story Fetch] Found story: ${orderId}, status: ${order.status}, userId: ${order.userId || 'guest'}`);
+      
+      // Check authentication and ownership only if story has a userId
+      if (isAuthEnabled() && order.userId) {
         const user = await getUserFromBearer(req);
-        if (!user) {
+        console.log(`[Story Fetch] Auth check - User: ${user?.id || 'none'}, Story owner: ${order.userId}`);
+        
+        // Allow access if no user but story is a guest story (no userId required)
+        if (!user && order.userId) {
+          console.log(`[Story Fetch] Auth required for owned story: ${orderId}`);
           return res.status(401).json({ error: "Authentication required" });
         }
         
-        // Verify story ownership
-        if (order.userId !== user.id) {
+        // Verify story ownership if user is authenticated
+        if (user && order.userId && order.userId !== user.id) {
+          console.log(`[Story Fetch] Access denied - User ${user.id} != Owner ${order.userId}`);
           return res.status(403).json({ error: "Access denied" });
         }
       } else {
+        console.log(`[Story Fetch] No auth required - Guest story or auth disabled`);
         // Fallback to session-based access for backwards compatibility
         const customerId = req.session?.customerId;
         if (customerId && order.customerId !== customerId) {
