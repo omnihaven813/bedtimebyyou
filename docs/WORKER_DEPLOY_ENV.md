@@ -19,11 +19,11 @@ This guide helps you sync environment variables from your Workspace to your Work
 ## Verification
 
 ### Check Model Configuration
-Visit `/__debug/model` on your web app to confirm `MODEL_TEXT_PROSE` is set to `gpt-5-mini`.
+Visit `/debug/model` on your web app to confirm `MODEL_TEXT_PROSE` is set to `gpt-5-mini`.
 
 ### Admin Environment Check (Optional)
 If you have `ADMIN_TOKEN` set:
-- Call `/__admin/env-status` with header `x-admin-token: <ADMIN_TOKEN>`
+- Call `/admin/env-status` with header `x-admin-token: <ADMIN_TOKEN>`
 - This shows presence (not values) of all required environment variables
 
 ## Required Environment Variables

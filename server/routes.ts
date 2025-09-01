@@ -6577,12 +6577,12 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   });
 
   // Debug route to confirm prose model without exposing secrets
-  app.get("/__debug/model", (_req, res) => {
+  app.get("/debug/model", (_req, res) => {
     res.json({ MODEL_TEXT_PROSE: process.env.MODEL_TEXT_PROSE || "(unset)" });
   });
 
   // Secure admin route to check environment variable presence (only if ADMIN_TOKEN is set)
-  app.get("/__admin/env-status", (req, res) => {
+  app.get("/admin/env-status", (req, res) => {
     const token = process.env.ADMIN_TOKEN;
     if (!token || req.header("x-admin-token") !== token) {
       return res.status(401).json({ ok: false });
