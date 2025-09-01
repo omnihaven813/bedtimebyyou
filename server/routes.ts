@@ -6576,6 +6576,27 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
+  // Debug route to confirm prose model without exposing secrets
+  app.get("/__debug/model", (_req, res) => {
+    res.json({ MODEL_TEXT_PROSE: process.env.MODEL_TEXT_PROSE || "(unset)" });
+  });
+
+  // Secure admin route to check environment variable presence (only if ADMIN_TOKEN is set)
+  app.get("/__admin/env-status", (req, res) => {
+    const token = process.env.ADMIN_TOKEN;
+    if (!token || req.header("x-admin-token") !== token) {
+      return res.status(401).json({ ok: false });
+    }
+    const REQUIRED = [
+      "OPENAI_API_KEY","MODEL_TEXT_PROSE","REDIS_URL",
+      "SUPABASE_URL","SUPABASE_ANON_KEY","AUTH_ENABLED",
+      "STRIPE_PRICE_ID_SINGLE","STRIPE_PRICE_ID_THREEPACK",
+      "STRIPE_PRICE_ID_MONTHLY","STRIPE_PRICE_ID_ADDON_IMAGES","STRIPE_PRICE_ID_ADDON_VOICE"
+    ];
+    const status = REQUIRED.map(k => ({ key: k, present: !!process.env[k] }));
+    res.json({ ok: true, status });
+  });
+
   // Test endpoint to simulate successful payment
   app.get("/__test/simulate-payment", async (req, res) => {
     const testCustomerId = "test_customer_" + Date.now();
