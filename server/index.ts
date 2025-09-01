@@ -32,6 +32,13 @@ app.set("trust proxy", 1);
 // Mount Stripe webhook BEFORE express.json() for raw body access
 app.use(stripeWebhook);
 
+// Debug endpoint for webhook configuration
+app.get("/debug/stripe", (_req, res) => {
+  res.json({
+    hasWebhookSecret: !!process.env.STRIPE_WEBHOOK_SECRET,
+  });
+});
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());

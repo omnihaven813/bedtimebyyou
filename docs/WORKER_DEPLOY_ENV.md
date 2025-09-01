@@ -35,6 +35,15 @@ The script checks for:
 - `SUPABASE_URL` / `SUPABASE_ANON_KEY` - Database access
 - `AUTH_ENABLED` - Feature toggle
 - Stripe Price IDs (5 variables for different products)
+- `STRIPE_WEBHOOK_SECRET` - Webhook signature verification
+
+### Setting up STRIPE_WEBHOOK_SECRET
+
+To set up webhook signature verification:
+1. Go to **Stripe → Developers → Event destinations** 
+2. Create or select your webhook endpoint
+3. Copy the **Signing secret** (starts with `whsec_...`)
+4. Add `STRIPE_WEBHOOK_SECRET` in both Replit **Workspace Secrets** and **Deploy → Web → Environment Variables**
 
 ## Troubleshooting
 
