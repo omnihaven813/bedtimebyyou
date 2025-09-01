@@ -8,6 +8,7 @@ import stripe from "../lib/stripe";
 import type Stripe from 'stripe';
 import { startWorkers } from "./worker";
 import { stripeWebhook } from "./stripeWebhook";
+import MemoryStore from "memorystore";
 
 // Startup sanity check for Stripe configuration
 if (!process.env.STRIPE_SECRET_KEY?.startsWith("sk_")) {
@@ -43,12 +44,19 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 
-// Session configuration with secure cookies
+// Configure memory session store with TTL (better than default MemoryStore)
+const memorySessionStore = MemoryStore(session);
+
+// Session configuration with secure cookies and improved memory store
 app.use(session({
   name: "sess",
   secret: process.env.SESSION_SECRET || 'bedtime-by-you-secret-key-development',
   resave: false,
   saveUninitialized: true, // Save uninitialized sessions to persist customer ID
+  store: new memorySessionStore({
+    checkPeriod: 86400000, // Cleanup expired sessions every 24 hours
+    ttl: 1000 * 60 * 60 * 24 * 30, // 30 days TTL
+  }),
   cookie: {
     secure: process.env.NODE_ENV === 'production', // Only secure in production
     httpOnly: true,
