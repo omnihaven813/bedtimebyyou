@@ -1,0 +1,354 @@
+# =========================================
+# BedtimeByYou QA + Self-Heal Bootstrap (v2)
+# Uses your real routes from screenshots
+# =========================================
+set -euo pipefail
+
+echo ">> Ensuring dirs..."
+mkdir -p scripts tests migrations docs
+
+# Pick package manager
+if command -v pnpm >/dev/null 2>&1; then PKG="pnpm"; else PKG="npm"; fi
+
+echo ">> Installing dev deps..."
+$PKG add -D typescript ts-node @types/node axios playwright @playwright/test vitest @types/jest
+
+echo ">> Init Playwright (ok if already installed)..."
+npx playwright install --with-deps || true
+
+# package.json
+if [ ! -f package.json ]; then
+  cat > package.json <<'JSON'
+{ "name": "bedtimebyyou", "version": "1.0.0", "type": "module", "scripts": {} }
+JSON
+fi
+
+node - <<'NODE'
+const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8'));
+p.scripts={...(p.scripts||{}),
+  "seed:test":"ts-node scripts/seedTestUsers.ts",
+  "simulate:orders":"ts-node scripts/simulateOrders.ts",
+  "test:scenarios":"ts-node scripts/runScenarios.ts",
+  "worker:health":"ts-node scripts/healthCheckWorker.ts",
+  "fix:repairs":"ts-node scripts/repairJobs.ts",
+  "test:e2e":"playwright test",
+  "test:api":"vitest run"
+};
+fs.writeFileSync('package.json', JSON.stringify(p,null,2));
+console.log('package.json scripts updated');
+NODE
+
+# tsconfig
+if [ ! -f tsconfig.json ]; then
+cat > tsconfig.json <<'JSON'
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "types": ["node","@playwright/test"]
+  },
+  "include": ["scripts","tests"]
+}
+JSON
+fi
+
+# ---------- ROUTE-AWARE SCRIPTS ----------
+# Scenario runner -> YOUR routes
+cat > scripts/runScenarios.ts <<'TS'
+import axios from "axios";
+const BASE = process.env.BASE_URL || "http://localhost:3000";
+
+type Check = { name: string; ok: boolean; details?: any };
+const sleep = (ms:number)=>new Promise(r=>setTimeout(r,ms));
+const assert = (cond:boolean,msg:string):Check=>({name:msg,ok:!!cond});
+
+async function startStory(userId:string, opts:{narration?:boolean, imagesExtra?:boolean}){
+  const r = await axios.post(`${BASE}/api/story/start`, {
+    userId, narration: !!opts.narration, imagesExtra: !!opts.imagesExtra
+  });
+  return r.data as { orderId?: string, storyId?: string };
+}
+async function pollStory(ref:{orderId?:string, storyId?:string}){
+  for (let i=0;i<45;i++){
+    let data:any;
+    if (ref.orderId){
+      data = (await axios.get(`${BASE}/api/story-status/${ref.orderId}`)).data;
+    } else {
+      // global/status or by query param if your handler supports it
+      data = (await axios.get(`${BASE}/api/story/status`, { params:{ storyId: ref.storyId }})).data;
+    }
+    if (data?.status === "ready") return data;
+    await sleep(2000);
+  }
+  throw new Error("Timeout waiting for story");
+}
+async function simulatePayment(kind:string, extra:any={}){
+  // Your app exposes this test hook
+  return axios.get(`${BASE}/__test/simulate-payment`, { params: { kind, ...extra }});
+}
+async function llmExhaust(provider:"openai"|"anthropic"|"mistral"){
+  // Force routing exhaustion via your test endpoint
+  await axios.post(`${BASE}/__test/llm-routing`, { mode:"force_exhaustion", provider });
+}
+
+async function scenario(name:string, fn:()=>Promise<Check[]>){
+  try{
+    const checks = await fn();
+    const failed = checks.filter(c=>!c.ok);
+    if (failed.length){
+      console.error(`❌ ${name} failed:`, failed.map(f=>f.name));
+      process.exitCode = 1;
+    } else {
+      console.log(`✅ ${name} passed`);
+    }
+  }catch(e:any){
+    console.error(`❌ ${name} threw`, e.message);
+    process.exitCode = 1;
+  }
+}
+
+(async () => {
+  // 0) Ensure an active subscriber + a one-off voice add-on exist in test data
+  await simulatePayment("monthly_subscription");         // grants MONTHLY_UNLIMITED to a test user
+  await simulatePayment("single_checkout_voice", {voice:true}); // grants voice add-on for another test user
+
+  // 1) Single Story — no add-ons (should NOT produce audioUrl)
+  await scenario("Single Story — no add-ons", async () => {
+    const s = await startStory("u_new", { narration:false, imagesExtra:false });
+    const data = await pollStory(s);
+    return [
+      assert(!!data.storyText, "Story text exists"),
+      assert(!data.narration?.audioUrl, "No audioUrl without entitlement"),
+      assert((data.images?.length||0) >= 1, "Cover image generated")
+    ];
+  });
+
+  // 2) Single Story + narration for ENTITLED user (should have audioUrl MP3)
+  await scenario("Premium Narration for entitled user", async () => {
+    const s = await startStory("u_sub_active", { narration:true });
+    const data = await pollStory(s);
+    return [
+      assert(!!data.storyText, "Story text exists"),
+      assert(!!data.narration?.audioUrl, "audioUrl present"),
+      assert(data.narration?.codec === "audio/mpeg", "MP3 format")
+    ];
+  });
+
+  // 3) Narration requested but NOT entitled (should be blocked)
+  await scenario("Narration blocked without entitlement", async () => {
+    const s = await startStory("u_new", { narration:true });
+    const data = await pollStory(s);
+    return [
+      assert(!data.narration?.audioUrl, "No audioUrl when not entitled"),
+      assert(!!data.flags?.narration_blocked, "Blocked flag present")
+    ];
+  });
+
+  // 4) Provider fallback (simulate OpenAI exhaustion → route to Anthropic/Mistral)
+  await scenario("LLM fallback works", async () => {
+    await llmExhaust("openai");
+    const s = await startStory("u_sub_active", { narration:false });
+    const data = await pollStory(s);
+    return [
+      assert(!!data.meta?.provider, "Provider recorded"),
+      assert(data.meta?.provider !== "openai", "Fallback provider selected")
+    ];
+  });
+})();
+TS
+
+# Seeds for synthetic users / entitlements (Supabase/Postgres)
+cat > scripts/seedTestUsers.ts <<'TS'
+import { createClient } from '@supabase/supabase-js';
+const url = process.env.SUPABASE_URL!;
+const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY!;
+if (!url || !key) { console.error("Missing SUPABASE_URL / SERVICE_ROLE"); process.exit(1); }
+const db = createClient(url, key);
+
+async function main() {
+  await db.from('app_user').upsert([
+    { id:'u_new', email:'new+test@bedtimebyyou.com' },
+    { id:'u_sub_active', email:'sub+active@bedtimebyyou.com' }
+  ], { onConflict: 'id' });
+
+  await db.from('entitlement').delete().ilike('user_id','u_%');
+
+  await db.from('entitlement').upsert([
+    { user_id:'u_sub_active', product_code:'MONTHLY_UNLIMITED', status:'active' }
+  ]);
+
+  console.log("Seed complete.");
+}
+main();
+TS
+
+# Stripe/test payments shim (uses your test endpoint)
+cat > scripts/simulateOrders.ts <<'TS'
+import axios from "axios";
+const BASE = process.env.BASE_URL || "http://localhost:3000";
+async function main(){
+  try {
+    await axios.get(`${BASE}/__test/simulate-payment`, { params:{ kind:"monthly_subscription" }});
+    await axios.get(`${BASE}/__test/simulate-payment`, { params:{ kind:"single_checkout_voice", voice:true }});
+    console.log("Simulated payment events via /__test/simulate-payment");
+  } catch(e:any){
+    console.warn("simulate-payment endpoint not available or failed:", e.message);
+  }
+}
+main();
+TS
+
+# Self-heal worker -> YOUR __test/ssml + __test/tts
+cat > scripts/healthCheckWorker.ts <<'TS'
+import { createClient } from '@supabase/supabase-js';
+import axios from 'axios';
+
+const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY!);
+const BASE = process.env.INTERNAL_URL || process.env.BASE_URL || 'http://localhost:3000';
+
+async function main() {
+  const { data: rows, error } = await supabase.rpc('find_broken_narrations', { max_age_minutes: 10 });
+  if (error) { console.error("RPC error:", error); process.exit(1); }
+
+  for (const row of rows || []) {
+    try {
+      if (!row.ssml) {
+        const ssml = await axios.post(`${BASE}/__test/ssml`, { storyId: row.id }).then(r=>r.data);
+        await supabase.from('story').update({ ssml }).eq('id', row.id);
+      }
+      const tts = await axios.post(`${BASE}/__test/tts`, { storyId: row.id }).then(r=>r.data);
+      await supabase.from('story').update({ audio_url: tts.audioUrl }).eq('id', row.id);
+      await supabase.from('health_events').insert({ story_id: row.id, type:'AUTO_REPAIRED', details:{ provider: tts.provider }});
+      console.log(`Repaired narration for story ${row.id}`);
+    } catch (e:any) {
+      await supabase.from('health_events').insert({ story_id: row.id, type:'AUTO_REPAIR_FAILED', details:{ error: e.message }});
+      console.error(`Repair failed for ${row.id}:`, e.message);
+    }
+  }
+}
+main();
+TS
+
+# Entitlement backfill (outline; adjust table/columns if needed)
+cat > scripts/repairJobs.ts <<'TS'
+import { createClient } from '@supabase/supabase-js';
+const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_KEY!);
+
+async function main(){
+  // Example: if you persist test payments to stripe_events, reconcile here.
+  // Otherwise, rely on /__test/simulate-payment wiring your entitlements directly.
+  console.log("No-op repair (adjust to your schema).");
+}
+main();
+TS
+
+# Minimal UI test (optional; skip if no test login path)
+cat > tests/e2e.spec.ts <<'TS'
+import { test, expect } from '@playwright/test';
+test.skip(true, "Enable if you have a test login or cookie bootstrap.");
+test('placeholder', async ({ page }) => { await page.goto('/'); expect(true).toBeTruthy(); });
+TS
+
+# SQL helpers for self-heal + health log
+cat > migrations/20250901_health.sql <<'SQL'
+create or replace function find_broken_narrations(max_age_minutes int)
+returns table (id uuid, ssml text)
+language sql stable as $$
+  select s.id, s.ssml
+  from story s
+  where s.created_at < now() - (max_age_minutes || ' minutes')::interval
+    and s.status = 'ready'
+    and s.narration_requested = true
+    and s.entitled = true
+    and (s.audio_url is null or s.audio_url = '')
+  limit 100;
+$$;
+
+create table if not exists health_events (
+  id bigserial primary key,
+  story_id uuid,
+  type text not null,
+  details jsonb,
+  created_at timestamptz default now()
+);
+SQL
+
+# Route doc so the team has one source of truth
+cat > docs/ROUTES.md <<'MD'
+# BedtimeByYou API Routes (from app)
+
+## Core Story
+- POST `/api/story/start` — start story generation
+- GET  `/api/story/status` — check latest or by `?storyId=...`
+- GET  `/api/story-status/:orderId` — check specific story status
+- GET  `/api/story-orders/:orderId/download` — download story PDF
+
+## Trial & Previews
+- POST `/api/generate-free-trial`
+- GET  `/api/trial-status/:storyId`
+- POST `/api/generate-character-preview`
+- POST `/api/generate-story-preview`
+- POST `/api/submit-story-form`
+- GET  `/api/library`
+
+## Auth
+- POST `/api/auth/register`
+- POST `/api/auth/login`
+- GET  `/api/auth/me`
+- POST `/api/auth/logout`
+
+## Checkout & Voice
+- POST `/api/create-checkout`
+- POST `/api/voice-clone/create`
+- GET  `/api/voice-clones/:email`
+- POST `/api/create-voice-clone-checkout`
+
+## Test/Debug
+- GET  `/__test/ab-routing`
+- POST `/__test/llm-routing`        — force routing/exhaustion
+- POST `/__test/narration`          — full narration test
+- POST `/__test/tts`                — TTS provider test
+- POST `/__test/ssml`               — SSML generation test
+- POST `/__test/story-quality`      — quality wrapper test
+- GET  `/__test/simulate-payment`   — simulate Stripe-like flows in test mode
+MD
+
+cat <<'TXT'
+
+=========================================
+✅ Patched harness installed.
+
+1) Set env (example)
+-----------------------------------------
+export BASE_URL="http://localhost:3000"   # or your deployed URL
+export SUPABASE_URL="https://YOUR.supabase.co"
+export SUPABASE_SERVICE_ROLE_KEY="YOUR_SERVICE_ROLE"
+export INTERNAL_URL="$BASE_URL"
+
+2) Run the SQL migration
+-----------------------------------------
+# Supabase SQL editor: paste migrations/20250901_health.sql
+
+3) Seed baseline users/entitlements
+-----------------------------------------
+$PKG run seed:test
+
+4) Simulate payments (creates active sub + voice add-on in test mode)
+-----------------------------------------
+$PKG run simulate:orders
+
+5) Run API scenarios
+-----------------------------------------
+$PKG run test:scenarios
+
+6) Start self-healing worker (separate tab)
+-----------------------------------------
+$PKG run worker:health
+=========================================
+
+If any step throws, paste me the exact error line and I’ll tune the script to your schema.
+TXT
