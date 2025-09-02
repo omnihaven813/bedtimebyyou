@@ -248,6 +248,47 @@ export default function TrialPreview() {
                 </div>
               </InteractiveStoryCard>
 
+              {/* Value Comparison */}
+              <motion.div
+                className="mb-6"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 6.5, duration: 0.6 }}
+              >
+                <InteractiveStoryCard
+                  delay={6.8}
+                  className="bg-gradient-to-r from-yellow-500/10 to-amber-500/10 border border-yellow-500/20"
+                >
+                  <div className="p-4">
+                    <RevealText delay={7} className="text-center font-bold text-yellow-200 mb-3">
+                      ⭐ You've Seen the Preview - Now Experience the Full Magic! ⭐
+                    </RevealText>
+                    
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div className="text-white/60">
+                        <p className="font-semibold text-white/80 mb-2">Free Sample:</p>
+                        <ul className="space-y-1">
+                          <li>• ~200 words</li>
+                          <li>• 1 illustration</li>
+                          <li>• Basic story arc</li>
+                          <li>• Simple ending</li>
+                        </ul>
+                      </div>
+                      <div className="text-white">
+                        <p className="font-semibold text-yellow-200 mb-2">Full Story ($7):</p>
+                        <ul className="space-y-1">
+                          <li className="text-green-300">• 400-2000+ words</li>
+                          <li className="text-green-300">• 5 stunning illustrations</li>
+                          <li className="text-green-300">• Complete adventure</li>
+                          <li className="text-green-300">• Meaningful life lessons</li>
+                          <li className="text-green-300">• PDF download</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                </InteractiveStoryCard>
+              </motion.div>
+
               {/* Conversion CTA */}
               <motion.div 
                 className="space-y-4"
@@ -261,70 +302,135 @@ export default function TrialPreview() {
                   className="bg-gradient-to-r from-primary/20 to-secondary/20 border border-primary/30"
                 >
                   <div className="p-6">
-                    <RevealText delay={8} className="font-bold text-lg mb-2 text-center" data-testid="upgrade-title">
+                    <RevealText delay={8} className="font-bold text-xl mb-3 text-center" data-testid="upgrade-title">
                       <AnimatedText
-                        text="Love what you see? Get the full magical adventure!"
+                        text={`${trialStory.childName} Deserves the Complete Adventure! 🚀`}
                         duration={2}
                         className="gradient-text"
                         showCursor={false}
                       />
                     </RevealText>
+
+                    <motion.div
+                      className="bg-gradient-to-r from-purple-500/10 to-pink-500/10 rounded-lg p-3 mb-4 border border-purple-500/20"
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ delay: 9, duration: 0.5 }}
+                    >
+                      <p className="text-center text-white/90 font-medium">
+                        🎁 <span className="text-yellow-200">LIMITED TIME:</span> Your child's character is saved for the next 24 hours!
+                      </p>
+                    </motion.div>
                     
                     <motion.div 
-                      className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-white/80 mb-4"
+                      className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-white/90 mb-4"
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       transition={{ delay: 10, duration: 0.6 }}
                     >
                       {[
-                        "📖 Choose your length: 2-20 pages",
-                        "🎨 Multi-page beautiful illustrations", 
-                        "💝 Deeper character development",
-                        "🌟 Valuable life lessons woven in",
-                        "📱 Print at home or read on screen",
-                        "📚 3-story packs available ($12)"
+                        "📖 Choose 2-20 pages (you decide!)",
+                        "🎨 5 Pixar-style illustrations", 
+                        "💝 Deep emotional storytelling",
+                        "🌟 Powerful life lessons",
+                        "📱 Instant PDF download",
+                        "🎵 Optional voice narration"
                       ].map((feature, index) => (
-                        <RevealText key={index} delay={10.2 + (index * 0.1)}>
-                          {feature}
-                        </RevealText>
+                        <motion.div
+                          key={index}
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: 10.2 + (index * 0.1) }}
+                          className="flex items-center gap-2"
+                        >
+                          <motion.div
+                            animate={{ scale: [1, 1.2, 1] }}
+                            transition={{ delay: 10.4 + (index * 0.1), duration: 0.4 }}
+                          >
+                            {feature}
+                          </motion.div>
+                        </motion.div>
                       ))}
                     </motion.div>
                     
+                    {/* Social Proof */}
                     <motion.div 
-                      className="bg-yellow-500/10 rounded-lg p-3 mb-4 border border-yellow-500/20"
+                      className="bg-gradient-to-r from-green-500/10 to-emerald-500/10 rounded-lg p-3 mb-4 border border-green-500/20"
                       initial={{ opacity: 0, scale: 0.95 }}
                       animate={{ opacity: 1, scale: 1 }}
                       transition={{ delay: 11, duration: 0.5 }}
                     >
+                      <div className="flex items-center justify-center gap-1 mb-2">
+                        {[...Array(5)].map((_, i) => (
+                          <motion.span
+                            key={i}
+                            initial={{ opacity: 0, scale: 0 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            transition={{ delay: 11.2 + (i * 0.1) }}
+                            className="text-yellow-400 text-lg"
+                          >
+                            ⭐
+                          </motion.span>
+                        ))}
+                      </div>
                       <StaggeredText
-                        text="✨ Full stories include illustrations every 2 pages - just like real picture books!"
-                        className="text-yellow-200 text-sm text-center font-medium"
+                        text="Join 10,000+ parents creating magical bedtime moments!"
+                        className="text-green-200 text-sm text-center font-medium"
                         staggerDelay={0.03}
-                        wordDelay={11.3}
+                        wordDelay={11.8}
+                      />
+                    </motion.div>
+
+                    <motion.div 
+                      className="bg-gradient-to-r from-amber-500/10 to-yellow-500/10 rounded-lg p-3 mb-6 border border-amber-500/20"
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ delay: 12, duration: 0.5 }}
+                    >
+                      <StaggeredText
+                        text="🎨 Every full story includes 5 beautiful Pixar-style illustrations perfectly matching your child!"
+                        className="text-amber-200 text-sm text-center font-medium"
+                        staggerDelay={0.03}
+                        wordDelay={12.3}
                       />
                     </motion.div>
                     
                     <motion.div
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 12, duration: 0.6 }}
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
+                      transition={{ delay: 13, duration: 0.6 }}
+                      whileHover={{ scale: 1.03 }}
+                      whileTap={{ scale: 0.97 }}
                     >
                       <Button
                         onClick={() => setLocation("/checkout")}
-                        className="w-full btn-primary relative overflow-hidden"
+                        className="w-full btn-primary text-lg py-6 relative overflow-hidden shadow-lg"
                         data-testid="button-upgrade"
                       >
                         <motion.div
-                          className="absolute inset-0 bg-gradient-to-r from-purple-400 to-pink-400 opacity-0"
-                          whileHover={{ opacity: 0.2 }}
+                          className="absolute inset-0 bg-gradient-to-r from-yellow-400 via-pink-400 to-purple-400 opacity-0"
+                          whileHover={{ opacity: 0.3 }}
                           transition={{ duration: 0.3 }}
                         />
-                        <LockIcon className="w-4 h-4 mr-2" />
-                        Get Full Story - Just $7
-                        <ArrowRightIcon className="w-4 h-4 ml-2" />
+                        <motion.div
+                          className="flex items-center justify-center gap-2"
+                          animate={{ scale: [1, 1.05, 1] }}
+                          transition={{ repeat: Infinity, duration: 2, delay: 13.5 }}
+                        >
+                          <SparklesIcon className="w-5 h-5" />
+                          Get {trialStory.childName}'s Full Story - Only $7
+                          <ArrowRightIcon className="w-5 h-5" />
+                        </motion.div>
                       </Button>
+                      
+                      <motion.p
+                        className="text-center text-xs text-white/60 mt-2"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ delay: 13.5 }}
+                      >
+                        🔒 Secure checkout • Instant delivery • 100% satisfaction guaranteed
+                      </motion.p>
                     </motion.div>
                   </div>
                 </InteractiveStoryCard>

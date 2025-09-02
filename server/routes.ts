@@ -2467,10 +2467,6 @@ SAMPLE GENERATION DIRECTIVE:
       console.log(`[Story + Art Orchestrator] Using model: ${model} for sample mode`);
       
       // Generate story using new orchestrator system
-      console.log(`[Debug] Calling OpenAI with model: ${model}`);
-      console.log(`[Debug] System prompt length: ${STORY_SYSTEM.length} chars`);
-      console.log(`[Debug] User prompt length: ${storySpec.length} chars`);
-      
       const storyResponse = await openai.chat.completions.create({
         model,
         messages: [
@@ -2482,10 +2478,8 @@ SAMPLE GENERATION DIRECTIVE:
         // response_format: { type: "json_object" } // Temporarily removed to test
       });
       
-      console.log(`[Debug] OpenAI response:`, JSON.stringify(storyResponse, null, 2));
       const storyContent = storyResponse.choices[0]?.message?.content || "";
       console.log(`[Story + Art Orchestrator] Generated sample story for ${trial.id}: ${storyContent.length} chars`);
-      console.log(`[Debug] First 200 chars of content:`, storyContent.substring(0, 200));
       
       if (!storyContent || storyContent.length < 100) {
         throw new Error("Failed to generate sample story content");
@@ -2512,10 +2506,10 @@ SAMPLE GENERATION DIRECTIVE:
       try {
         console.log(`[Story + Art Orchestrator] Generating LCE illustration for trial ${trial.id}`);
         
-        // Extract illustration brief from story
-        const illustrationBriefs = storyJson.illustration_briefs || [];
-        if (illustrationBriefs.length > 0) {
-          const brief = illustrationBriefs[0]; // Use first brief for sample
+        // Extract illustration brief from story (field is 'illustrations' not 'illustration_briefs')
+        const illustrations = storyJson.illustrations || [];
+        if (illustrations.length > 0) {
+          const brief = illustrations[0]; // Use first illustration for sample
           const seed = Math.abs(hashCode(lceCharacter.character_id + trial.id));
           
           // Build LCE-enhanced image prompt
@@ -2531,7 +2525,9 @@ SAMPLE GENERATION DIRECTIVE:
           });
           
           trialIllustration = imageResponse.data?.[0]?.url || null;
-          console.log(`[Story + Art Orchestrator] Sample illustration generated for trial ${trial.id}`);
+          if (trialIllustration) {
+            console.log(`[Story + Art Orchestrator] Sample illustration generated successfully for trial ${trial.id}`);
+          }
         }
       } catch (illustrationError: any) {
         console.error(`[Story + Art Orchestrator] Sample illustration failed for trial ${trial.id}:`, illustrationError.message);
