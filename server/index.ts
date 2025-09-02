@@ -240,6 +240,8 @@ app.use((req, res, next) => {
   } else {
     // Static serving for SPA build
     const clientDist = path.join(process.cwd(), "client", "dist");
+    console.log(`📁 Static assets path: ${clientDist}`);
+    console.log(`✅ SPA fallback: ACTIVE`);
     app.use(express.static(clientDist, { maxAge: "30d", etag: true }));
     
     // SPA fallback — after ALL API routes
@@ -259,6 +261,9 @@ app.use((req, res, next) => {
     host: "0.0.0.0",
     reusePort: true,
   }, () => {
+    console.log(`🚀 Server started on PORT ${port}`);
+    console.log(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
+    console.log(`🔒 Dev routes: ${DEV_ENABLED ? 'ENABLED' : 'DISABLED'}`);
     logger.info({ 
       env: process.env.NODE_ENV, 
       devRoutes: DEV_ENABLED,
