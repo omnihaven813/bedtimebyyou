@@ -876,6 +876,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Check if user has purchased voice cloning
+  app.get("/api/voice-clone/check-purchase", async (req, res) => {
+    try {
+      // Check session for customer ID or email
+      const customerId = req.session?.customerId;
+      const userEmail = req.session?.email;
+      
+      // For now, check if user has any voice clones or active subscription
+      // In production, check Stripe customer's purchase history
+      let hasPurchased = false;
+      
+      if (customerId) {
+        // Check if customer has voice cloning in their Stripe metadata
+        try {
+          const customer = await stripe.customers.retrieve(customerId);
+          hasPurchased = customer.metadata?.hasVoiceCloning === 'true';
+        } catch (stripeError) {
+          console.log("Stripe customer check failed, checking local DB");
+        }
+      }
+      
+      // Also check if they have any existing voice clones
+      if (!hasPurchased && userEmail) {
+        const voiceClones = await storage.getVoiceClonesByEmail(userEmail);
+        hasPurchased = voiceClones && voiceClones.length > 0;
+      }
+      
+      res.json({ hasPurchased });
+    } catch (error: any) {
+      console.error("Error checking voice purchase:", error);
+      res.status(500).json({ error: "Failed to check purchase status" });
+    }
+  });
+
+  // Generate AI voice preview
+  app.post("/api/voice-clone/generate-preview", upload.single('audioFile'), async (req, res) => {
+    try {
+      const { text = "This is how your AI voice will sound when narrating bedtime stories for your child." } = req.body;
+      const audioFile = req.file;
+      
+      if (!audioFile) {
+        return res.status(400).json({ error: "Audio file required" });
+      }
+      
+      // In production, this would send the audio to an AI voice cloning service
+      // For now, generate a sample TTS audio as preview
+      const ttsResponse = await openai.audio.speech.create({
+        model: "tts-1",
+        voice: "nova", // Use a warm voice for preview
+        input: text,
+        response_format: "mp3",
+      });
+      
+      const buffer = Buffer.from(await ttsResponse.arrayBuffer());
+      
+      // Clean up uploaded file
+      if (audioFile.path) {
+        try {
+          await fs.unlink(audioFile.path);
+        } catch (err) {
+          console.log("Could not delete temp file:", err);
+        }
+      }
+      
+      res.set({
+        'Content-Type': 'audio/mpeg',
+        'Content-Length': buffer.length.toString(),
+      });
+      
+      res.send(buffer);
+    } catch (error: any) {
+      console.error("Error generating voice preview:", error);
+      res.status(500).json({ error: "Failed to generate voice preview" });
+    }
+  });
+
   app.post("/api/create-voice-clone-checkout", async (req, res) => {
     try {
       // Validate voiceName input

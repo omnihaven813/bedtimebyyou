@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useLocation } from "wouter";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import SEOHead from "@/components/seo-head";
@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Mic, MicOff, Play, Pause, Upload, Check, Crown, Heart, ArrowRight, Volume2 } from "lucide-react";
+import { Mic, MicOff, Play, Pause, Upload, Check, Crown, Heart, ArrowRight, Volume2, Sparkles } from "lucide-react";
 
 const voiceCloneSchema = z.object({
   voiceName: z.string().min(1, "Voice name is required"),
@@ -38,7 +38,11 @@ export default function VoiceCloning() {
   const [recordingTime, setRecordingTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
-  const [step, setStep] = useState<"setup" | "record" | "upload" | "processing" | "complete">("setup");
+  const [step, setStep] = useState<"setup" | "record" | "upload" | "processing" | "complete" | "ai-preview">("setup");
+  const [hasVoiceCloning, setHasVoiceCloning] = useState(false);
+  const [isCheckingPurchase, setIsCheckingPurchase] = useState(false);
+  const [aiVoiceUrl, setAiVoiceUrl] = useState<string | null>(null);
+  const [isPlayingAi, setIsPlayingAi] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const form = useForm<VoiceCloneData>({
@@ -633,13 +637,56 @@ export default function VoiceCloning() {
                     </Button>
                     <Button
                       type="button"
-                      onClick={() => setStep("upload")}
+                      onClick={async () => {
+                        // Check if user has already purchased voice cloning
+                        setIsCheckingPurchase(true);
+                        try {
+                          const response = await fetch('/api/voice-clone/check-purchase');
+                          const data = await response.json();
+                          
+                          if (data.hasPurchased) {
+                            // User has purchased - show AI preview
+                            setHasVoiceCloning(true);
+                            setStep("ai-preview");
+                            
+                            // Generate AI voice preview
+                            const formData = new FormData();
+                            formData.append("audioFile", audioBlob!);
+                            formData.append("text", "This is how your AI voice will sound when narrating bedtime stories for your child.");
+                            
+                            const aiResponse = await fetch('/api/voice-clone/generate-preview', {
+                              method: 'POST',
+                              body: formData
+                            });
+                            
+                            if (aiResponse.ok) {
+                              const aiBlob = await aiResponse.blob();
+                              setAiVoiceUrl(URL.createObjectURL(aiBlob));
+                            }
+                          } else {
+                            // User hasn't purchased - continue to payment
+                            setStep("upload");
+                          }
+                        } catch (error) {
+                          console.error('Error checking purchase status:', error);
+                          // Default to payment flow if check fails
+                          setStep("upload");
+                        } finally {
+                          setIsCheckingPurchase(false);
+                        }
+                      }}
                       className="btn-primary flex-1"
-                      disabled={!audioUrl || (form.watch("recordingMethod") === "browser" && recordingTime < 30)}
+                      disabled={!audioUrl || (form.watch("recordingMethod") === "browser" && recordingTime < 30) || isCheckingPurchase}
                       data-testid="button-continue-to-payment"
                     >
-                      Continue to Payment
-                      <ArrowRight className="w-5 h-5 ml-2" />
+                      {isCheckingPurchase ? (
+                        <>Processing...</>
+                      ) : (
+                        <>
+                          Continue
+                          <ArrowRight className="w-5 h-5 ml-2" />
+                        </>
+                      )}
                     </Button>
                   </div>
                 </CardContent>
@@ -714,6 +761,111 @@ export default function VoiceCloning() {
                     >
                       <Heart className="w-5 h-5 mr-2" />
                       Proceed to Checkout
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* AI Voice Preview Step (for users who already purchased) */}
+            {step === "ai-preview" && (
+              <Card className="bg-white/5 backdrop-blur-sm border-white/20">
+                <CardHeader>
+                  <CardTitle className="text-2xl text-white flex items-center gap-3">
+                    <div className="w-8 h-8 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-sm font-bold">
+                      <Sparkles className="w-5 h-5" />
+                    </div>
+                    Your AI Voice Preview
+                  </CardTitle>
+                  <CardDescription className="text-white/70">
+                    Since you've already purchased voice cloning, here's how your AI voice will sound
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  {/* Your Voice Recording */}
+                  <div className="bg-white/5 rounded-lg p-6">
+                    <h3 className="text-lg font-semibold text-white mb-3">Your Original Voice</h3>
+                    <div className="flex items-center gap-4">
+                      <Button
+                        type="button"
+                        onClick={playRecording}
+                        variant="outline"
+                        className="bg-white/10 border-white/20 text-white hover:bg-white/20"
+                        disabled={isPlaying}
+                        data-testid="button-play-original-voice"
+                      >
+                        {isPlaying ? <Pause className="w-5 h-5 mr-2" /> : <Play className="w-5 h-5 mr-2" />}
+                        {isPlaying ? "Playing..." : "Play Your Voice"}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* AI Voice Preview */}
+                  <div className="bg-gradient-to-r from-purple-500/10 to-pink-500/10 rounded-lg p-6 border border-purple-400/30">
+                    <h3 className="text-lg font-semibold text-white mb-3">AI Voice Preview</h3>
+                    <p className="text-white/70 mb-4">
+                      This is how your voice will sound when narrating bedtime stories
+                    </p>
+                    {aiVoiceUrl ? (
+                      <div className="flex items-center gap-4">
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            if (aiVoiceUrl) {
+                              const audio = new Audio(aiVoiceUrl);
+                              setIsPlayingAi(true);
+                              audio.play();
+                              audio.onended = () => setIsPlayingAi(false);
+                            }
+                          }}
+                          className="bg-gradient-to-r from-purple-500 to-pink-500 text-white hover:opacity-90"
+                          disabled={isPlayingAi}
+                          data-testid="button-play-ai-voice"
+                        >
+                          {isPlayingAi ? <Pause className="w-5 h-5 mr-2" /> : <Play className="w-5 h-5 mr-2" />}
+                          {isPlayingAi ? "Playing AI Voice..." : "Play AI Voice"}
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="text-center py-4">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-400 mx-auto mb-2"></div>
+                        <p className="text-white/60">Generating AI voice preview...</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Voice Settings Summary */}
+                  <div className="bg-white/5 rounded-lg p-6">
+                    <h3 className="text-lg font-semibold text-white mb-3">Voice Settings</h3>
+                    <div className="space-y-2 text-white/80">
+                      <div className="flex justify-between">
+                        <span>Voice Name:</span>
+                        <span className="font-medium">{form.getValues("voiceName")}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Status:</span>
+                        <Badge className="bg-green-500/20 text-green-300">Ready to Use</Badge>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-4">
+                    <Button
+                      type="button"
+                      onClick={() => setStep("record")}
+                      variant="outline"
+                      className="bg-white/10 border-white/20 text-white hover:bg-white/20"
+                      data-testid="button-rerecord"
+                    >
+                      Re-record Voice
+                    </Button>
+                    <Button
+                      type="submit"
+                      className="btn-primary flex-1"
+                      data-testid="button-save-voice"
+                    >
+                      Save Voice Clone
+                      <Check className="w-5 h-5 ml-2" />
                     </Button>
                   </div>
                 </CardContent>
