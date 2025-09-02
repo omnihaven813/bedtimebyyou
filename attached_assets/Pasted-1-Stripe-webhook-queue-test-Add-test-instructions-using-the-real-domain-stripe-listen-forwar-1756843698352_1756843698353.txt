@@ -1,0 +1,141 @@
+1) Stripe webhook + queue test
+
+Add test instructions using the real domain:
+
+stripe listen --forward-to https://bedtimebyyou.com/api/stripe/webhook
+stripe trigger checkout.session.completed
+
+
+Expect: HTTP 200 from webhook, logs show orderId marked paid and queued.
+
+2) Progress flow validation
+
+Open in browser:
+
+https://bedtimebyyou.com/order/<TEST_ORDER_ID>/progress
+
+
+Should show queued → processing → illustrating → narrating → ready.
+
+Auto-redirect to /order/<TEST_ORDER_ID>/download.
+
+3) ElevenLabs staging check (only if ENABLE_DEV_ROUTES=true)
+
+Temporarily enable dev routes in staging. Then:
+
+curl -s https://bedtimebyyou.com/dev/voices | head
+curl -s -o /dev/null -w "%{http_code}\n" https://bedtimebyyou.com/dev/tts-check
+
+
+Expect: voice list JSON; MP3 body with HTTP 200.
+Turn dev routes off (ENABLE_DEV_ROUTES=false) in production.
+
+4) SEO validation
+
+Confirm on live site:
+
+curl -s https://bedtimebyyou.com/robots.txt
+curl -s https://bedtimebyyou.com/sitemap.xml
+
+
+Both should reference https://bedtimebyyou.com URLs only.
+
+Submit https://bedtimebyyou.com/sitemap.xml to Google Search Console + Bing Webmaster Tools.
+
+5) Payment confirmation → progress redirect
+
+Ensure checkout creates orderId before Stripe session.
+
+Success URL must include ?orderId=..., e.g.:
+
+success_url: `https://bedtimebyyou.com/payment-confirmation?orderId=${orderId}`
+
+
+On the client, payment-confirmation.tsx reads orderId from query or localStorage and does:
+
+nav(`/order/${orderId}/progress`, { replace: true });
+
+6) Retry endpoint validation
+
+Test error handling:
+
+curl -X POST https://bedtimebyyou.com/api/order/<FAILED_ORDER_ID>/retry
+
+
+Expect: {"ok":true} and order re-queued.
+
+7) Telemetry
+
+Ensure analytics fire with consistent events:
+
+checkout_started
+
+checkout_completed
+
+order_status
+
+order_ready
+
+order_error
+
+pdf_opened
+
+audio_played
+
+Only initialize GA/Meta when env vars set.
+
+8) Smoke script update
+
+Ensure scripts/smoke.mjs uses your domain by default:
+
+const H = process.env.URL || "https://bedtimebyyou.com";
+
+
+Run:
+
+npm run smoke
+
+
+Expect 200 for /api/health, 404 for /api/order/not-real.
+
+9) Operator checklist
+
+Replit Deployment uses npm run build / npm run start, port 5000.
+
+Domain attached to Deployment (not workspace).
+
+Secrets set on Deployment:
+
+SESSION_SECRET
+
+DATABASE_URL
+
+STRIPE_SECRET_KEY
+
+STRIPE_WEBHOOK_SECRET
+
+OPENAI_API_KEY
+
+ELEVENLABS_API_KEY
+
+ELEVENLABS_DEFAULT_VOICE_ID (optional)
+
+NODE_ENV=production, PORT=5000.
+
+ENABLE_DEV_ROUTES=false in prod.
+
+10) Change Report
+
+Print:
+
+Any files touched (smoke script, success URL code).
+
+Confirmation that /robots.txt and /sitemap.xml resolve to bedtimebyyou.com.
+
+Stripe webhook test result.
+
+Smoke test results (status codes).
+
+Any missing envs.
+
+END OF PROMPT

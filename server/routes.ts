@@ -443,6 +443,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session) {
     console.log(`Checkout completed: ${session.id}, customer: ${session.customer}`);
     
+    // Extract orderId from metadata or client_reference_id
+    const orderId = session.metadata?.orderId || session.client_reference_id;
+    console.log(`Processing order ${orderId} from session ${session.id}`);
+    
     // Extract customer email from session
     const customerEmail = session.customer_details?.email;
     if (!customerEmail) {
@@ -485,13 +489,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     // Update the story order with the userId to associate it with the user
     try {
-      const storyOrder = await storage.getStoryOrderBySessionId(session.id);
-      if (storyOrder && !storyOrder.userId) {
-        await storage.updateStoryOrder(storyOrder.id, {
+      // First try to find by orderId if available
+      let storyOrder = null;
+      if (orderId) {
+        storyOrder = await storage.getStoryOrderById(orderId);
+      }
+      
+      // Fallback to finding by session ID
+      if (!storyOrder) {
+        storyOrder = await storage.getStoryOrderBySessionId(session.id);
+      }
+      
+      if (storyOrder) {
+        const updates: any = {
           userId: user.id,
-          email: customerEmail
-        });
-        console.log(`Story order ${storyOrder.id} associated with user ${user.id}`);
+          email: customerEmail,
+          status: 'paid'
+        };
+        
+        // Mark as queued if it's ready to be processed
+        if (storyOrder.childName && storyOrder.interests) {
+          updates.status = 'queued';
+          console.log(`Order ${storyOrder.id} marked as queued for processing`);
+        }
+        
+        await storage.updateStoryOrder(storyOrder.id, updates);
+        console.log(`Story order ${storyOrder.id} associated with user ${user.id} and marked as paid`);
+        
+        // If order is ready to process, enqueue it
+        if (updates.status === 'queued') {
+          try {
+            const { storyQueue } = await import('./queues/storyQueue');
+            await storyQueue.add('create', { orderId: storyOrder.id }, { removeOnComplete: 100 });
+            console.log(`Order ${storyOrder.id} enqueued for story generation`);
+          } catch (queueError) {
+            console.warn('Queue not available, order will be processed manually:', queueError);
+          }
+        }
       }
     } catch (error) {
       console.error('Failed to update story order with user:', error);
