@@ -1,5 +1,13 @@
 import axios from "axios";
+import * as fs from "fs";
+
 const BASE = process.env.BASE_URL || "http://localhost:5000";
+
+const axiosAuth = axios.create({
+  baseURL: BASE,
+  withCredentials: true,
+  validateStatus: s => s < 500
+});
 
 type Check = { name: string; ok: boolean; details?: any };
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
