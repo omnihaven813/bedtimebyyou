@@ -29,7 +29,7 @@ export default function PaymentConfirmation() {
       
       // small delay for UX (visible confirmation)
       const t = setTimeout(() => {
-        nav(`/order/${orderId}/progress`, { replace: true });
+        nav(`/story-form?session_id=${orderId}`, { replace: true });
       }, 1500);
       return () => clearTimeout(t);
     }

@@ -41,6 +41,7 @@ import OrderDownload from "@/pages/OrderDownload";
 import OrderProgress from "@/components/OrderProgress";
 import ProgressStepper from "@/components/progress-stepper";
 import Navigation from "@/components/navigation";
+import AdminTools from "@/pages/AdminTools";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { useLocation } from "wouter";
 
@@ -86,6 +87,7 @@ function Router() {
           <Route path="/admin/avatar-ab" component={AdminAvatarAB} />
           <Route path="/admin/image-prompt" component={AdminImagePrompt} />
           <Route path="/admin/costs" component={AdminCosts} />
+          <Route path="/admin/tools" component={AdminTools} />
           <Route path="/order/:id/progress">
             {(params) => <OrderProgress orderId={params.id} />}
           </Route>

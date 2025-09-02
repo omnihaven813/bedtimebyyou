@@ -33,7 +33,7 @@ router.get("/api/stripe/mock-complete", async (req, res) => {
     if (!orderId) return res.status(400).json({ error: "Missing orderId" });
 
     // Import storage directly
-    const { storage } = require("../storage");
+    const { storage } = await import("../storage");
     
     // Create or update order status to paid
     try {
@@ -41,18 +41,13 @@ router.get("/api/stripe/mock-complete", async (req, res) => {
       if (!order) {
         // Create a test order if it doesn't exist
         order = await storage.createStoryOrder({
-          id: orderId,
+          stripeSessionId: orderId,
           childName: "Test Child",
+          age: 5,
           interests: "adventure, magic",
-          tone: "playful",
-          length: "short",
+          totalAmount: 1999,
           email: email,
-          status: 'paid',
-          pages: 5,
-          includeAudio: false,
-          episodeNumber: 1,
-          maxRevisions: 3,
-          revisionsUsed: 0
+          status: 'paid'
         });
       } else {
         await storage.updateStoryOrder(orderId, {
@@ -80,9 +75,9 @@ router.get("/api/stripe/mock-complete", async (req, res) => {
 
       console.log(`Mock webhook: Order ${orderId} marked as paid for ${email}`);
       return res.json({ ok: true, orderId, status: order.childName ? 'queued' : 'paid' });
-    } catch (orderError) {
+    } catch (orderError: any) {
       console.error(`Mock webhook error for order ${orderId}:`, orderError);
-      return res.status(500).json({ error: `Order update failed: ${orderError.message}` });
+      return res.status(500).json({ error: `Order update failed: ${orderError?.message || 'Unknown error'}` });
     }
   } catch (e: any) {
     console.error("Mock webhook error:", e);
