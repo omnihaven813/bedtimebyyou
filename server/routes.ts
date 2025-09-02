@@ -962,7 +962,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const origin = req.headers.origin || `http://localhost:5000`;
       
       const sessionConfig: any = {
-        customer_creation: "always",
         payment_method_types: ['card'],
         line_items: lineItems,
         mode: packageType === 'unlimited' ? 'subscription' : 'payment',
@@ -975,6 +974,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           storyCount: storyCount.toString(),
         }
       };
+
+      // Only add customer_creation for payment mode (not subscription mode)
+      if (packageType !== 'unlimited') {
+        sessionConfig.customer_creation = "always";
+      }
 
       // Enable promotion codes if ALLOW_PROMO is true
       if (process.env.ALLOW_PROMO === 'true') {
