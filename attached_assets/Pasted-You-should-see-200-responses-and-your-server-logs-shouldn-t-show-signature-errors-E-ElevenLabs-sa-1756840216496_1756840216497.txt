@@ -1,0 +1,167 @@
+You should see 200 responses and your server logs shouldn’t show signature errors.
+
+E) ElevenLabs sanity (no UI)
+
+Temporarily add this dev route (if the agent didn’t already):
+
+// DEV-ONLY: remove before prod
+app.get("/dev/tts-check", async (_req, res) => {
+  try {
+    const { narrateStory } = await import("./services/narration");
+    const ssml = `<speak>
+      <p><emphasis level="moderate">Tonight</emphasis>, a tiny hero tiptoed into the moonlight.</p>
+      <p><break time="400ms"/>They whispered, <prosody rate="90%">we’ve got this.</prosody></p>
+    </speak>`;
+    const out = await narrateStory({ ssml });
+    res.setHeader("Content-Type", out?.mime || "audio/mpeg");
+    return res.send(out?.data || Buffer.alloc(0));
+  } catch (e:any) {
+    return res.status(500).send(e.message);
+  }
+});
+
+
+Open https://YOUR_DEPLOYMENT_DOMAIN/dev/tts-check. You should download/play an MP3 with clear SSML effects (pause/emphasis).
+
+F) Replit “site not active” fix (mapping)
+
+Confirm you created an Autoscale Deployment (Build: npm run build, Run: npm run start, Port 5000).
+
+Attach bedtimebyyou.com to the Deployment, not the workspace.
+
+Set Min instances = 1 if you want it to stay warm.
+
+Test the Deployment URL first, then your domain.
+
+2) Copy-paste Agent Prompt (fulfillment + polling + tests)
+
+Paste this as-is to your agent to finish the remaining pieces.
+
+AGENT PROMPT — “FULFILLMENT, POLLING, E2E TESTS”
+
+You are an expert full-stack engineer. Finish the BedtimeByYou stabilization by implementing:
+
+A) Order fulfillment on Stripe webhook
+
+In server/routes/stripeWebhook.ts, on checkout.session.completed:
+
+Read session → client_reference_id or metadata.orderId (support both).
+
+Upsert an orders row: { id, status: 'paid', email, amount_total, currency }.
+
+Enqueue a Bull/BullMQ job on story queue: { orderId }.
+
+Code template:
+
+case "checkout.session.completed": {
+  const session = event.data.object as any;
+  const orderId = session.metadata?.orderId || session.client_reference_id;
+  if (!orderId) break;
+  await upsertOrderPaid({ orderId, email: session.customer_details?.email, total: session.amount_total, currency: session.currency });
+  await storyQueue.add("create", { orderId }, { removeOnComplete: 100 });
+  break;
+}
+
+
+Create server/services/orders.ts with upsertOrderPaid() if missing.
+
+B) Order status read API (client polls)
+
+Create/normalize:
+
+GET /api/order/:id → returns { status, storyJson?, illustrations?, audioUrl? }
+
+GET /api/order/:id/progress → returns fine-grained steps if available
+
+Use your DB to store:
+
+orders.status: queued|processing|illustrating|narrating|ready|error
+
+JSONB columns for story_json, illustrations, audio_url (or S3 URL)
+
+C) Story worker guarantees “ready” or “error”
+
+In your story worker:
+
+Mark order processing
+
+Generate story JSON → mark illustrating if applicable
+
+Generate illustrations (if paid) → mark narrating
+
+Generate narration via ElevenLabs (default voice unless user has a voiceId)
+
+Persist asset URLs → mark ready
+
+On any exception: mark error with error_message for troubleshooting.
+
+D) Client polling hook
+
+Ensure client calls /api/order/:id every 2–3 seconds after checkout or story submit, until status === "ready" then routes to the download page.
+
+E) Minimal E2E tests (dev only)
+
+Create tests/smoke.story.e2e.mjs:
+
+import assert from "node:assert/strict";
+import http from "node:http";
+
+async function get(p){return await new Promise((res,rej)=>{const req=http.request({host:"127.0.0.1",port:process.env.PORT||5000,path:p,method:"GET"},r=>{let d="";r.on("data",c=>d+=c);r.on("end",()=>res({s:r.statusCode,t:d}));});req.on("error",rej);req.end();});}
+
+(async()=>{
+  const h=await get("/api/health"); assert.equal(h.s,200);
+  // Adjust these when order APIs exist:
+  // const st=await get("/api/order/test-order"); assert.equal(st.s,200);
+  console.log("✅ Smoke ok");
+})();
+
+
+Add npm script: "test:smoke": "node tests/smoke.story.e2e.mjs".
+
+F) ElevenLabs refinements
+
+If a user profile has voiceId, pass it to narrateStory.
+
+Use SSML by default for narration to enable prosody/emphasis.
+
+Provide a tiny server/lib/ssml.ts helper that wraps plain paragraphs into SSML <p> tags if ssml not provided.
+
+export function toSSML(text: string){
+  const safe = text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const paras = safe.split(/\n{2,}/).map(p=>`<p>${p}</p>`).join("");
+  return `<speak>${paras}</speak>`;
+}
+
+
+Then:
+
+const ssml = incoming.ssml || toSSML(incoming.storyText);
+const out = await narrateStory({ ssml, voiceId: user.voiceId });
+
+G) Change Report (print at end)
+
+List files created/modified
+
+Confirm:
+
+Stripe API version is 2024-06-20 everywhere
+
+Webhook raw body order is correct
+
+orders table schema includes status, story_json, illustrations, audio_url
+
+ElevenLabs MP3 bytes generated in a dev test (length > 10KB)
+
+Missing envs / next steps
+
+End of prompt.
+
+Quick gotchas to watch for
+
+Webhook 400 = almost always body-parser order or wrong STRIPE_WEBHOOK_SECRET.
+
+Sessions not sticking = Postgres table perms or missing SESSION_SECRET.
+
+“Site not active” = domain still mapped to workspace, not Deployment.
+
+ElevenLabs “401/403” = wrong API key or voiceId; try the /dev/tts-check route.
