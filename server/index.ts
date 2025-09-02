@@ -144,6 +144,10 @@ app.use((req, res, next) => {
   const { default: orderRoutes } = await import("./routes/orders");
   app.use(orderRoutes);
   
+  // Import and mount ElevenLabs dev routes
+  const { default: elevenDev } = await import("./routes/elevenDev");
+  app.use(elevenDev);
+  
   // DEV-ONLY: ElevenLabs sanity check
   app.get("/dev/tts-check", async (_req, res) => {
     try {
@@ -170,25 +174,6 @@ app.use((req, res, next) => {
       return res.send(out?.data || Buffer.alloc(0));
     } catch (e: any) {
       return res.status(500).send(e.message);
-    }
-  });
-
-  // DEV-ONLY: List available voices
-  app.get("/dev/voices", async (_req, res) => {
-    try {
-      const { listVoices } = await import("./lib/eleven");
-      const voices = await listVoices();
-      res.json({
-        count: voices.length,
-        voices: voices.map((v: any) => ({
-          id: v.voice_id,
-          name: v.name,
-          category: v.category,
-          preview_url: v.preview_url
-        }))
-      });
-    } catch (e: any) {
-      return res.status(500).json({ error: e.message });
     }
   });
   
