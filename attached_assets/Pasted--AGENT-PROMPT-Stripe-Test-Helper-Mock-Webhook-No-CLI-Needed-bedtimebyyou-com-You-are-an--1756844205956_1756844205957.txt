@@ -1,0 +1,235 @@
+✅ AGENT PROMPT — “Stripe Test Helper + Mock Webhook (No CLI Needed) @ bedtimebyyou.com”
+
+You are an expert Node/Stripe engineer. Apply the following steps atomically. If files don’t exist, create them. If similar code exists, normalize to this version. Format on save. At the end, print a Change Report (files touched, commands, URLs).
+
+0) Assumptions
+
+Repo has a Node/Express server under server/
+
+BedtimeByYou runs at https://bedtimebyyou.com
+
+We already have order creation + queue + /api/order/:id endpoints
+
+Webhook handler exists at /api/stripe/webhook (signature-verified)
+
+We’ll add a test script and a mock webhook for zero-CLI testing
+
+1) Create script: scripts/create-test-order.mjs
+
+Create the file with this exact content:
+
+// scripts/create-test-order.mjs
+// Usage (TEST MODE, no Stripe CLI needed):
+//   PRICE_ID=price_test_123 EMAIL=qa@example.com node scripts/create-test-order.mjs
+//
+// Optional ENV:
+//   STRIPE_SECRET_KEY (uses process.env if set)
+//   DOMAIN=https://bedtimebyyou.com
+//   EMAIL=test@example.com
+//   QTY=1
+//   MODE=payment   // or "subscription" if your price is recurring
+//   ORDER_ID=custom-123  // otherwise auto-generated
+//   CANCEL_PATH=/cancelled
+//
+// What it does:
+// 1) Creates a Stripe TEST Checkout Session (using your test secret if provided)
+// 2) Sets success_url to https://bedtimebyyou.com/payment-confirmation?orderId=<ORDER_ID>
+// 3) Sets both metadata.orderId and client_reference_id
+// 4) Prints the hosted checkout page URL
+//
+// If you don't have STRIPE_SECRET_KEY set, we'll still print the success URL
+// that your app expects so you can test the *post-payment flow* without Stripe.
+
+import crypto from "node:crypto";
+import process from "node:process";
+
+function env(key, def) {
+  const v = process.env[key];
+  return (v === undefined || v === null || v === "") ? def : v;
+}
+
+const SECRET = env("STRIPE_SECRET_KEY");
+const PRICE_ID = env("PRICE_ID");
+const DOMAIN = env("DOMAIN", "https://bedtimebyyou.com").replace(/\/$/, "");
+const EMAIL = env("EMAIL", "test@example.com");
+const QTY = parseInt(env("QTY", "1"), 10) || 1;
+const MODE = env("MODE", "payment"); // "payment" or "subscription"
+const ORDER_ID = env("ORDER_ID", `test-${crypto.randomBytes(6).toString("hex")}`);
+const CANCEL_PATH = env("CANCEL_PATH", "/cancelled");
+
+const success_url = `${DOMAIN}/payment-confirmation?orderId=${encodeURIComponent(ORDER_ID)}`;
+const cancel_url = `${DOMAIN}${CANCEL_PATH}`;
+
+console.log("🧪 Test Order Helper");
+console.log({ DOMAIN, PRICE_ID, QTY, MODE, EMAIL, ORDER_ID });
+
+if (!SECRET || !PRICE_ID) {
+  console.log("\n⚠️ Missing STRIPE_SECRET_KEY or PRICE_ID.");
+  console.log("   That's okay for a *partial* test. You can still test the");
+  console.log("   post-payment flow by opening this success URL directly:\n");
+  console.log("   ", success_url);
+  console.log("\n👉 For a full Stripe test checkout:");
+  console.log("   Set STRIPE_SECRET_KEY and PRICE_ID, then re-run this script.");
+  process.exit(0);
+}
+
+const { default: Stripe } = await import("stripe");
+const stripe = new Stripe(SECRET, { apiVersion: "2024-06-20" });
+
+const session = await stripe.checkout.sessions.create({
+  mode: MODE,
+  customer_email: EMAIL,
+  line_items: [{ price: PRICE_ID, quantity: QTY }],
+  success_url,
+  cancel_url,
+  client_reference_id: ORDER_ID,
+  metadata: { orderId: ORDER_ID, test: "true" },
+});
+
+console.log("\n✅ Session created:");
+console.log("  id:  ", session.id);
+console.log("  url: ", session.url);
+console.log("\n👉 Open the URL above to complete a TEST payment.");
+console.log("   Use card: 4242 4242 4242 4242, any future expiry, any CVC.\n");
+
+console.log("🧭 After payment you will be redirected to:");
+console.log(`   ${success_url}`);
+console.log("   which should then route to:");
+console.log(`   ${DOMAIN}/order/${ORDER_ID}/progress → auto → ${DOMAIN}/order/${ORDER_ID}/download\n`);
+
+2) Add npm script
+
+In root package.json, add (or merge) this script:
+
+{
+  "scripts": {
+    "test:checkout": "node scripts/create-test-order.mjs"
+  }
+}
+
+3) Add mock webhook (no Stripe needed)
+
+Create server/routes/stripeMock.ts:
+
+// server/routes/stripeMock.ts
+// DEV/STAGING ONLY — do NOT enable in production without a token gate.
+// This simulates Stripe's "checkout.session.completed" so you can test
+// the entire fulfillment path without Stripe CLI.
+//
+// Usage:
+//   GET  /api/stripe/mock-complete?orderId=abc&email=test%40ex.com
+//
+// Behavior:
+//   - Upserts order {status:'paid'}
+//   - Enqueues story job
+//   - Returns JSON {ok:true}
+
+import express from "express";
+import { upsertOrderPaid } from "../services/orders";
+import { Queue } from "bullmq";
+
+const router = express.Router();
+
+// Simple token gate to avoid random abuse in prod:
+function isAllowed(req: express.Request) {
+  // Allow in non-production, OR require header x-mock-token to match env
+  const isDev = process.env.NODE_ENV !== "production";
+  const t = req.headers["x-mock-token"];
+  const required = process.env.MOCK_WEBHOOK_TOKEN || "";
+  return isDev || (t && required && t === required);
+}
+
+router.get("/api/stripe/mock-complete", async (req, res) => {
+  try {
+    if (!isAllowed(req)) return res.status(403).json({ error: "Forbidden" });
+
+    const orderId = String(req.query.orderId || "");
+    const email = String(req.query.email || "test@example.com");
+    if (!orderId) return res.status(400).json({ error: "Missing orderId" });
+
+    await upsertOrderPaid({
+      orderId,
+      email,
+      total: 999,      // test cents
+      currency: "usd"
+    });
+
+    const storyQueue = new Queue("story");
+    await storyQueue.add("create", { orderId }, { removeOnComplete: 100 });
+
+    return res.json({ ok: true, orderId });
+  } catch (e: any) {
+    return res.status(500).json({ error: e?.message || "mock failed" });
+  }
+});
+
+export default router;
+
+
+Mount it in server/index.ts (after parsers):
+
+import stripeMockRouter from "./routes/stripeMock";
+app.use(stripeMockRouter);
+
+
+Important: In production, set MOCK_WEBHOOK_TOKEN to a long secret (or set ENABLE_DEV_ROUTES=false and gate this route similarly).
+
+4) Change success URL if needed
+
+In your server code that creates real Stripe sessions, ensure:
+
+success_url: `https://bedtimebyyou.com/payment-confirmation?orderId=${orderId}`
+
+
+(If you already use this format, leave as-is.)
+
+5) Output a Change Report
+
+After completing all edits, print a Change Report that includes:
+
+Created: scripts/create-test-order.mjs
+
+Modified/Created: server/routes/stripeMock.ts, and server/index.ts mounting line
+
+Added NPM script: "test:checkout"
+
+Usage:
+
+Full Stripe test (with secret+price):
+PRICE_ID=price_test_123 EMAIL=qa@example.com npm run test:checkout
+
+Post-payment flow only (no Stripe):
+Open https://bedtimebyyou.com/payment-confirmation?orderId=test-local-123
+
+Mock webhook trigger (no Stripe):
+curl -s "https://bedtimebyyou.com/api/stripe/mock-complete?orderId=test-local-123&email=qa@example.com"
+Add header -H "x-mock-token: <your_token>" if MOCK_WEBHOOK_TOKEN is set
+
+Next steps:
+
+Confirm /order/<id>/progress → auto → /order/<id>/download
+
+Keep mock route disabled in production unless token-gated
+
+END OF PROMPT
+
+How you use it (no CLI required)
+
+Simulate payment completion (fastest, no Stripe):
+
+Visit:
+https://bedtimebyyou.com/payment-confirmation?orderId=test-local-123
+
+Then call:
+curl -s "https://bedtimebyyou.com/api/stripe/mock-complete?orderId=test-local-123&email=qa@example.com"
+
+Open:
+https://bedtimebyyou.com/order/test-local-123/progress
+→ It should advance to ready and auto-route to download.
+
+Full Stripe test (if you have test secret + price):
+
+PRICE_ID=price_test_123 EMAIL=qa@example.com npm run test:checkout
+
+
+Open the printed url: → pay with 4242 4242 4242 4242 → redirected to your site → progress → download.

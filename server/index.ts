@@ -164,6 +164,12 @@ app.use((req, res, next) => {
   const { default: orderRoutes } = await import("./routes/orders");
   app.use(orderRoutes);
   
+  // Import and mount Stripe mock routes (dev only)
+  if (DEV_ENABLED) {
+    const { default: stripeMockRouter } = await import("./routes/stripeMock");
+    app.use(stripeMockRouter);
+  }
+  
   // Import and mount ElevenLabs dev routes (dev only)
   if (DEV_ENABLED) {
     const { default: elevenDev } = await import("./routes/elevenDev");
