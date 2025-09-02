@@ -43,12 +43,7 @@ export default function Checkout() {
         storyCount: packageType === "pack" ? 3 : 1
       });
       
-      console.log("Response status:", response.status);
-      
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
-      
+      console.log("Response received, parsing JSON...");
       const data = await response.json();
       console.log("Checkout data received:", data);
       
@@ -63,9 +58,26 @@ export default function Checkout() {
       }
     } catch (error: any) {
       console.error("Checkout error details:", error);
+      
+      // Parse error message if it's a JSON response
+      let errorMessage = error.message || "Failed to start checkout process";
+      if (error.message && error.message.includes(":")) {
+        // Extract the actual error from format like "500: {\"error\":\"message\"}"
+        try {
+          const parts = error.message.split(": ");
+          if (parts.length > 1) {
+            const jsonPart = parts.slice(1).join(": ");
+            const parsed = JSON.parse(jsonPart);
+            errorMessage = parsed.error || parsed.message || errorMessage;
+          }
+        } catch (e) {
+          // Keep original message if parsing fails
+        }
+      }
+      
       toast({
         title: "Checkout Error", 
-        description: error.message || "Failed to start checkout process",
+        description: errorMessage,
         variant: "destructive",
       });
       setIsLoading(false);
