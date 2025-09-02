@@ -32,20 +32,34 @@ router.get("/api/stripe/mock-complete", async (req, res) => {
     const email = String(req.query.email || "test@example.com");
     if (!orderId) return res.status(400).json({ error: "Missing orderId" });
 
-    // Import storage dynamically to avoid circular dependencies
-    const { storage } = await import("../storage");
+    // Import storage directly
+    const { storage } = require("../storage");
     
-    // Update order status to paid
+    // Create or update order status to paid
     try {
-      const order = await storage.getStoryOrder(orderId);
+      let order = await storage.getStoryOrder(orderId);
       if (!order) {
-        return res.status(404).json({ error: "Order not found" });
+        // Create a test order if it doesn't exist
+        order = await storage.createStoryOrder({
+          id: orderId,
+          childName: "Test Child",
+          interests: "adventure, magic",
+          tone: "playful",
+          length: "short",
+          email: email,
+          status: 'paid',
+          pages: 5,
+          includeAudio: false,
+          episodeNumber: 1,
+          maxRevisions: 3,
+          revisionsUsed: 0
+        });
+      } else {
+        await storage.updateStoryOrder(orderId, {
+          status: 'paid',
+          email: email
+        });
       }
-
-      await storage.updateStoryOrder(orderId, {
-        status: 'paid',
-        email: email
-      });
 
       // If order has story details, mark as queued and enqueue
       if (order.childName && order.interests) {

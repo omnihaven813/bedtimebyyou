@@ -1,0 +1,103 @@
+Fast validation (do this now)
+
+Payment handoff (no CLI)
+
+Open: https://bedtimebyyou.com/payment-confirmation?orderId=test-local-123
+
+In a new tab run the mock complete (if you added it):
+curl -s "https://bedtimebyyou.com/api/stripe/mock-complete?orderId=test-local-123&email=qa@example.com"
+
+Open: https://bedtimebyyou.com/order/test-local-123/progress → should advance to ready → auto to /download (audio/PDF present).
+
+Stripe full-flow (optional)
+
+PRICE_ID=price_test_123 EMAIL=qa@example.com npm run test:checkout
+# open the printed hosted checkout URL → pay with 4242 4242 4242 4242
+
+
+Telemetry sanity
+
+In GA Realtime, confirm events: checkout_started, checkout_completed, order_status, order_ready.
+
+Edge case
+
+Force an error (e.g., temporarily make narration throw) and confirm:
+
+UI shows error with Retry button
+
+/api/order/:id/retry re-queues and finishes
+
+Go-live guardrails (quick)
+
+Disable dev routes in prod: ENABLE_DEV_ROUTES=false (or require x-mock-token)
+
+Webhook 0% error rate: If any 4xx, it’s body-parser order or STRIPE_WEBHOOK_SECRET
+
+Queue lag: Should stay near zero; if not, bump worker concurrency
+
+Timeout alert: Any processing > 3 min → alert Slack/Discord
+
+(Optional) One-paste agent block — add an Admin “Simulate Payment” button
+
+If you want a no-terminal way to test in the browser, paste this to your agent:
+
+You are an expert React/Express engineer. Add a tiny admin-only test UI to trigger the mock Stripe completion route and navigate to progress. Apply atomically; format on save; print a Change Report.
+
+1) Create client/src/pages/AdminTools.tsx
+------------------------------------------------
+import React, { useState } from "react";
+
+export default function AdminTools() {
+  const [orderId, setOrderId] = useState("");
+  const [email, setEmail] = useState("qa@example.com");
+  const [msg, setMsg] = useState("");
+
+  async function simulate() {
+    setMsg("Triggering…");
+    try {
+      const res = await fetch(`/api/stripe/mock-complete?orderId=${encodeURIComponent(orderId)}&email=${encodeURIComponent(email)}`, {
+        headers: {
+          // include token header if MOCK_WEBHOOK_TOKEN is set server-side
+          ...(import.meta.env.VITE_MOCK_TOKEN ? { "x-mock-token": import.meta.env.VITE_MOCK_TOKEN } : {})
+        }
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Mock failed");
+      setMsg("OK — opening progress…");
+      window.location.href = `/order/${orderId}/progress`;
+    } catch (e:any) {
+      setMsg("Error: " + e.message);
+    }
+  }
+
+  return (
+    <div className="max-w-lg mx-auto space-y-4 p-4">
+      <h1 className="text-2xl font-bold">Admin Tools (Test Only)</h1>
+      <input className="w-full border p-2 rounded" placeholder="orderId" value={orderId} onChange={e=>setOrderId(e.target.value)} />
+      <input className="w-full border p-2 rounded" placeholder="email" value={email} onChange={e=>setEmail(e.target.value)} />
+      <button className="px-4 py-2 rounded bg-blue-600 text-white" onClick={simulate} disabled={!orderId}>
+        Simulate Payment → Progress
+      </button>
+      <div className="text-sm text-gray-600">{msg}</div>
+      <p className="text-xs text-gray-500">Requires server mock route enabled; do not expose publicly.</p>
+    </div>
+  );
+}
+
+2) Add route (wouter) to client/src/AppRoutes.tsx (or your router file)
+-----------------------------------------------------------------------
+import AdminTools from "./pages/AdminTools";
+...
+<Route path="/admin/tools" component={AdminTools} />
+
+3) Gate visibility:
+- Only link to /admin/tools when NODE_ENV !== 'production' OR when user is admin.
+- Optional: add VITE_MOCK_TOKEN in .env and pass it to fetch header above.
+
+4) Change Report:
+- Created client/src/pages/AdminTools.tsx
+- Updated router with /admin/tools route
+- Instructions: set ENABLE_DEV_ROUTES=true (or MOCK_WEBHOOK_TOKEN + VITE_MOCK_TOKEN)
+- How to use: visit /admin/tools, enter orderId, click simulate; watch progress.
+
+END OF PROMPT
