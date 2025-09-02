@@ -2473,7 +2473,7 @@ SAMPLE GENERATION DIRECTIVE:
           { role: 'system', content: STORY_SYSTEM },
           { role: 'user', content: storySpec }
         ],
-        temperature: 0.85,
+        // temperature: 0.85, // Removed - some models only support default value
         max_completion_tokens: 3000, // Updated for GPT-5 compatibility
         response_format: { type: "json_object" }
       });
