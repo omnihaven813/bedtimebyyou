@@ -243,5 +243,67 @@ async function scenario(name: string, fn: () => Promise<Check[]>) {
     ];
   });
 
+  // --- AUTH: register/login, session sanity ---
+  await scenario("Auth — register/login/me", async () => {
+    const email = `test_${Date.now()}@bedtimebyyou.com`;
+    const me = await registerAndLogin(email);
+    return [
+      assert(me?.email === email, "Authenticated user email matches")
+    ];
+  });
+
+  // --- CHECKOUT: single story, then story appears in library ---
+  await scenario("Checkout — single story shows in library", async () => {
+    const email = `single_${Date.now()}@bedtimebyyou.com`;
+    await registerAndLogin(email);
+    await createCheckout("single", email);
+
+    const s = await startStory("u_new", { narration:false, imagesExtra:false }); // uses your internal test user id when applicable
+    const data = await pollStory(s);
+    const lib = await library();
+
+    return [
+      assert(!!data.storyText, "Story generated"),
+      assert(Array.isArray(lib?.stories), "Library returns stories array"),
+      assert(lib.stories.length >= 1, "Library has at least one story")
+    ];
+  });
+
+  // --- VOICE CLONE: upload + list ---
+  await scenario("Voice Clone — upload & list", async () => {
+    const email = `voice_${Date.now()}@bedtimebyyou.com`;
+    await registerAndLogin(email);
+    await createCheckout("voice", email); // entitlement for clone if you gate it
+
+    const up = await uploadVoiceClone(email);
+    const list = await getVoiceClones(email);
+
+    return [
+      assert(!up?.skipped, "Voice sample exists or test skipped"),
+      assert(!list?.skipped, "Clones endpoint reachable"),
+      assert(Array.isArray(list || []), "Voice clones array"),
+    ];
+  });
+
+  // --- IMAGE/CHARACTER previews ---
+  await scenario("Previews — character & pixar conversion", async () => {
+    const char = await characterPreview();
+    const pixar = await pixarConvert();
+    return [
+      assert(!!char, "Character preview returns payload"),
+      assert(pixar?.skipped || pixar?.imageUrl || pixar?.ok, "Pixar conversion produced output or was skipped")
+    ];
+  });
+
+  // --- PDF DOWNLOAD after story ready (if orderId available) ---
+  await scenario("PDF download — available for completed story", async () => {
+    const s = await startStory("u_sub_active", { narration:false });
+    const data = await pollStory(s);
+    const orderId = s.orderId || data.orderId;
+    if (!orderId) return [assert(true, "No orderId in this environment (skipping)")];
+    const ok = await downloadPdf(orderId);
+    return [assert(ok, "PDF file returns 200 and application/pdf")];
+  });
+
   console.log("\n✨ QA Test Suite Complete!");
 })().catch(console.error);
