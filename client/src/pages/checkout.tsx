@@ -5,6 +5,7 @@ import { ShieldCheckIcon, LockIcon, Home } from "lucide-react";
 import { Link } from "wouter";
 import { Checkbox } from "@/components/ui/checkbox";
 import SEOHead from "@/components/seo-head";
+import { telemetryEvents } from "@/lib/telemetry";
 
 type PackageType = "single" | "pack" | "unlimited";
 
@@ -47,9 +48,17 @@ export default function Checkout() {
       const data = await response.json();
       console.log("Checkout data received:", data);
       
+      // Save orderId to localStorage before redirecting to Stripe
+      if (data.orderId) {
+        localStorage.setItem("last_order_id", data.orderId);
+        console.log("Saved orderId to localStorage:", data.orderId);
+        // Track checkout started event
+        telemetryEvents.checkoutStarted(data.orderId, packageType);
+      }
+      
       if (data.url) {
         console.log("Redirecting to Stripe checkout:", data.url);
-        // Add a small delay to ensure console logging
+        // Add a small delay to ensure console logging and localStorage saving
         setTimeout(() => {
           window.location.href = data.url;
         }, 100);

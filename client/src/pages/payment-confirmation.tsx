@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import { useLocation } from "wouter";
+import { telemetryEvents } from "@/lib/telemetry";
 
 export default function PaymentConfirmation() {
   const [, nav] = useLocation();
@@ -23,6 +24,9 @@ export default function PaymentConfirmation() {
     }
 
     if (orderId) {
+      // Track payment confirmation
+      telemetryEvents.checkoutCompleted(orderId, 0);
+      
       // small delay for UX (visible confirmation)
       const t = setTimeout(() => {
         nav(`/order/${orderId}/progress`, { replace: true });

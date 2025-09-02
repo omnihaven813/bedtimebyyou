@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useLocation } from "wouter";
+import { telemetryEvents } from "@/lib/telemetry";
 
 export default function OrderDownload() {
   const params = useParams<{ id: string }>();
@@ -23,10 +24,22 @@ export default function OrderDownload() {
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Your story is ready 🎉</h1>
 
-      {data.audioUrl && <audio controls src={data.audioUrl} />}
+      {data.audioUrl && (
+        <audio 
+          controls 
+          src={data.audioUrl} 
+          onPlay={() => telemetryEvents.audioPlayed(id)}
+        />
+      )}
 
       {data.pdfUrl && (
-        <a className="inline-block px-4 py-2 rounded bg-blue-600 text-white" href={data.pdfUrl} target="_blank" rel="noreferrer">
+        <a 
+          className="inline-block px-4 py-2 rounded bg-blue-600 text-white" 
+          href={data.pdfUrl} 
+          target="_blank" 
+          rel="noreferrer"
+          onClick={() => telemetryEvents.pdfDownloaded(id)}
+        >
           Open PDF
         </a>
       )}

@@ -84,19 +84,27 @@ router.post("/api/order/:id/retry", async (req, res) => {
       return res.status(400).json({ error: "Order is not in error state" });
     }
 
-    // Reset status to queued and clear error message
+    // Reset status to processing and clear error message
     await db.update(storyOrders)
       .set({ 
-        status: 'queued',
+        status: 'processing',
         errorMessage: null,
         updatedAt: new Date()
       })
       .where(eq(storyOrders.id, orderId));
 
-    // Re-enqueue the job (implementation would depend on your queue system)
-    // For now, just return success - actual re-queueing would happen in the queue processor
+    // Re-enqueue the job using BullMQ if available
+    try {
+      // Dynamically import the queue module to handle potential availability issues
+      const { storyQueue } = await import('../queues/storyQueue');
+      await storyQueue.add('create', { orderId }, { removeOnComplete: 100 });
+      console.log(`Order ${orderId} re-queued for processing`);
+    } catch (queueError) {
+      console.warn('Queue not available, marking order for manual processing:', queueError);
+      // Order is already in 'processing' status for manual retry
+    }
     
-    res.json({ success: true, message: "Order retry initiated" });
+    res.json({ ok: true, message: "Order retry initiated" });
   } catch (error) {
     console.error("Error retrying order:", error);
     res.status(500).json({ error: "Internal server error" });

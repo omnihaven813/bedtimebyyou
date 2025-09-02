@@ -1,0 +1,105 @@
+1) Make sure orderId survives the Stripe hop
+A) Save it before redirecting to Stripe (client)
+
+Add this one-liner where you kick off checkout (right before you send the user to Stripe):
+
+localStorage.setItem("last_order_id", orderId);
+
+B) Put it in Stripe metadata (server)
+
+When you create the Checkout Session, include metadata.orderId (and optionally client_reference_id):
+
+// server/routes/checkout.ts (or wherever you create sessions)
+const session = await stripe.checkout.sessions.create({
+  mode: "payment", // or "subscription"
+  line_items: [/* ... */],
+  success_url: `${process.env.PUBLIC_URL}/payment-confirmation?orderId={CHECKOUT_SESSION:CLIENT_REFERENCE_ID}`,
+  cancel_url: `${process.env.PUBLIC_URL}/cart`,
+  client_reference_id: orderId,                // <-- helpful for success_url token replacement
+  metadata: { orderId },                       // <-- your webhook reads this
+});
+
+
+Your webhook already reads metadata.orderId || client_reference_id — this just guarantees it’s there.
+
+2) Payment confirmation redirect (sanity)
+
+You already implemented:
+
+read ?orderId= or localStorage.last_order_id
+
+nav(/order/{orderId}/progress)
+
+Just confirm the param name in your success URL matches the code (orderId). If not, align both.
+
+3) Tiny end-to-end test (no UI required)
+
+A) Webhook + queue
+
+stripe listen --forward-to https://YOUR_DEPLOYMENT_DOMAIN/api/stripe/webhook
+stripe trigger checkout.session.completed
+
+
+Expect: 200; logs show orderId marked paid and queued.
+
+B) Polling + handoff
+
+Open: https://YOUR_DEPLOYMENT_DOMAIN/order/<TEST_ORDER_ID>/progress
+
+Watch it step to ready, then auto-route to /download
+
+C) ElevenLabs
+
+Temporarily enable dev routes in staging (ENABLE_DEV_ROUTES=true) and hit:
+
+/dev/voices (see IDs)
+
+/dev/tts-check (gets MP3)
+
+Then turn them back off in prod.
+
+4) Two nice-to-haves (copy/paste)
+A) Retry failed orders (1-click)
+// server/routes/orders.ts (add endpoint)
+router.post("/api/order/:id/retry", async (req, res) => {
+  const { id } = req.params;
+  const order = await getOrder(id);
+  if (!order) return res.status(404).json({ error: "Order not found" });
+  if (order.status !== "error") return res.status(400).json({ error: "Order is not in error state" });
+  await storyQueue.add("create", { orderId: id }, { removeOnComplete: 100 });
+  await setOrderStatus(id, "processing");
+  res.json({ ok: true });
+});
+
+B) Minimal event logging (client)
+// client/src/lib/telemetry.ts
+export function track(event: string, props: Record<string, any> = {}) {
+  // no-op unless GA/META present
+  if (import.meta.env.VITE_GA4_ID && window.gtag) window.gtag("event", event, props);
+}
+
+
+Use it:
+
+track("order_status", { orderId, status: data.status });
+
+5) Go-live mini-runbook (fast)
+
+Replit → Deployment has domain attached (not workspace), PORT=5000, NODE_ENV=production.
+
+Secrets on Deployment (not workspace):
+SESSION_SECRET, DATABASE_URL, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, OPENAI_API_KEY, ELEVENLABS_API_KEY, ELEVENLABS_DEFAULT_VOICE_ID (optional)
+
+robots/sitemap resolve to bedtimebyyou.com (quickly hit /robots.txt & /sitemap.xml).
+
+Smoke script (yours) returns 200s.
+
+(Optional) Min instances = 1 to keep it warm.
+
+6) If anything’s weird
+
+Webhook 400? Check raw-body order and STRIPE_WEBHOOK_SECRET.
+
+No redirect to progress? Confirm payment confirmation page reads ?orderId= and localStorage fallback exists; make sure success URL uses the same param name.
+
+Polling stalls at “processing”? Open your worker logs; verify queue is consuming and order status transitions.

@@ -985,8 +985,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         sessionConfig.allow_promotion_codes = true;
       }
 
-      const session = await stripe.checkout.sessions.create(sessionConfig);
-
       // Calculate total amount for storage
       let totalAmount = 0;
       if (packageType === 'single') totalAmount = 700;
@@ -996,9 +994,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (hasExtraImages && packageType !== 'unlimited') totalAmount += 199;
       if (hasVoiceCloning) totalAmount += 499;
 
-      // Store order in our system
-      await storage.createStoryOrder({
-        stripeSessionId: session.id,
+      // Store order in our system first to get orderId (temporarily with placeholder session ID)
+      const newOrder = await storage.createStoryOrder({
+        stripeSessionId: 'pending_' + Date.now(), // Temporary ID, will be updated
         childName: "", // Will be filled after form submission
         age: 0,
         interests: "",
@@ -1011,7 +1009,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         totalAmount,
       });
 
-      res.json({ sessionId: session.id, url: session.url });
+      // Update session config with orderId in metadata and client_reference_id
+      sessionConfig.metadata.orderId = newOrder.id;
+      sessionConfig.client_reference_id = newOrder.id;
+      
+      // Update success URL to include orderId
+      sessionConfig.success_url = `${BASE_URL}/payment-confirmation?orderId=${newOrder.id}`;
+
+      // Now create the session with the updated config
+      const session = await stripe.checkout.sessions.create(sessionConfig);
+
+      // Update the order with the correct session ID
+      await storage.updateStoryOrder(newOrder.id, { stripeSessionId: session.id });
+
+      res.json({ sessionId: session.id, url: session.url, orderId: newOrder.id });
     } catch (error: any) {
       console.error('Error creating checkout session:', error);
       res.status(500).json({ message: "Error creating checkout session: " + error.message });
