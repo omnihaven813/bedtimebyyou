@@ -65,7 +65,7 @@ export default function PaymentConfirmation() {
     if (orderStatus?.status === 'paid' && orderStatus.orderId) {
       // Give user a moment to see the success message
       setTimeout(() => {
-        setLocation(`/story-form?order_id=${orderStatus.orderId}`);
+        setLocation(`/order/${orderStatus.orderId}/progress`);
       }, 2000);
     }
   }, [orderStatus, setLocation]);
