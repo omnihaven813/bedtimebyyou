@@ -1,6 +1,10 @@
 import express, { type Request, Response, NextFunction } from "express";
 import session from "express-session";
 import cookieParser from "cookie-parser";
+import helmet from "helmet";
+import compression from "compression";
+import rateLimit from "express-rate-limit";
+import pgSession from "connect-pg-simple";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { initEmail } from "../lib/email";
@@ -8,7 +12,9 @@ import stripe from "../lib/stripe";
 import type Stripe from 'stripe';
 import { startWorkers } from "./worker";
 import { stripeWebhook } from "./stripeWebhook";
-import MemoryStore from "memorystore";
+import { db, pool } from "./db";
+import healthRouter from "./routes/health";
+import stripeWebhookRouter from "./routes/stripeWebhook";
 
 // Startup sanity check for Stripe configuration
 if (!process.env.STRIPE_SECRET_KEY?.startsWith("sk_")) {
@@ -30,7 +36,21 @@ const app = express();
 // Trust proxy for secure cookies behind reverse proxy
 app.set("trust proxy", 1);
 
-// Mount Stripe webhook BEFORE express.json() for raw body access
+// Security and performance middleware
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(compression());
+
+// Rate limiting for API routes
+const apiLimiter = rateLimit({ 
+  windowMs: 60_000, 
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use("/api", apiLimiter);
+
+// Mount Stripe webhook BEFORE express.json() for raw body access  
+app.use("/api/stripe/webhook", express.raw({ type: "application/json" }));
 app.use(stripeWebhook);
 
 // Debug endpoint for webhook configuration
@@ -44,25 +64,25 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 
-// Configure memory session store with TTL (better than default MemoryStore)
-const memorySessionStore = MemoryStore(session);
+// Production-safe PostgreSQL session store
+const PgSession = pgSession(session);
 
-// Session configuration with secure cookies and improved memory store
+// Session configuration with PostgreSQL store and secure cookies
 app.use(session({
   name: "sess",
-  secret: process.env.SESSION_SECRET || 'bedtime-by-you-secret-key-development',
+  secret: process.env.SESSION_SECRET || "change-me-in-env",
   resave: false,
-  saveUninitialized: true, // Save uninitialized sessions to persist customer ID
-  store: new memorySessionStore({
-    checkPeriod: 86400000, // Cleanup expired sessions every 24 hours
-    ttl: 1000 * 60 * 60 * 24 * 30, // 30 days TTL
+  saveUninitialized: false,
+  store: new PgSession({
+    pool,
+    tableName: "user_sessions",
+    createTableIfMissing: true
   }),
   cookie: {
-    secure: process.env.NODE_ENV === 'production', // Only secure in production
+    secure: process.env.NODE_ENV === "production",
     httpOnly: true,
     sameSite: "lax",
-    path: "/",
-    maxAge: 1000 * 60 * 60 * 24 * 30 // 30 days
+    maxAge: 1000 * 60 * 60 * 24 * 30
   }
 }));
 
@@ -115,6 +135,10 @@ app.use((req, res, next) => {
   
   // Initialize email service
   initEmail();
+  
+  // Add health routes
+  app.use(healthRouter);
+  app.use(stripeWebhookRouter);
   
   const server = await registerRoutes(app);
 

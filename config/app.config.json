@@ -1,0 +1,20 @@
+{
+  "brand": "Bedtime by You",
+  "illustrations": { "free": 1, "paid": 5 },
+  "narration": {
+    "enabled": true,
+    "provider": "elevenlabs",
+    "default_model": "eleven_multilingual_v2",
+    "default_voice_id": "REPLACE_WITH_DEFAULT_VOICE_ID",
+    "stability": 0.45,
+    "similarityBoost": 0.75,
+    "style": 0.25
+  },
+  "stripePrices": {
+    "SUB_MONTHLY": "price_replace_me",
+    "SINGLE_STORY": "price_1S0lwMPrRLuLK9cYGeOEyANZ",
+    "THREE_PACK": "price_1S0mPOPrRLuLK9cYPeToSC4k",
+    "ADDON_IMAGES": "price_replace_me",
+    "ADDON_VOICE": "price_replace_me"
+  }
+}

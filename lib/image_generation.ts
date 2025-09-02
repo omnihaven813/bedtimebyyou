@@ -24,12 +24,14 @@ export interface ImageConfig {
 }
 
 // Default image counts
+import { appConfig } from "../server/lib/config";
+
 export const IMAGE_CONFIG: ImageConfig = {
-  sample: 1,
-  oneoff: 5,
-  pack: 5,
+  sample: appConfig.illustrations.free,
+  oneoff: appConfig.illustrations.paid,
+  pack: appConfig.illustrations.paid,
   subscription_default: 2,
-  subscription_milestone: 5,
+  subscription_milestone: appConfig.illustrations.paid,
   subscription_milestone_days: [7, 14, 21, 30]
 };
 

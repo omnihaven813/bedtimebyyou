@@ -1,0 +1,426 @@
+You are an expert full-stack engineer + DevOps. Apply the idempotent plan below to this repository. If a file/path doesn’t exist, create it. If similar code exists, normalize it to these standards. Format code. Make atomic commits. At the end, print a Change Report (all files touched + any TODOs or missing envs) and run the smoke checks described.
+
+Repo assumptions: Node/Express API in server/, React/Vite client in client/, Stripe Checkout, Bull/BullMQ queues (or similar), ElevenLabs for TTS, Replit deployments.
+
+0) Create a working branch
+
+Create branch: wizzy-stabilize-ship
+
+Work only on this branch.
+
+1) Single source of truth to stop “agent regressions”
+
+Create: config/app.config.json
+
+{
+  "brand": "Bedtime by You",
+  "illustrations": { "free": 1, "paid": 5 },
+  "narration": {
+    "enabled": true,
+    "provider": "elevenlabs",
+    "default_model": "eleven_multilingual_v2",
+    "default_voice_id": "REPLACE_WITH_DEFAULT_VOICE_ID",
+    "stability": 0.45,
+    "similarityBoost": 0.75,
+    "style": 0.25
+  },
+  "stripePrices": {
+    "SUB_MONTHLY": "price_replace_me",
+    "SINGLE_STORY": "price_replace_me",
+    "THREE_PACK": "price_replace_me",
+    "ADDON_IMAGES": "price_replace_me",
+    "ADDON_VOICE": "price_replace_me"
+  }
+}
+
+
+Create: server/lib/config.ts
+
+import fs from "node:fs";
+import path from "node:path";
+const p = path.join(process.cwd(), "config", "app.config.json");
+export const appConfig = JSON.parse(fs.readFileSync(p, "utf8"));
+export type AppConfig = typeof appConfig;
+
+
+Action: Search the codebase for hardcoded constants (illustration counts, Stripe price IDs, narration flags, etc.). Replace with reads from appConfig. This prevents “revert to old values”.
+
+2) Security & performance baseline
+
+Install (if needed):
+
+npm i helmet compression express-rate-limit
+
+
+Edit: server/index.ts (or main Express file). Add before routes:
+
+import helmet from "helmet";
+import compression from "compression";
+import rateLimit from "express-rate-limit";
+
+app.set("trust proxy", 1);
+
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(compression());
+
+const apiLimiter = rateLimit({ windowMs: 60_000, max: 120 });
+app.use("/api", apiLimiter);
+
+
+Serve static assets (wherever configured) with long cache for hashed files.
+
+3) Production-safe sessions (no memory store)
+
+Install (if needed):
+
+npm i connect-pg-simple
+
+
+Edit: server/index.ts session block → use Postgres:
+
+import session from "express-session";
+import pgSession from "connect-pg-simple";
+import { pool } from "./db"; // ensure you have a pg Pool using process.env.DATABASE_URL
+
+const PgSession = pgSession(session);
+
+app.use(session({
+  name: "sess",
+  secret: process.env.SESSION_SECRET || "change-me-in-env",
+  resave: false,
+  saveUninitialized: false,
+  store: new PgSession({
+    pool,
+    tableName: "user_sessions",
+    createTableIfMissing: true
+  }),
+  cookie: {
+    secure: process.env.NODE_ENV === "production",
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge: 1000 * 60 * 60 * 24 * 30
+  }
+}));
+
+
+Remove any memorystore usage.
+
+4) Stripe: unify API version + robust webhooks
+
+Create / normalize: server/lib/stripe.ts
+
+import Stripe from "stripe";
+if (!process.env.STRIPE_SECRET_KEY) { throw new Error("STRIPE_SECRET_KEY missing"); }
+export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2024-06-20" });
+
+
+Webhook route (create if missing): server/routes/stripeWebhook.ts
+
+import express from "express";
+import { stripe } from "../lib/stripe";
+const router = express.Router();
+
+router.post("/api/stripe/webhook", (req, res) => {
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  const sig = req.headers["stripe-signature"] as string;
+  if (!secret) return res.status(500).send("Webhook secret not set");
+  let event;
+  try { event = stripe.webhooks.constructEvent(req.body, sig, secret); }
+  catch (err: any) { return res.status(400).send(`Webhook Error: ${err.message}`); }
+
+  switch (event.type) {
+    case "checkout.session.completed":
+      // TODO: mark order paid, enqueue story+narration job(s)
+      break;
+    case "customer.subscription.updated":
+    case "customer.subscription.deleted":
+      // TODO: sync subscription state
+      break;
+  }
+  res.json({ received: true });
+});
+
+export default router;
+
+
+Raw body order in server/index.ts:
+
+import stripeWebhookRouter from "./routes/stripeWebhook";
+app.use("/api/stripe/webhook", express.raw({ type: "application/json" })); // BEFORE json/urlencoded
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(stripeWebhookRouter);
+
+
+Action: Search repo for any other new Stripe(..., { apiVersion }) and set all to "2024-06-20".
+
+5) ElevenLabs: proper TTS, SSML, voice cloning
+
+Install (if needed):
+
+npm i axios
+
+
+Create: server/lib/eleven.ts
+
+import axios from "axios";
+import { appConfig } from "../lib/config";
+
+const ELEVEN_API = "https://api.elevenlabs.io/v1";
+
+function headers() {
+  const key = process.env.ELEVENLABS_API_KEY;
+  if (!key) throw new Error("ELEVENLABS_API_KEY missing");
+  return { "xi-api-key": key, "Content-Type": "application/json" };
+}
+
+type TTSOptions = {
+  text: string; voiceId?: string; modelId?: string;
+  stability?: number; similarityBoost?: number; style?: number;
+  useSSML?: boolean;
+};
+
+export async function synthesizeTTS(opts: TTSOptions): Promise<Buffer> {
+  const voiceId = opts.voiceId || appConfig.narration.default_voice_id || process.env.ELEVENLABS_DEFAULT_VOICE_ID;
+  const modelId = opts.modelId || appConfig.narration.default_model;
+
+  const body: any = {
+    model_id: modelId,
+    text: opts.text,
+    voice_settings: {
+      stability: opts.stability ?? appConfig.narration.stability,
+      similarity_boost: opts.similarityBoost ?? appConfig.narration.similarityBoost,
+      style: opts.style ?? appConfig.narration.style
+    }
+  };
+
+  if (opts.useSSML) {
+    body.input_text_format = "ssml";
+    body.apply_text_normalization = "none";
+  }
+
+  const url = `${ELEVEN_API}/text-to-speech/${voiceId}/stream`;
+  const res = await axios.post(url, body, { headers: headers(), responseType: "arraybuffer" });
+  return Buffer.from(res.data);
+}
+
+
+Create: server/services/narration.ts
+
+import { synthesizeTTS } from "../lib/eleven";
+import { appConfig } from "../lib/config";
+
+export async function narrateStory({ storyText, ssml, voiceId }:
+  { storyText?: string; ssml?: string; voiceId?: string; }) {
+  if (!appConfig.narration.enabled) return null;
+  const text = ssml || storyText || "";
+  const useSSML = Boolean(ssml);
+  const data = await synthesizeTTS({ text, voiceId, useSSML });
+  return { mime: "audio/mpeg", data };
+}
+
+
+Gating: Only call narrateStory if user bought voice add-on or narration is included in plan. If user has a cloned-voice voiceId, pass it in.
+
+Optional helper for SSML: add a tiny utility to wrap paragraphs with <speak>, <emphasis>, etc., if your story generator already emits SSML cues.
+
+6) Fix “no story created” race (queues + polling)
+
+Pattern: When user checks out / requests a story:
+
+Create order → enqueue job(s) (storyQueue).
+
+Return immediately with {orderId, jobId}.
+
+Client polls /api/order/:id until { storyJson, illustrations[], audioUrl } exist.
+
+Server:
+
+// server/routes/story.ts
+import { Queue, QueueEvents } from "bullmq";
+const storyQueue = new Queue("story");
+
+router.post("/api/story/create", async (req, res) => {
+  const { orderId, options } = req.body;
+  const job = await storyQueue.add("create", { orderId, options }, { removeOnComplete: 100 });
+  return res.json({ orderId, jobId: job.id, status: "queued" });
+});
+
+router.get("/api/order/:id", async (req, res) => {
+  // TODO: return current order state, including storyJson, illustration URLs, audio URL, and a status field
+});
+
+
+Client: Display progress; poll /api/order/:id every 2–3s until status: "ready".
+
+Remove any “sample fallback” unless truly needed.
+
+7) SEO, sitemap, robots, canonical, structured data
+
+Replace: client/public/robots.txt
+
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /checkout/
+Disallow: /story-form/
+Disallow: /download/
+
+Sitemap: https://bedtimebyyou.com/sitemap.xml
+
+
+Replace: client/public/sitemap.xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://bedtimebyyou.com/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://bedtimebyyou.com/voice-cloning</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://bedtimebyyou.com/free-trial</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://bedtimebyyou.com/collections</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+</urlset>
+
+
+SEO Head component (create/extend): client/src/components/SEOHead.tsx
+
+export default function SEOHead({ title, description, canonical, jsonLd }:{
+  title: string; description?: string; canonical?: string; jsonLd?: object;
+}) {
+  return (
+    <>
+      <title>{title}</title>
+      {description && <meta name="description" content={description} />}
+      {canonical && <link rel="canonical" href={canonical} />}
+      {jsonLd && <script type="application/ld+json">{JSON.stringify(jsonLd)}</script>}
+    </>
+  );
+}
+
+
+Use canonical per page. Add basic Organization JSON-LD on Home.
+
+8) Analytics (optional but recommended)
+
+Initialize only if envs exist:
+
+VITE_GA4_ID → GA4
+
+VITE_META_PIXEL_ID → Meta Pixel
+
+Ensure you don’t inject twice and respect Do-Not-Track if required.
+
+9) Health routes + local health script
+
+Create route: server/routes/health.ts
+
+import express from "express";
+const router = express.Router();
+router.get("/api/health", (_req, res) => res.json({ ok: true, ts: Date.now() }));
+router.get("/healthz", (_req, res) => res.status(200).send("ok"));
+export default router;
+
+
+Mount it in server/index.ts after parsers:
+
+import healthRouter from "./routes/health";
+app.use(healthRouter);
+
+
+Create script: scripts/healthcheck.mjs
+
+import http from "node:http"; import { once } from "node:events";
+const CHECKS=[{n:"Home",p:"/"},{n:"API health",p:"/api/health"}];
+async function ping(path){const port=process.env.PORT||5000;
+  const req=http.request({hostname:"127.0.0.1",port,path,method:"GET"}); req.end();
+  const [res]=await once(req,"response"); return res.statusCode;
+}
+(async()=>{for(const c of CHECKS){try{const s=await ping(c.p);console.log(`• ${c.n}: ${s}`);}catch(e){console.log(`• ${c.n}: ❌ ${e.message}`);}}})();
+
+10) Conversion & “wow” upgrades (shippable now)
+
+Hero: One primary CTA “Create your child’s story”, secondary “Try a free sample”.
+
+Progress UI: Show steps (Story → Illustrations → Narration → Download) from the start; update as jobs finish.
+
+Trust: On trial page, embed:
+
+A 20–30s audio sample from ElevenLabs default voice (no login needed).
+
+A PDF preview of a sample 2-page spread.
+
+Post-checkout: Referral nudges (share link with discount), and email “Your story is cooking” with live status URL.
+
+Pricing: Keep layout; A/B only the copy (“Unlimited bedtime adventures” vs “A new adventure every night.”).
+
+Account stickiness: Add Library page to access old stories, re-download audio/PDF, and “remix” a past story.
+
+(Implement these using existing components if present; otherwise create minimal versions.)
+
+11) Replit deploy mapping (fix “site not active”)
+
+Output these operator steps for the human to do on Replit:
+
+Create/Update Deployment → Autoscale: Build npm run build, Run npm run start (port 5000).
+
+Attach bedtimebyyou.com to the Deployment (not the workspace).
+
+Set Min instances = 1 if you want it always warm.
+
+Verify Deployment URL works, then verify the custom domain.
+
+12) Required environment variables (document)
+
+Add to .env (values provided by operator):
+
+NODE_ENV=production
+PORT=5000
+SESSION_SECRET=REPLACE_ME
+DATABASE_URL=REPLACE_ME
+
+STRIPE_SECRET_KEY=REPLACE_ME
+STRIPE_WEBHOOK_SECRET=REPLACE_ME
+
+OPENAI_API_KEY=REPLACE_ME
+
+# ElevenLabs
+ELEVENLABS_API_KEY=REPLACE_ME
+ELEVENLABS_DEFAULT_VOICE_ID=REPLACE_ME
+
+# Optional
+REDIS_URL=
+VITE_GA4_ID=
+VITE_META_PIXEL_ID=
+
+13) Smoke tests (agent must run locally)
+
+node scripts/healthcheck.mjs → Expect • Home: 200, • API health: 200
+
+Stripe webhook signature test with test payload & STRIPE_WEBHOOK_SECRET → Expect 200
+
+Story flow:
+
+Call POST /api/story/create with a dummy orderId → Expect {status:"queued"}
+
+Poll /api/order/:id until status:"ready" and fields present.
+
+Narration: call narrateStory on a small sample with and without SSML → Confirm MP3 bytes returned, store file, and link from order.
+
+14) Final Change Report (print this)
+
+After applying everything, print:
+
+✅ Files created/modified (full paths)
+
+✅ Any constants migrated to app.config.json
+
+✅ Confirm Stripe API version unification
+
+✅ Confirm raw webhook body order is correct
+
+✅ ElevenLabs test: bytes length of generated MP3, and where it’s saved
+
+✅ Missing envs / TODOs for the operator
+
+✅ Short “How to deploy on Replit” checklist
+
+END OF AGENT INSTRUCTIONS
