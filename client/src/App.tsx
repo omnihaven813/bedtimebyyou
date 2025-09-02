@@ -37,6 +37,7 @@ import AdminImagePrompt from "@/pages/admin/image-prompt";
 import AdminCosts from "@/pages/admin/costs";
 import CreateStoryOnetime from "@/pages/create-story-onetime";
 import Library from "@/pages/library";
+import OrderDownload from "@/pages/OrderDownload";
 import ProgressStepper from "@/components/progress-stepper";
 import Navigation from "@/components/navigation";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -84,6 +85,7 @@ function Router() {
           <Route path="/admin/avatar-ab" component={AdminAvatarAB} />
           <Route path="/admin/image-prompt" component={AdminImagePrompt} />
           <Route path="/admin/costs" component={AdminCosts} />
+          <Route path="/order/:id/download" component={OrderDownload} />
           <Route path="/terms" component={TermsOfService} />
           <Route path="/privacy" component={PrivacyPolicy} />
           <Route path="/success" component={Success} />
