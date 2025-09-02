@@ -5,15 +5,14 @@ import { useLocation } from "wouter";
 const steps = ["queued","processing","illustrating","narrating","ready"] as const;
 
 export default function OrderProgress({ orderId }: { orderId: string }) {
-  const [, setLocation] = useLocation();
+  const [, nav] = useLocation();
   const { data, loading, err } = useOrderPoll(orderId, 2500);
 
   useEffect(() => {
     if (data?.status === "ready") {
-      // route to a download/view page (adjust route to your app)
-      setLocation(`/order/${orderId}/download`);
+      nav(`/order/${orderId}/download`, { replace: true });
     }
-  }, [data?.status, setLocation, orderId]);
+  }, [data?.status, nav, orderId]);
 
   if (loading) return <p>Loading…</p>;
   if (err) return <p className="text-red-500">Error: {err}</p>;
@@ -24,9 +23,14 @@ export default function OrderProgress({ orderId }: { orderId: string }) {
       <h2 className="text-xl font-semibold">Building your story…</h2>
       <ol className="space-y-2">
         {steps.map((s) => {
-          const active = s === data.status || (s !== "ready" && steps.indexOf(s) < steps.indexOf(data.status as any));
+          const active =
+            s === (data.status as any) ||
+            (s !== "ready" && steps.indexOf(s) < steps.indexOf(data.status as any));
           return (
-            <li key={s} className={`p-2 rounded border ${active ? "border-green-500" : "border-gray-300"}`}>
+            <li
+              key={s}
+              className={`p-2 rounded border ${active ? "border-green-500" : "border-gray-300"}`}
+            >
               <strong className="capitalize">{s}</strong>
               {s === data.status ? " — in progress" : active ? " — done" : ""}
             </li>

@@ -1,0 +1,271 @@
+AGENT PROMPT — “Front-End Fixes + Wouter Routing + Success Redirect”
+
+You are an expert React + Vite + wouter engineer. Apply the following edits atomically. If files don’t exist, create them. If similar code exists, normalize to this version. Format on save. At the end, print a Change Report (files touched + TODOs).
+
+0) Assumptions
+
+Client lives in client/
+
+Router is wouter
+
+Back end already exposes:
+
+GET /api/order/:id with status and assets
+
+Stripe webhook enqueues the story job
+
+After checkout, we can access orderId (from metadata, URL param, or response)
+
+1) Fix OrderProgress (typos + behavior)
+
+Create/replace: client/src/components/OrderProgress.tsx
+
+import React, { useEffect } from "react";
+import { useOrderPoll } from "../hooks/useOrderPoll";
+import { useLocation } from "wouter";
+
+const steps = ["queued","processing","illustrating","narrating","ready"] as const;
+
+export default function OrderProgress({ orderId }: { orderId: string }) {
+  const [, nav] = useLocation();
+  const { data, loading, err } = useOrderPoll(orderId, 2500);
+
+  useEffect(() => {
+    if (data?.status === "ready") {
+      nav(`/order/${orderId}/download`, { replace: true });
+    }
+  }, [data?.status, nav, orderId]);
+
+  if (loading) return <p>Loading…</p>;
+  if (err) return <p className="text-red-500">Error: {err}</p>;
+  if (!data) return <p>Not found.</p>;
+
+  return (
+    <div className="space-y-3">
+      <h2 className="text-xl font-semibold">Building your story…</h2>
+      <ol className="space-y-2">
+        {steps.map((s) => {
+          const active =
+            s === (data.status as any) ||
+            (s !== "ready" && steps.indexOf(s) < steps.indexOf(data.status as any));
+          return (
+            <li
+              key={s}
+              className={`p-2 rounded border ${active ? "border-green-500" : "border-gray-300"}`}
+            >
+              <strong className="capitalize">{s}</strong>
+              {s === data.status ? " — in progress" : active ? " — done" : ""}
+            </li>
+          );
+        })}
+      </ol>
+
+      {data.status === "error" && (
+        <div className="text-red-600">
+          We hit a snag: {data.error_message || "Unknown error"}
+        </div>
+      )}
+    </div>
+  );
+}
+
+2) Fix OrderDownload (template literal)
+
+Create/replace: client/src/pages/OrderDownload.tsx
+
+import React, { useEffect, useState } from "react";
+import { useParams, useLocation } from "wouter";
+
+export default function OrderDownload() {
+  const params = useParams<{ id: string }>();
+  const id = params?.id || "";
+  const [location] = useLocation() as any; // not used, but keep for parity
+  const [data, setData] = useState<any>(history?.state?.usr?.order || null);
+
+  useEffect(() => {
+    if (!data && id) {
+      fetch(`/api/order/${id}`)
+        .then((r) => r.json())
+        .then(setData)
+        .catch(() => {});
+    }
+  }, [id, data]);
+
+  if (!data) return <p>Loading…</p>;
+  if (data.status !== "ready") return <p>Still preparing your story…</p>;
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold">Your story is ready 🎉</h1>
+
+      {data.audioUrl && <audio controls src={data.audioUrl} />}
+
+      {data.pdfUrl && (
+        <a className="inline-block px-4 py-2 rounded bg-blue-600 text-white" href={data.pdfUrl} target="_blank" rel="noreferrer">
+          Open PDF
+        </a>
+      )}
+
+      <details>
+        <summary className="cursor-pointer">View story JSON</summary>
+        <pre className="bg-gray-50 p-4 rounded overflow-auto">
+          {JSON.stringify(data.storyJson, null, 2)}
+        </pre>
+      </details>
+    </div>
+  );
+}
+
+3) Polling Hook (if missing)
+
+Create (only if not present): client/src/hooks/useOrderPoll.ts
+
+import { useEffect, useRef, useState } from "react";
+
+type OrderData = {
+  status: "queued"|"processing"|"illustrating"|"narrating"|"ready"|"error";
+  storyJson?: any;
+  illustrations?: string[];
+  audioUrl?: string;
+  pdfUrl?: string;
+  error_message?: string;
+};
+
+export function useOrderPoll(orderId: string, intervalMs = 2500) {
+  const [data, setData] = useState<OrderData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
+  const timer = useRef<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function tick() {
+      try {
+        const res = await fetch(`/api/order/${orderId}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        if (!cancelled) {
+          setData(json);
+          setErr(null);
+          setLoading(false);
+          if (json.status === "ready" || json.status === "error") {
+            if (timer.current) window.clearInterval(timer.current);
+            timer.current = null;
+          }
+        }
+      } catch (e: any) {
+        if (!cancelled) {
+          setErr(e.message);
+          setLoading(false);
+        }
+      }
+    }
+
+    tick();
+    timer.current = window.setInterval(tick, intervalMs) as any;
+
+    return () => {
+      cancelled = true;
+      if (timer.current) window.clearInterval(timer.current);
+      timer.current = null;
+    };
+  }, [orderId, intervalMs]);
+
+  return { data, loading, err };
+}
+
+4) Wouter routes (no react-router)
+
+Create/replace: client/src/AppRoutes.tsx (or integrate into your main App)
+
+import React from "react";
+import { Route, Switch } from "wouter";
+import OrderProgress from "./components/OrderProgress";
+import OrderDownload from "./pages/OrderDownload";
+
+export default function AppRoutes() {
+  return (
+    <Switch>
+      <Route path="/order/:id/progress">
+        {({ id }) => <OrderProgress orderId={id} />}
+      </Route>
+
+      <Route path="/order/:id/download" component={OrderDownload} />
+
+      {/* keep your other routes below */}
+      {/* <Route path="/" component={Home} /> */}
+    </Switch>
+  );
+}
+
+
+Ensure your main App.tsx (or root) renders <AppRoutes /> somewhere after your layout/shell.
+
+5) Redirect from payment success → progress
+
+Update your payment success/confirmation page to route to progress with the right orderId.
+
+Patch (example): client/src/pages/payment-confirmation.tsx
+
+import React, { useEffect } from "react";
+import { useLocation } from "wouter";
+
+export default function PaymentConfirmation() {
+  const [, nav] = useLocation();
+
+  useEffect(() => {
+    // Acquire orderId from one of the following:
+    // 1) URL param e.g., /payment/confirm/:orderId
+    // 2) Query string ?orderId=...
+    // 3) Stripe session metadata in local storage set earlier
+    let orderId = "";
+
+    // Example: get from query string
+    try {
+      const q = new URLSearchParams(window.location.search);
+      orderId = q.get("orderId") || "";
+    } catch {}
+
+    // Fallback: localStorage (if you saved it before redirecting to Stripe)
+    if (!orderId) {
+      orderId = localStorage.getItem("last_order_id") || "";
+    }
+
+    if (orderId) {
+      // small delay for UX (visible confirmation)
+      const t = setTimeout(() => {
+        nav(`/order/${orderId}/progress`, { replace: true });
+      }, 1500);
+      return () => clearTimeout(t);
+    }
+  }, [nav]);
+
+  return (
+    <div className="space-y-2">
+      <h1 className="text-2xl font-semibold">Payment received ✔</h1>
+      <p>We’re getting your story ready… you’ll be redirected shortly.</p>
+    </div>
+  );
+}
+
+
+If your app already has a specific place where orderId lives, adapt the retrieval logic above. The route+navigation call stays the same.
+
+6) Minimal CSS safety (optional)
+
+If you don’t have utility classes, the components still render fine; styling is optional. Keep as-is.
+
+7) Change Report (print)
+
+After applying, print:
+
+Files created/modified (full paths)
+
+Whether OrderProgress and OrderDownload compiled successfully
+
+Where payment-confirmation.tsx redirects from (query/localStorage/param)
+
+Any TODOs (e.g., “confirm we store last_order_id pre-Stripe”)
+
+END OF PROMPT

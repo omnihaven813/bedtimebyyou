@@ -6,6 +6,7 @@ type OrderData = {
   storyJson?: any;
   illustrations?: string[];
   audioUrl?: string;
+  pdfUrl?: string;
   error_message?: string;
 };
 

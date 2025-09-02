@@ -2,15 +2,19 @@ import React, { useEffect, useState } from "react";
 import { useParams, useLocation } from "wouter";
 
 export default function OrderDownload() {
-  const { id } = useParams<{ id: string }>();
-  const [location] = useLocation();
-  const [data, setData] = useState<any>(null);
+  const params = useParams<{ id: string }>();
+  const id = params?.id || "";
+  const [location] = useLocation() as any; // not used, but keep for parity
+  const [data, setData] = useState<any>(history?.state?.usr?.order || null);
 
   useEffect(() => {
-    if (id) {
-      fetch(`/api/order/${id}`).then(r => r.json()).then(setData).catch(()=>{});
+    if (!data && id) {
+      fetch(`/api/order/${id}`)
+        .then((r) => r.json())
+        .then(setData)
+        .catch(() => {});
     }
-  }, [id]);
+  }, [id, data]);
 
   if (!data) return <p>Loading…</p>;
   if (data.status !== "ready") return <p>Still preparing your story…</p>;
@@ -18,15 +22,21 @@ export default function OrderDownload() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Your story is ready 🎉</h1>
-      {data.audioUrl && (
-        <audio controls src={data.audioUrl} />
-      )}
-      {/* Optional: link to PDF/story viewer */}
+
+      {data.audioUrl && <audio controls src={data.audioUrl} />}
+
       {data.pdfUrl && (
-        <a className="btn" href={data.pdfUrl} target="_blank" rel="noreferrer">Open PDF</a>
+        <a className="inline-block px-4 py-2 rounded bg-blue-600 text-white" href={data.pdfUrl} target="_blank" rel="noreferrer">
+          Open PDF
+        </a>
       )}
-      {/* Example: download JSON or show preview */}
-      <pre className="bg-gray-50 p-4 rounded overflow-auto">{JSON.stringify(data.storyJson, null, 2)}</pre>
+
+      <details>
+        <summary className="cursor-pointer">View story JSON</summary>
+        <pre className="bg-gray-50 p-4 rounded overflow-auto">
+          {JSON.stringify(data.storyJson, null, 2)}
+        </pre>
+      </details>
     </div>
   );
 }
