@@ -148,15 +148,47 @@ app.use((req, res, next) => {
   app.get("/dev/tts-check", async (_req, res) => {
     try {
       const { narrateStory } = await import("./services/narration");
+      const { listVoices } = await import("./lib/eleven");
+      
+      // First check if we can list voices (API key validation)
+      const voices = await listVoices();
+      console.log(`Found ${voices.length} ElevenLabs voices`);
+      
+      // Use first available voice as fallback
+      const fallbackVoiceId = voices[0]?.voice_id;
+      if (!fallbackVoiceId) {
+        throw new Error("No voices available in ElevenLabs account");
+      }
+      
       const ssml = `<speak>
         <p><emphasis level="moderate">Tonight</emphasis>, a tiny hero tiptoed into the moonlight.</p>
         <p><break time="400ms"/>They whispered, <prosody rate="90%">we've got this.</prosody></p>
       </speak>`;
-      const out = await narrateStory({ ssml });
+      
+      const out = await narrateStory({ ssml, voiceId: fallbackVoiceId });
       res.setHeader("Content-Type", out?.mime || "audio/mpeg");
       return res.send(out?.data || Buffer.alloc(0));
     } catch (e: any) {
       return res.status(500).send(e.message);
+    }
+  });
+
+  // DEV-ONLY: List available voices
+  app.get("/dev/voices", async (_req, res) => {
+    try {
+      const { listVoices } = await import("./lib/eleven");
+      const voices = await listVoices();
+      res.json({
+        count: voices.length,
+        voices: voices.map((v: any) => ({
+          id: v.voice_id,
+          name: v.name,
+          category: v.category,
+          preview_url: v.preview_url
+        }))
+      });
+    } catch (e: any) {
+      return res.status(500).json({ error: e.message });
     }
   });
   
