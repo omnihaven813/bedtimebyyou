@@ -10,6 +10,9 @@ import path from 'path';
 const MODEL_TEXT_PROSE = process.env.MODEL_TEXT_PROSE || 'gpt-4o';
 const MODEL_TEXT_DEFAULT = process.env.MODEL_TEXT_DEFAULT || 'gpt-4o-mini';
 
+// Override for samples - use reliable non-reasoning model
+const MODEL_SAMPLE_OVERRIDE = 'gpt-4o-mini';
+
 export type StoryPlan = 'subscriber' | 'finale' | 'paid_oneoff' | 'sample' | 'preview' | 'default';
 
 /**
@@ -20,9 +23,10 @@ export function getTextModelFor(plan: StoryPlan): string {
     case 'subscriber':
     case 'finale':
     case 'paid_oneoff':
-    case 'sample': // Use high-quality model even for samples
-    case 'preview': // Use high-quality model for previews too
+    case 'preview': // Use high-quality model for previews
       return MODEL_TEXT_PROSE;
+    case 'sample': // Use reliable model for samples instead of reasoning model
+      return MODEL_SAMPLE_OVERRIDE;
     default:
       return MODEL_TEXT_DEFAULT;
   }

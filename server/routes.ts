@@ -2467,6 +2467,10 @@ SAMPLE GENERATION DIRECTIVE:
       console.log(`[Story + Art Orchestrator] Using model: ${model} for sample mode`);
       
       // Generate story using new orchestrator system
+      console.log(`[Debug] Calling OpenAI with model: ${model}`);
+      console.log(`[Debug] System prompt length: ${STORY_SYSTEM.length} chars`);
+      console.log(`[Debug] User prompt length: ${storySpec.length} chars`);
+      
       const storyResponse = await openai.chat.completions.create({
         model,
         messages: [
@@ -2475,22 +2479,30 @@ SAMPLE GENERATION DIRECTIVE:
         ],
         // temperature: 0.85, // Removed - some models only support default value
         max_completion_tokens: 3000, // Updated for GPT-5 compatibility
-        response_format: { type: "json_object" }
+        // response_format: { type: "json_object" } // Temporarily removed to test
       });
       
+      console.log(`[Debug] OpenAI response:`, JSON.stringify(storyResponse, null, 2));
       const storyContent = storyResponse.choices[0]?.message?.content || "";
       console.log(`[Story + Art Orchestrator] Generated sample story for ${trial.id}: ${storyContent.length} chars`);
+      console.log(`[Debug] First 200 chars of content:`, storyContent.substring(0, 200));
       
       if (!storyContent || storyContent.length < 100) {
         throw new Error("Failed to generate sample story content");
       }
       
-      // Parse story JSON response
+      // Parse story JSON response (handle markdown-wrapped JSON)
       let storyJson;
       try {
-        storyJson = JSON.parse(storyContent);
+        // Remove markdown code blocks if present
+        let cleanContent = storyContent;
+        if (cleanContent.includes('```json')) {
+          cleanContent = cleanContent.replace(/```json\s*\n?/g, '').replace(/\n?```$/g, '').trim();
+        }
+        storyJson = JSON.parse(cleanContent);
       } catch (parseError) {
         console.error(`[Story + Art Orchestrator] Failed to parse story JSON for ${trial.id}:`, parseError);
+        console.error(`[Story + Art Orchestrator] Raw content:`, storyContent.substring(0, 500));
         throw new Error("Invalid story format generated");
       }
       

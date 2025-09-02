@@ -419,7 +419,7 @@ export type InsertStoryOrder = z.infer<typeof insertStoryOrderSchema>;
 export const characterCustomizationSchema = z.object({
   skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
   hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white", "curly brown", "wavy blonde", "straight black"]).optional(),
-  hairStyle: z.enum(["short", "medium", "long", "ponytail", "braids", "curly", "straight"]).optional(),
+  hairStyle: z.enum(["short", "medium", "long", "ponytail", "braids", "curly", "straight", "wavy"]).optional(),
   eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
   childGender: z.enum(["girl", "boy", "non-binary", "prefer-not-to-say"]).optional().default("prefer-not-to-say"),
   characterImage: z.string().optional(), // Base64 encoded image or URL
@@ -447,7 +447,7 @@ export const storyFormSchema = z.object({
   childGender: z.enum(["girl", "boy", "non-binary", "prefer-not-to-say"]).optional().default("prefer-not-to-say"),
   skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
   hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white", "curly brown", "wavy blonde", "straight black"]).optional(),
-  hairStyle: z.enum(["short", "medium", "long", "ponytail", "braids", "curly", "straight"]).optional(),
+  hairStyle: z.enum(["short", "medium", "long", "ponytail", "braids", "curly", "straight", "wavy"]).optional(),
   eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
   characterImage: z.string().optional(),
   characterAnalysis: z.string().optional(), // Detailed analysis from photo upload
@@ -464,7 +464,7 @@ export const freeTrialSchema = z.object({
   childGender: z.enum(["girl", "boy", "non-binary", "prefer-not-to-say"]).optional().default("prefer-not-to-say"),
   skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
   hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white", "curly brown", "wavy blonde", "straight black"]).optional(),
-  hairStyle: z.enum(["short", "medium", "long", "ponytail", "braids", "curly", "straight"]).optional(),
+  hairStyle: z.enum(["short", "medium", "long", "ponytail", "braids", "curly", "straight", "wavy"]).optional(),
   eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
   characterImage: z.string().optional(),
   characterAnalysis: z.string().optional(), // Detailed analysis from photo upload
