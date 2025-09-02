@@ -1,3 +1,4 @@
+import path from "node:path";
 import express, { type Request, Response, NextFunction } from "express";
 import session from "express-session";
 import cookieParser from "cookie-parser";
@@ -156,6 +157,10 @@ app.use((req, res, next) => {
   // Initialize email service
   initEmail();
   
+  // Health & readiness endpoints for autoscaling
+  app.get("/api/health", (_req, res) => res.json({ ok: true, ts: Date.now() }));
+  app.get("/healthz", (_req, res) => res.status(200).send("ok"));
+  
   // Add health routes
   app.use(healthRouter);
   app.use(stripeWebhookRouter);
@@ -233,12 +238,14 @@ app.use((req, res, next) => {
   if (app.get("env") === "development") {
     await setupVite(app, server);
   } else {
-    // Static files with aggressive caching in production
-    app.use(express.static("client/dist", { maxAge: "30d", etag: true }));
+    // Static serving for SPA build
+    const clientDist = path.join(process.cwd(), "client", "dist");
+    app.use(express.static(clientDist, { maxAge: "30d", etag: true }));
     
-    // SPA fallback for client-side routing
-    app.get("*", (_req: Request, res: Response) => {
-      res.sendFile("index.html", { root: "client/dist" });
+    // SPA fallback — after ALL API routes
+    app.get("*", (req: Request, res: Response, next: NextFunction) => {
+      if (req.path.startsWith("/api")) return next();
+      return res.sendFile(path.join(clientDist, "index.html"));
     });
   }
 
