@@ -1,5 +1,6 @@
 import { synthesizeTTS } from "../lib/eleven";
 import { appConfig } from "../lib/config";
+import { toSSML } from "../lib/ssml";
 
 export async function narrateStory({ storyText, ssml, voiceId }: {
   storyText?: string; 
@@ -8,9 +9,12 @@ export async function narrateStory({ storyText, ssml, voiceId }: {
 }) {
   if (!appConfig.narration.enabled) return null;
   
-  const text = ssml || storyText || "";
-  const useSSML = Boolean(ssml);
-  const data = await synthesizeTTS({ text, voiceId, useSSML });
+  const finalSSML = ssml || toSSML(storyText || "");
+  const data = await synthesizeTTS({ 
+    text: finalSSML, 
+    voiceId, 
+    useSSML: true 
+  });
   
   return { mime: "audio/mpeg", data };
 }

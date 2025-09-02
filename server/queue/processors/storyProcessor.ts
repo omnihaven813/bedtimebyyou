@@ -91,9 +91,9 @@ export async function processStoryGeneration(job: Job<StoryJobData>): Promise<St
       });
     }
     
-    // If no illustrations or audio needed, mark as completed
+    // If no illustrations or audio needed, mark as ready
     if (!updatedOrder.hasIllustration && !updatedOrder.includeAudio) {
-      await storage.updateStoryOrder(orderId, { status: 'completed' });
+      await storage.updateStoryOrder(orderId, { status: 'ready' });
       const elapsedMs = Date.now() - startTime;
       console.log(`[Story Worker] Completed story without additional assets for order ${orderId} in ${elapsedMs}ms`);
     }
@@ -103,7 +103,7 @@ export async function processStoryGeneration(job: Job<StoryJobData>): Promise<St
     
     return {
       orderId,
-      status: 'completed',
+      status: 'ready',
       storyContent: updatedOrder.storyContent
     };
     

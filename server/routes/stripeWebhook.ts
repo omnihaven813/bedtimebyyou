@@ -1,9 +1,14 @@
 import express from "express";
 import { stripe } from "../lib/stripe";
+import { upsertOrderPaid } from "../services/orders";
+import { Queue } from "bullmq";
 
 const router = express.Router();
 
-router.post("/api/stripe/webhook", (req, res) => {
+// Initialize story queue for job enqueueing
+const storyQueue = new Queue("story");
+
+router.post("/api/stripe/webhook", async (req, res) => {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   const sig = req.headers["stripe-signature"] as string;
   
@@ -17,10 +22,25 @@ router.post("/api/stripe/webhook", (req, res) => {
   }
 
   switch (event.type) {
-    case "checkout.session.completed":
-      // TODO: mark order paid, enqueue story+narration job(s)
-      console.log("Checkout session completed:", event.data.object.id);
+    case "checkout.session.completed": {
+      const session = event.data.object as any;
+      const orderId = session.metadata?.orderId || session.client_reference_id;
+      if (!orderId) break;
+      
+      try {
+        await upsertOrderPaid({ 
+          orderId, 
+          email: session.customer_details?.email, 
+          total: session.amount_total, 
+          currency: session.currency 
+        });
+        await storyQueue.add("create", { orderId }, { removeOnComplete: 100 });
+        console.log(`Order ${orderId} marked paid and queued for processing`);
+      } catch (error) {
+        console.error(`Failed to process order ${orderId}:`, error);
+      }
       break;
+    }
     case "customer.subscription.updated":
     case "customer.subscription.deleted":
       // TODO: sync subscription state

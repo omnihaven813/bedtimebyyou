@@ -140,6 +140,26 @@ app.use((req, res, next) => {
   app.use(healthRouter);
   app.use(stripeWebhookRouter);
   
+  // Import and mount order routes
+  const { default: orderRoutes } = await import("./routes/orders");
+  app.use(orderRoutes);
+  
+  // DEV-ONLY: ElevenLabs sanity check
+  app.get("/dev/tts-check", async (_req, res) => {
+    try {
+      const { narrateStory } = await import("./services/narration");
+      const ssml = `<speak>
+        <p><emphasis level="moderate">Tonight</emphasis>, a tiny hero tiptoed into the moonlight.</p>
+        <p><break time="400ms"/>They whispered, <prosody rate="90%">we've got this.</prosody></p>
+      </speak>`;
+      const out = await narrateStory({ ssml });
+      res.setHeader("Content-Type", out?.mime || "audio/mpeg");
+      return res.send(out?.data || Buffer.alloc(0));
+    } catch (e: any) {
+      return res.status(500).send(e.message);
+    }
+  });
+  
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
