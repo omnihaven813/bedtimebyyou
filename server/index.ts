@@ -4,6 +4,9 @@ import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import compression from "compression";
 import rateLimit from "express-rate-limit";
+import cors from "cors";
+import pino from "pino";
+import pinoHttp from "pino-http";
 import pgSession from "connect-pg-simple";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
@@ -15,6 +18,13 @@ import { stripeWebhook } from "./stripeWebhook";
 import { db, pool } from "./db";
 import healthRouter from "./routes/health";
 import stripeWebhookRouter from "./routes/stripeWebhook";
+import { assertEnv } from "./lib/requiredEnv";
+
+// Validate required environment variables
+assertEnv();
+
+// Dev routes control
+const DEV_ENABLED = process.env.NODE_ENV !== "production" && process.env.ENABLE_DEV_ROUTES !== "false";
 
 // Startup sanity check for Stripe configuration
 if (!process.env.STRIPE_SECRET_KEY?.startsWith("sk_")) {
@@ -33,8 +43,18 @@ if (!process.env.STRIPE_WEBHOOK_SECRET) {
 
 const app = express();
 
+// Set up structured logging
+const logger = pino({ level: process.env.LOG_LEVEL || "info" });
+app.use(pinoHttp({ logger }));
+
 // Trust proxy for secure cookies behind reverse proxy
 app.set("trust proxy", 1);
+
+// CORS configuration
+app.use(cors({ 
+  origin: [/bedtimebyyou\.com$/, /localhost:\d+$/], 
+  credentials: true 
+}));
 
 // Security and performance middleware
 app.use(helmet({ contentSecurityPolicy: false }));
@@ -144,12 +164,15 @@ app.use((req, res, next) => {
   const { default: orderRoutes } = await import("./routes/orders");
   app.use(orderRoutes);
   
-  // Import and mount ElevenLabs dev routes
-  const { default: elevenDev } = await import("./routes/elevenDev");
-  app.use(elevenDev);
+  // Import and mount ElevenLabs dev routes (dev only)
+  if (DEV_ENABLED) {
+    const { default: elevenDev } = await import("./routes/elevenDev");
+    app.use(elevenDev);
+  }
   
   // DEV-ONLY: ElevenLabs sanity check
-  app.get("/dev/tts-check", async (_req, res) => {
+  if (DEV_ENABLED) {
+    app.get("/dev/tts-check", async (_req, res) => {
     try {
       const { narrateStory } = await import("./services/narration");
       const { listVoices } = await import("./lib/eleven");
@@ -175,16 +198,27 @@ app.use((req, res, next) => {
     } catch (e: any) {
       return res.status(500).send(e.message);
     }
-  });
+    });
+  }
   
   const server = await registerRoutes(app);
 
-  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-    const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
+  // 404 handler
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path.startsWith("/api")) {
+      return res.status(404).json({ error: "Not found" });
+    }
+    // Will be handled by SPA fallback below
+    next();
+  });
 
-    res.status(status).json({ message });
-    throw err;
+  // 500 error handler
+  app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
+    logger.error({ err, path: req.path }, "❌ Unhandled error");
+    if (req.path.startsWith("/api")) {
+      return res.status(500).json({ error: "Server error" });
+    }
+    return res.status(500).send("Something went wrong.");
   });
 
   // importantly only setup vite in development and after
@@ -193,7 +227,13 @@ app.use((req, res, next) => {
   if (app.get("env") === "development") {
     await setupVite(app, server);
   } else {
-    serveStatic(app);
+    // Static files with aggressive caching in production
+    app.use(express.static("client/dist", { maxAge: "30d", etag: true }));
+    
+    // SPA fallback for client-side routing
+    app.get("*", (_req: Request, res: Response) => {
+      res.sendFile("index.html", { root: "client/dist" });
+    });
   }
 
   // ALWAYS serve the app on the port specified in the environment variable PORT
@@ -206,6 +246,11 @@ app.use((req, res, next) => {
     host: "0.0.0.0",
     reusePort: true,
   }, () => {
+    logger.info({ 
+      env: process.env.NODE_ENV, 
+      devRoutes: DEV_ENABLED,
+      port 
+    }, "🚀 Boot complete");
     log(`serving on port ${port}`);
   });
 })();

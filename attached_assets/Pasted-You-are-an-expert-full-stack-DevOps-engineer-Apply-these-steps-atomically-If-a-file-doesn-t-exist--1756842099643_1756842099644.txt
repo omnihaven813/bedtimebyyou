@@ -1,0 +1,249 @@
+You are an expert full-stack/DevOps engineer. Apply these steps atomically. If a file doesn’t exist, create it. Normalize similar code. Format on save. Print a Change Report at the end.
+
+1) Lock down dev endpoints
+
+Wrap /dev/* routes (/dev/voices, /dev/tts-check) so they only run when NODE_ENV!=="production" or require an admin token.
+
+// server/index.ts (near top)
+const DEV_ENABLED = process.env.NODE_ENV !== "production" && process.env.ENABLE_DEV_ROUTES !== "false";
+
+// When mounting dev routes:
+if (DEV_ENABLED) {
+  app.use(elevenDev); // /dev/voices
+  app.get("/dev/tts-check", /* existing handler */);
+}
+
+
+Optional token gate (kept in dev/staging only):
+
+// server/middleware/devToken.ts
+export function requireDevToken(req,res,next){
+  const t = req.headers["x-dev-token"];
+  if (t && process.env.DEV_TOKEN && t === process.env.DEV_TOKEN) return next();
+  return res.status(403).send("Forbidden");
+}
+
+
+Use it on the dev routes if you prefer.
+
+2) Strict env verification on boot
+
+Create server/lib/requiredEnv.ts and call it in server/index.ts before server starts:
+
+// server/lib/requiredEnv.ts
+export function assertEnv() {
+  const must = [
+    "SESSION_SECRET",
+    "DATABASE_URL",
+    "STRIPE_SECRET_KEY",
+    "STRIPE_WEBHOOK_SECRET",
+    "OPENAI_API_KEY",
+    "ELEVENLABS_API_KEY"
+  ];
+  const missing = must.filter(k => !process.env[k]);
+  if (missing.length) {
+    throw new Error("Missing env vars: " + missing.join(", "));
+  }
+}
+
+// server/index.ts
+import { assertEnv } from "./lib/requiredEnv";
+assertEnv();
+
+3) CORS, CSP, and headers
+
+Add safe defaults (keep CSP relaxed if you inject analytics):
+
+// server/index.ts
+import cors from "cors";
+app.use(cors({ origin: [/bedtimebyyou\.com$/, /localhost:\d+$/], credentials: true }));
+
+// already using helmet({ contentSecurityPolicy: false })
+// if you want a stricter CSP later, add it with your exact script/img/font domains
+
+4) Static caching + 404/500
+
+Ensure static files are cached aggressively; add friendly 404/500:
+
+// static (where you serve client/dist or public)
+app.use(express.static("client/dist", { maxAge: "30d", etag: true }));
+
+// 404
+app.use((req,res,next) => {
+  if (req.path.startsWith("/api")) return res.status(404).json({ error: "Not found" });
+  // fallback to SPA index.html
+  return res.sendFile("index.html", { root: "client/dist" });
+});
+
+// 500
+app.use((err, req, res, _next) => {
+  console.error("❌ Unhandled error:", err);
+  if (req.path.startsWith("/api")) return res.status(500).json({ error: "Server error" });
+  return res.status(500).send("Something went wrong.");
+});
+
+5) Observability: structured logs + minimal alerts
+
+Install pino:
+
+npm i pino pino-http
+
+// server/index.ts
+import pino from "pino";
+import pinoHttp from "pino-http";
+const logger = pino({ level: process.env.LOG_LEVEL || "info" });
+app.use(pinoHttp({ logger }));
+
+// Example log
+logger.info({ env: process.env.NODE_ENV, devRoutes: DEV_ENABLED }, "Boot complete");
+
+
+Optional: add a lightweight “error webhook” to Slack/Discord by POSTing err.message + orderId inside your global error handler.
+
+6) Resilience: retries on external calls
+
+Wrap OpenAI/ElevenLabs HTTP calls with a small retry (exponential backoff) utility:
+
+// server/lib/retry.ts
+export async function retry<T>(fn:()=>Promise<T>, tries=3, delay=400): Promise<T> {
+  let last; for (let i=0;i<tries;i++){ try{ return await fn(); }catch(e){ last=e; await new Promise(r=>setTimeout(r, delay*(i+1))); } }
+  throw last;
+}
+
+
+Use retry(() => synthesizeTTS(opts)) and similar for OpenAI requests.
+
+7) Payments: “grace period” fail-safes
+
+If narration or images fail after payment:
+
+Update order status: 'error', retain error_message.
+
+Offer a one-click retry endpoint:
+
+// server/routes/orders.ts
+router.post("/api/order/:id/retry", async (req,res)=>{
+  // re-enqueue job if last status was error
+});
+
+8) SEO polish
+
+Confirm client/public/robots.txt and sitemap.xml are the bedtimebyyou.com versions.
+
+Add canonical URLs per route (already added).
+
+Add Organization JSON-LD on Home:
+
+// client/src/components/SEOHead usage on Home
+jsonLd={{
+  "@context":"https://schema.org",
+  "@type":"Organization",
+  "name":"Bedtime by You",
+  "url":"https://bedtimebyyou.com",
+  "logo":"https://bedtimebyyou.com/icon-512.png"
+}}
+
+9) Analytics gating
+
+Ensure we only inject GA/Meta when envs set:
+
+// client/src/lib/analytics.ts
+export const GA_ID = import.meta.env.VITE_GA4_ID;
+export const META_ID = import.meta.env.VITE_META_PIXEL_ID;
+// only initialize when IDs exist
+
+10) Postgres safety & backups
+
+Add server/lib/dbHealth.ts with a SELECT 1 check used by /api/health.
+
+Document how to snapshot/backup (Neon/Render/ElephantSQL) in ops/DB_BACKUP.md (create file).
+
+11) Replit Deployment correctness
+
+At the end, print a reminder:
+
+Deployment: npm run build / npm run start (port 5000)
+
+Domain is attached to Deployment (not workspace)
+
+Min instances = 1 (optional, to stay warm)
+
+12) Final smoke script
+
+Create scripts/smoke.mjs:
+
+import https from "https"; import http from "http";
+const H = (process.env.URL||"http://127.0.0.1:5000").replace(/\/$/,"");
+function g(p){return new Promise((res,rej)=>{const lib=H.startsWith("https")?https:http; const r=lib.get(H+p,(rsp)=>{let d=""; rsp.on("data",c=>d+=c); rsp.on("end",()=>res({s:rsp.statusCode,t:d}));}).on("error",rej);});}
+
+(async()=>{
+  console.log("Smoke @", H);
+  console.log("health:", await g("/api/health"));
+  console.log("order404:", await g("/api/order/not-real"));
+  if (process.env.NODE_ENV!=="production"){ console.log("voices:", await g("/dev/voices")); }
+})();
+
+
+Add NPM script: "smoke": "node scripts/smoke.mjs".
+
+13) Change Report
+
+Print:
+
+files added/modified
+
+confirmation that /dev/* is off in prod
+
+static caching enabled
+
+pino logging active
+
+retry util in use for ElevenLabs/OpenAI
+
+list any missing envs
+
+END OF PROMPT
+
+10-Minute Operator Runbook (you)
+
+Replit Deployment envs
+Set on the Deployment:
+
+NODE_ENV=production
+PORT=5000
+SESSION_SECRET=*****
+DATABASE_URL=postgres://...
+STRIPE_SECRET_KEY=sk_live_or_test
+STRIPE_WEBHOOK_SECRET=whsec_...
+OPENAI_API_KEY=...
+ELEVENLABS_API_KEY=...
+ELEVENLABS_DEFAULT_VOICE_ID=21m00Tcm4TlvDq8ikWAM   # Rachel (or your pick)
+VITE_GA4_ID=...            # optional
+VITE_META_PIXEL_ID=...     # optional
+ENABLE_DEV_ROUTES=false    # turn off dev endpoints
+
+
+Stripe CLI quick check (optional but great)
+
+stripe listen --forward-to https://YOUR_DEPLOYMENT/api/stripe/webhook
+stripe trigger checkout.session.completed
+
+
+Expect 200 and order queued.
+
+Final smokes
+
+# local or deployed
+npm run smoke
+# if DEV routes deliberately off in prod, voices check will be skipped
+
+
+SEO submit
+
+Submit https://bedtimebyyou.com/sitemap.xml to Google Search Console & Bing Webmaster Tools.
+
+Launch settings
+
+Replit Deployment has your domain attached (not workspace)
+
+Min instances = 1 (optional)

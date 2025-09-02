@@ -23,6 +23,7 @@ router.get("/api/order/:id", async (req, res) => {
       illustrations: orderData.illustrationUrl ? [orderData.illustrationUrl] : [],
       audioUrl: orderData.audioUrl,
       email: orderData.email,
+      error_message: orderData.errorMessage,
       createdAt: orderData.createdAt,
       updatedAt: orderData.updatedAt
     });
@@ -62,6 +63,42 @@ router.get("/api/order/:id/progress", async (req, res) => {
     res.json(progress);
   } catch (error) {
     console.error("Error fetching order progress:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+// Retry failed order processing
+router.post("/api/order/:id/retry", async (req, res) => {
+  try {
+    const orderId = req.params.id;
+    const order = await db.select().from(storyOrders).where(eq(storyOrders.id, orderId)).limit(1);
+    
+    if (order.length === 0) {
+      return res.status(404).json({ error: "Order not found" });
+    }
+
+    const orderData = order[0];
+    
+    // Only allow retry for error status
+    if (orderData.status !== 'error') {
+      return res.status(400).json({ error: "Order is not in error state" });
+    }
+
+    // Reset status to queued and clear error message
+    await db.update(storyOrders)
+      .set({ 
+        status: 'queued',
+        errorMessage: null,
+        updatedAt: new Date()
+      })
+      .where(eq(storyOrders.id, orderId));
+
+    // Re-enqueue the job (implementation would depend on your queue system)
+    // For now, just return success - actual re-queueing would happen in the queue processor
+    
+    res.json({ success: true, message: "Order retry initiated" });
+  } catch (error) {
+    console.error("Error retrying order:", error);
     res.status(500).json({ error: "Internal server error" });
   }
 });
