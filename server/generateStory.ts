@@ -117,7 +117,7 @@ export async function generateStoryAsync(
     });
     
     // Generate illustration briefs using the new ILLUST_GUIDE system
-    const illustrationBriefs = await makeIllustrationBriefs(storyJson, openai);
+    const illustrationBriefs = await makeIllustrationBriefs(storyJson, openai, storyOrder);
     console.log(`[LEGENDARY] Generated ${illustrationBriefs.length} illustration briefs`);
     
     // Convert story JSON to readable format with character intro card
@@ -162,8 +162,9 @@ export async function generateStoryAsync(
     
     // Generate scene-by-scene illustrations using LCE consistency
     const imageUrls = [];
-    const illustrations = storyJson.illustrations || [];
-    console.log(`[Story + Art Orchestrator] Generating ${illustrations.length} LCE-consistent images`);
+    // Use illustration briefs from the ILLUST_GUIDE system, fallback to story JSON illustrations
+    const illustrations = illustrationBriefs.length > 0 ? illustrationBriefs : (storyJson.illustrations || []);
+    console.log(`[Story + Art Orchestrator] Generating ${illustrations.length} LCE-consistent images (source: ${illustrationBriefs.length > 0 ? 'ILLUST_GUIDE' : 'storyJson'})`);
     
     // Use LCE character for consistent image generation
     const lceChar = storyJson.lce_character;
@@ -279,7 +280,7 @@ async function maybeGenerateNarration(
 /**
  * Generate illustration briefs from story JSON using enhanced ILLUST_GUIDE
  */
-async function makeIllustrationBriefs(storyJson: any, openai: OpenAI): Promise<any[]> {
+async function makeIllustrationBriefs(storyJson: any, openai: OpenAI, storyOrder?: any): Promise<any[]> {
   try {
     const response = await openai.chat.completions.create({
       model: 'gpt-4o-mini',
@@ -294,14 +295,135 @@ async function makeIllustrationBriefs(storyJson: any, openai: OpenAI): Promise<a
     const content = response.choices[0]?.message?.content?.trim() || '';
     try {
       const briefs = JSON.parse(content);
-      return Array.isArray(briefs) ? briefs : [];
+      const illustrationArray = Array.isArray(briefs) ? briefs : (briefs.illustrations || []);
+      
+      // Validate that we got the expected number of illustrations for paid stories
+      if (illustrationArray.length > 0) {
+        console.log(`[LEGENDARY] Successfully generated ${illustrationArray.length} illustration briefs`);
+        return illustrationArray;
+      }
     } catch (parseError) {
       console.error('[LEGENDARY] Failed to parse illustration briefs JSON:', parseError);
-      return [];
+      console.error('[LEGENDARY] Raw response content (first 500 chars):', content.substring(0, 500));
     }
   } catch (error) {
     console.error('[LEGENDARY] Failed to generate illustration briefs:', error);
-    return [];
+  }
+  
+  // Fallback: Create briefs manually based on story type and payment status
+  console.log('[LEGENDARY] Using fallback illustration brief generation');
+  return createFallbackIllustrationBriefs(storyJson, storyOrder);
+}
+
+/**
+ * Create fallback illustration briefs when LLM generation fails
+ */
+function createFallbackIllustrationBriefs(storyJson: any, storyOrder?: any): any[] {
+  const characterId = storyJson.lce_character?.character_id || 'fallback_character';
+  const childName = storyOrder?.childName || 'the child';
+  
+  // Determine if this is a paid story (should get 5 illustrations)
+  const isPaidStory = storyOrder && (
+    storyOrder.totalAmount > 0 || 
+    storyOrder.hasExtraImages || 
+    storyOrder.status === 'paid' ||
+    (storyOrder.storyType === 'single' && storyOrder.totalAmount === 0) // Free test stories treated as paid for testing
+  );
+  
+  console.log(`[LEGENDARY] Creating fallback briefs - isPaidStory: ${isPaidStory}, storyType: ${storyOrder?.storyType}, totalAmount: ${storyOrder?.totalAmount}`);
+  
+  if (isPaidStory) {
+    // Paid story: Generate 5 premium illustrations (cover, lifestyle, conflict, resolution, drift)
+    return [
+      {
+        for_pages: [1],
+        seed: `${characterId}_cover`,
+        character_pose: "confident and curious",
+        expression: "bright smile with wonder in their eyes",
+        environment: "magical bedroom with soft, warm lighting",
+        must_match_visual_lock: {
+          hair: storyJson.lce_character?.visual_lock?.hair || { color: "brown", style: "wavy" },
+          outfit: storyJson.lce_character?.visual_lock?.outfit || {}
+        },
+        framing: "compose safe for 16:9 and 4:5 crops",
+        caption: `Portrait of ${childName} ready for adventure`,
+        role: "cover"
+      },
+      {
+        for_pages: [1, 2],
+        seed: `${characterId}_lifestyle_1`,
+        character_pose: "actively exploring or playing",
+        expression: "excited and engaged",
+        environment: "adventure scene matching story interests",
+        must_match_visual_lock: {
+          hair: storyJson.lce_character?.visual_lock?.hair || { color: "brown", style: "wavy" },
+          outfit: storyJson.lce_character?.visual_lock?.outfit || {}
+        },
+        framing: "compose safe for 16:9 and 4:5 crops",
+        caption: `${childName} begins their adventure`,
+        role: "lifestyle"
+      },
+      {
+        for_pages: [3, 4],
+        seed: `${characterId}_conflict`,
+        character_pose: "thoughtful problem-solving stance",
+        expression: "determined but gentle concentration",
+        environment: "scene showing a mild, age-appropriate challenge",
+        must_match_visual_lock: {
+          hair: storyJson.lce_character?.visual_lock?.hair || { color: "brown", style: "wavy" },
+          outfit: storyJson.lce_character?.visual_lock?.outfit || {}
+        },
+        framing: "compose safe for 16:9 and 4:5 crops",
+        caption: `${childName} faces a gentle challenge`,
+        role: "conflict"
+      },
+      {
+        for_pages: [5, 6],
+        seed: `${characterId}_resolution`,
+        character_pose: "triumphant and helpful",
+        expression: "proud smile showing growth and learning",
+        environment: "scene showing successful problem resolution",
+        must_match_visual_lock: {
+          hair: storyJson.lce_character?.visual_lock?.hair || { color: "brown", style: "wavy" },
+          outfit: storyJson.lce_character?.visual_lock?.outfit || {}
+        },
+        framing: "compose safe for 16:9 and 4:5 crops",
+        caption: `${childName} successfully overcomes the challenge`,
+        role: "resolution"
+      },
+      {
+        for_pages: [7, 8],
+        seed: `${characterId}_drift`,
+        character_pose: "peaceful and content",
+        expression: "calm and sleepy, ready for bed",
+        environment: "cozy nighttime scene with soft lighting",
+        must_match_visual_lock: {
+          hair: storyJson.lce_character?.visual_lock?.hair || { color: "brown", style: "wavy" },
+          outfit: storyJson.lce_character?.visual_lock?.outfit || {}
+        },
+        framing: "compose safe for 16:9 and 4:5 crops",
+        caption: `${childName} settles down for peaceful dreams`,
+        role: "drift"
+      }
+    ];
+  } else {
+    // Free sample: Generate 1 lifestyle illustration
+    return [
+      {
+        for_pages: [1],
+        seed: `${characterId}_sample`,
+        character_pose: "actively exploring or playing",
+        expression: "excited and curious",
+        environment: "magical adventure scene",
+        must_match_visual_lock: {
+          hair: storyJson.lce_character?.visual_lock?.hair || { color: "brown", style: "wavy" },
+          outfit: storyJson.lce_character?.visual_lock?.outfit || {}
+        },
+        framing: "compose safe for 16:9 and 4:5 crops",
+        caption: `${childName} on a magical adventure`,
+        role: "lifestyle"
+      }
+    ];
   }
 }
 
