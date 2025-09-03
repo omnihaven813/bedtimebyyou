@@ -16,8 +16,8 @@ export async function startWorkers() {
   console.log('🚀 Starting BullMQ workers...');
   
   // Check if Redis is available first
-  const testConnection = createRedisConnection();
-  if (!testConnection) {
+  const sharedConnection = createRedisConnection();
+  if (!sharedConnection) {
     console.warn('⚠️ Redis not available - workers disabled');
     console.log('Queue features will be disabled. To enable queues, configure REDIS_URL environment variable.');
     return;
@@ -33,7 +33,7 @@ export async function startWorkers() {
     QUEUE_NAMES.STORY_GENERATION,
     processStoryGeneration,
     {
-      connection: testConnection,
+      connection: sharedConnection,
       concurrency: WORKER_CONCURRENCY.STORY_GENERATION,
       limiter: {
         max: 10,
@@ -55,16 +55,11 @@ export async function startWorkers() {
   });
   
   // Image Generation Worker
-  const imageConnection = createRedisConnection();
-  if (!imageConnection) {
-    console.warn('⚠️ Cannot create image worker - Redis not available');
-    return;
-  }
   const imageWorker = new Worker(
     QUEUE_NAMES.IMAGE_GENERATION,
     processImageGeneration,
     {
-      connection: imageConnection,
+      connection: sharedConnection,
       concurrency: WORKER_CONCURRENCY.IMAGE_GENERATION,
       limiter: {
         max: 15,
@@ -86,16 +81,11 @@ export async function startWorkers() {
   });
   
   // Audio Generation Worker
-  const audioConnection = createRedisConnection();
-  if (!audioConnection) {
-    console.warn('⚠️ Cannot create audio worker - Redis not available');
-    return;
-  }
   const audioWorker = new Worker(
     QUEUE_NAMES.AUDIO_GENERATION,
     processAudioGeneration,
     {
-      connection: audioConnection,
+      connection: sharedConnection,
       concurrency: WORKER_CONCURRENCY.AUDIO_GENERATION,
       limiter: {
         max: 10,

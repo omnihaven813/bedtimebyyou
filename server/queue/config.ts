@@ -24,8 +24,16 @@ export function createRedisConnection() {
   }
   
   try {
-    // Parse Upstash Redis URL
+    // Parse Redis URL with detailed logging
     const url = new URL(redisUrl);
+    console.log('🔍 Redis URL Debug:', {
+      protocol: url.protocol,
+      hostname: url.hostname,
+      port: url.port,
+      username: url.username,
+      hasPassword: !!url.password
+    });
+    
     redisConnection = new Redis({
       host: url.hostname,
       port: parseInt(url.port || '6379'),
@@ -38,6 +46,7 @@ export function createRedisConnection() {
         if (times > 3) {
           console.error('Redis connection failed after 3 retries');
           redisConnection = null;
+          redisAvailable = false;
           return null;
         }
         return Math.min(times * 200, 1000);
