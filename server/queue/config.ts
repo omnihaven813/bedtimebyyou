@@ -8,6 +8,14 @@ let redisAvailable = false;
 let redisConnection: Redis | null = null;
 let connectionAttempted = false;
 
+// Shared function to get the connection without attempting multiple times
+function getSharedConnection() {
+  if (redisConnection) {
+    return redisConnection;
+  }
+  return createRedisConnection();
+}
+
 // Create Redis connection for BullMQ
 export function createRedisConnection() {
   // Return existing connection if already created
@@ -111,7 +119,7 @@ let audioQueue: Queue | null = null;
 
 export function getStoryQueue(): Queue | null {
   if (!storyQueue) {
-    const connection = createRedisConnection();
+    const connection = getSharedConnection();
     if (!connection) return null;
     storyQueue = new Queue(QUEUE_NAMES.STORY_GENERATION, {
       connection,
@@ -124,7 +132,7 @@ export function getStoryQueue(): Queue | null {
 
 export function getImageQueue(): Queue | null {
   if (!imageQueue) {
-    const connection = createRedisConnection();
+    const connection = getSharedConnection();
     if (!connection) return null;
     imageQueue = new Queue(QUEUE_NAMES.IMAGE_GENERATION, {
       connection,
@@ -137,7 +145,7 @@ export function getImageQueue(): Queue | null {
 
 export function getPdfQueue(): Queue | null {
   if (!pdfQueue) {
-    const connection = createRedisConnection();
+    const connection = getSharedConnection();
     if (!connection) return null;
     pdfQueue = new Queue(QUEUE_NAMES.PDF_GENERATION, {
       connection,
@@ -150,7 +158,7 @@ export function getPdfQueue(): Queue | null {
 
 export function getAudioQueue(): Queue | null {
   if (!audioQueue) {
-    const connection = createRedisConnection();
+    const connection = getSharedConnection();
     if (!connection) return null;
     audioQueue = new Queue(QUEUE_NAMES.AUDIO_GENERATION, {
       connection,
@@ -166,8 +174,8 @@ export function isRedisAvailable(): boolean {
 }
 
 // Queue event monitoring
-export function createQueueMonitor(queueName: string) {
-  const connection = createRedisConnection();
+export function createQueueMonitor(queueName: string, sharedConnection?: any) {
+  const connection = sharedConnection || createRedisConnection();
   if (!connection) return null;
   
   const queueEvents = new QueueEvents(queueName, { connection });

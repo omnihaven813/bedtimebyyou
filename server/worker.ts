@@ -24,9 +24,9 @@ export async function startWorkers() {
   }
   
   // Create queue monitors for logging (only if Redis is available)
-  const storyMonitor = createQueueMonitor(QUEUE_NAMES.STORY_GENERATION);
-  const imageMonitor = createQueueMonitor(QUEUE_NAMES.IMAGE_GENERATION);
-  const audioMonitor = createQueueMonitor(QUEUE_NAMES.AUDIO_GENERATION);
+  const storyMonitor = createQueueMonitor(QUEUE_NAMES.STORY_GENERATION, sharedConnection);
+  const imageMonitor = createQueueMonitor(QUEUE_NAMES.IMAGE_GENERATION, sharedConnection);
+  const audioMonitor = createQueueMonitor(QUEUE_NAMES.AUDIO_GENERATION, sharedConnection);
   
   // Story Generation Worker
   const storyWorker = new Worker(
