@@ -107,24 +107,37 @@ export async function uploadToSecureStorage(
   const privateKey = `uploads/${userId || 'anonymous'}/${sanitizedName}`;
   
   // Upload to private storage
-  const uploadResult = await objectStorage.uploadBuffer(
-    buffer,
-    privateKey,
-    {
-      contentType: mimeType,
-      metadata: {
-        originalName: originalName || 'unknown',
-        userId: userId || 'anonymous',
-        uploadedAt: new Date().toISOString(),
+  let uploadResult;
+  try {
+    uploadResult = await objectStorage.uploadBuffer(
+      buffer,
+      privateKey,
+      {
+        contentType: mimeType,
+        metadata: {
+          originalName: originalName || 'unknown',
+          userId: userId || 'anonymous',
+          uploadedAt: new Date().toISOString(),
+        }
       }
-    }
-  );
+    );
+  } catch (error) {
+    console.error('Failed to upload image to storage:', error);
+    throw new Error(`Storage upload failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+  }
   
   // Generate signed URL for secure access
-  const signedUrl = await objectStorage.generateSignedUrl(privateKey, {
-    action: 'read',
-    expires: Date.now() + (parseInt(process.env.SIGNED_URL_TTL || '300') * 1000) // Default 5 minutes
-  });
+  let signedUrl;
+  try {
+    signedUrl = await objectStorage.generateSignedUrl(privateKey, {
+      action: 'read',
+      expires: Date.now() + (parseInt(process.env.SIGNED_URL_TTL || '300') * 1000) // Default 5 minutes
+    });
+  } catch (error) {
+    console.error('Failed to generate signed URL:', error);
+    // Return upload result even if signed URL fails
+    signedUrl = uploadResult.publicUrl;
+  }
   
   return {
     publicUrl: uploadResult.publicUrl,

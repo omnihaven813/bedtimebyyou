@@ -4,8 +4,18 @@ import Redis from 'ioredis';
 // Track if Redis is available
 let redisAvailable = false;
 
+// Singleton Redis connection instance
+let redisConnection: Redis | null = null;
+let connectionAttempted = false;
+
 // Create Redis connection for BullMQ
 export function createRedisConnection() {
+  // Return existing connection if already created
+  if (connectionAttempted) {
+    return redisConnection;
+  }
+  
+  connectionAttempted = true;
   const redisUrl = process.env.REDIS_URL || process.env.KV_REST_API_URL;
   
   if (!redisUrl) {
@@ -13,24 +23,42 @@ export function createRedisConnection() {
     return null;
   }
   
-  // Parse Upstash Redis URL
-  const url = new URL(redisUrl);
-  return new Redis({
-    host: url.hostname,
-    port: parseInt(url.port || '6379'),
-    password: url.password || undefined,
-    username: url.username || 'default',
-    tls: url.protocol === 'rediss:' ? {} : undefined,
-    maxRetriesPerRequest: null,
-    enableReadyCheck: false,
-    retryStrategy: (times: number) => {
-      if (times > 3) {
-        console.error('Redis connection failed after 3 retries');
-        return null;
+  try {
+    // Parse Upstash Redis URL
+    const url = new URL(redisUrl);
+    redisConnection = new Redis({
+      host: url.hostname,
+      port: parseInt(url.port || '6379'),
+      password: url.password || undefined,
+      username: url.username || 'default',
+      tls: url.protocol === 'rediss:' ? {} : undefined,
+      maxRetriesPerRequest: null,
+      enableReadyCheck: false,
+      retryStrategy: (times: number) => {
+        if (times > 3) {
+          console.error('Redis connection failed after 3 retries');
+          redisConnection = null;
+          return null;
+        }
+        return Math.min(times * 200, 1000);
       }
-      return Math.min(times * 200, 1000);
-    }
-  });
+    });
+    
+    redisConnection.on('connect', () => {
+      console.log('✅ Redis connected successfully');
+      redisAvailable = true;
+    });
+    
+    redisConnection.on('error', (err) => {
+      console.error('Redis connection error:', err.message);
+      redisAvailable = false;
+    });
+    
+    return redisConnection;
+  } catch (error) {
+    console.error('Failed to create Redis connection:', error);
+    return null;
+  }
 }
 
 // Queue names (BullMQ doesn't allow colons in queue names)

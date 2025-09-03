@@ -15,7 +15,15 @@ import { processAudioGeneration } from './queue/processors/audioProcessor';
 export async function startWorkers() {
   console.log('🚀 Starting BullMQ workers...');
   
-  // Create queue monitors for logging
+  // Check if Redis is available first
+  const testConnection = createRedisConnection();
+  if (!testConnection) {
+    console.warn('⚠️ Redis not available - workers disabled');
+    console.log('Queue features will be disabled. To enable queues, configure REDIS_URL environment variable.');
+    return;
+  }
+  
+  // Create queue monitors for logging (only if Redis is available)
   const storyMonitor = createQueueMonitor(QUEUE_NAMES.STORY_GENERATION);
   const imageMonitor = createQueueMonitor(QUEUE_NAMES.IMAGE_GENERATION);
   const audioMonitor = createQueueMonitor(QUEUE_NAMES.AUDIO_GENERATION);
@@ -25,7 +33,7 @@ export async function startWorkers() {
     QUEUE_NAMES.STORY_GENERATION,
     processStoryGeneration,
     {
-      connection: createRedisConnection(),
+      connection: testConnection,
       concurrency: WORKER_CONCURRENCY.STORY_GENERATION,
       limiter: {
         max: 10,
@@ -47,11 +55,16 @@ export async function startWorkers() {
   });
   
   // Image Generation Worker
+  const imageConnection = createRedisConnection();
+  if (!imageConnection) {
+    console.warn('⚠️ Cannot create image worker - Redis not available');
+    return;
+  }
   const imageWorker = new Worker(
     QUEUE_NAMES.IMAGE_GENERATION,
     processImageGeneration,
     {
-      connection: createRedisConnection(),
+      connection: imageConnection,
       concurrency: WORKER_CONCURRENCY.IMAGE_GENERATION,
       limiter: {
         max: 15,
@@ -73,11 +86,16 @@ export async function startWorkers() {
   });
   
   // Audio Generation Worker
+  const audioConnection = createRedisConnection();
+  if (!audioConnection) {
+    console.warn('⚠️ Cannot create audio worker - Redis not available');
+    return;
+  }
   const audioWorker = new Worker(
     QUEUE_NAMES.AUDIO_GENERATION,
     processAudioGeneration,
     {
-      connection: createRedisConnection(),
+      connection: audioConnection,
       concurrency: WORKER_CONCURRENCY.AUDIO_GENERATION,
       limiter: {
         max: 10,
