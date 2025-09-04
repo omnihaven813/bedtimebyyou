@@ -1,12 +1,9 @@
 import express from "express";
 import { stripe } from "../lib/stripe";
 import { upsertOrderPaid } from "../services/orders";
-import { Queue } from "bullmq";
+import { getStoryQueue } from "../queue/config";
 
 const router = express.Router();
-
-// Initialize story queue for job enqueueing
-const storyQueue = new Queue("story");
 
 router.post("/api/stripe/webhook", async (req, res) => {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -34,8 +31,13 @@ router.post("/api/stripe/webhook", async (req, res) => {
           total: session.amount_total, 
           currency: session.currency 
         });
-        await storyQueue.add("create", { orderId }, { removeOnComplete: 100 });
-        console.log(`Order ${orderId} marked paid and queued for processing`);
+        const storyQueue = getStoryQueue();
+        if (storyQueue) {
+          await storyQueue.add("create", { orderId }, { removeOnComplete: 100 });
+          console.log(`Order ${orderId} marked paid and queued for processing`);
+        } else {
+          console.warn(`Queue not available - order ${orderId} marked paid but not queued`);
+        }
       } catch (error) {
         console.error(`Failed to process order ${orderId}:`, error);
       }
