@@ -67,11 +67,15 @@ export async function processStoryGeneration(job: Job<StoryJobData>): Promise<St
       });
       
       const imageQueue = getImageQueue();
-      await imageQueue.add('generate-images', {
-        orderId,
-        storyOrder: updatedOrder,
-        storyJson: JSON.parse(updatedOrder.storyJson)
-      });
+      if (imageQueue) {
+        await imageQueue.add('generate-images', {
+          orderId,
+          storyOrder: updatedOrder,
+          storyJson: JSON.parse(updatedOrder.storyJson)
+        });
+      } else {
+        console.warn(`[Story Worker] Image queue not available for order ${orderId}`);
+      }
     }
     
     // Queue audio generation if needed
@@ -83,12 +87,16 @@ export async function processStoryGeneration(job: Job<StoryJobData>): Promise<St
       });
       
       const audioQueue = getAudioQueue();
-      await audioQueue.add('generate-audio', {
-        orderId,
-        storyContent: updatedOrder.storyContent,
-        voiceType: updatedOrder.voiceType,
-        childName: updatedOrder.childName
-      });
+      if (audioQueue) {
+        await audioQueue.add('generate-audio', {
+          orderId,
+          storyContent: updatedOrder.storyContent,
+          voiceType: updatedOrder.voiceType,
+          childName: updatedOrder.childName
+        });
+      } else {
+        console.warn(`[Story Worker] Audio queue not available for order ${orderId}`);
+      }
     }
     
     // If no illustrations or audio needed, mark as ready
