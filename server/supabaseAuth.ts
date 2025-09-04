@@ -18,22 +18,13 @@ function isValidSupabaseUrl(url: string): boolean {
   }
 }
 
-let supabase = null;
-
-// Only attempt to create Supabase client if properly configured
-if (supabaseUrl && supabaseAnonKey && isValidSupabaseUrl(supabaseUrl)) {
-  try {
-    supabase = createClient(supabaseUrl, supabaseAnonKey);
-    console.log('✅ Supabase client initialized successfully');
-  } catch (error) {
-    console.warn('⚠️ Failed to initialize Supabase client:', error);
-    supabase = null;
-  }
-} else {
-  console.warn('⚠️ Supabase not configured - running without auth provider integration');
+if (!supabaseUrl || !supabaseAnonKey || !isValidSupabaseUrl(supabaseUrl)) {
+  console.warn('Supabase not configured or invalid URL - running without auth provider integration');
 }
 
-export { supabase };
+export const supabase = supabaseUrl && supabaseAnonKey && isValidSupabaseUrl(supabaseUrl)
+  ? createClient(supabaseUrl, supabaseAnonKey)
+  : null;
 
 /**
  * Generate a short-lived access token (10 minutes) for secure API access
