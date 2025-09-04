@@ -1,9 +1,8 @@
 import Stripe from "stripe";
 
-if (!process.env.STRIPE_SECRET_KEY) { 
-  throw new Error("STRIPE_SECRET_KEY missing"); 
+if (!process.env.STRIPE_SECRET_KEY) {
+  throw new Error("STRIPE_SECRET_KEY missing");
 }
 
-export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { 
-  apiVersion: "2025-08-27.basil" 
-});
+// Let Stripe use the account's default API version for stability.
+export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);

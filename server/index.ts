@@ -12,7 +12,7 @@ import pgSession from "connect-pg-simple";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { initEmail } from "../lib/email";
-import stripe from "../lib/stripe";
+import { stripe } from "../lib/stripe";
 import type Stripe from 'stripe';
 import { startWorkers } from "./worker";
 import { stripeWebhook } from "./stripeWebhook";
@@ -239,7 +239,7 @@ app.use((req, res, next) => {
     await setupVite(app, server);
   } else {
     // Static serving for SPA build
-    const clientDist = path.join(process.cwd(), "client", "dist");
+    const clientDist = path.join(process.cwd(), "dist", "public");
     console.log(`📁 Static assets path: ${clientDist}`);
     console.log(`✅ SPA fallback: ACTIVE`);
     app.use(express.static(clientDist, { maxAge: "30d", etag: true }));
