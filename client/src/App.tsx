@@ -97,7 +97,12 @@ function Router() {
           <Route path="/privacy" component={PrivacyPolicy} />
           <Route path="/success" component={Success} />
           <Route path="/auth/callback/supabase" component={SupabaseCallback} />
-          <Route path="/create" component={StoryForm} />
+          <Route path="/create">
+            {() => {
+              window.location.href = '/story-form';
+              return null;
+            }}
+          </Route>
           <Route component={NotFound} />
         </Switch>
       </div>
