@@ -42,6 +42,7 @@ export default function StoryWizard() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [livePreview, setLivePreview] = useState<LivePreviewData | null>(null);
   const [isGeneratingPreview, setIsGeneratingPreview] = useState(false);
+  const [hasGeneratedPreview, setHasGeneratedPreview] = useState(false);
 
   const form = useForm<StoryFormData>({
     resolver: zodResolver(storyFormSchema),
@@ -55,7 +56,7 @@ export default function StoryWizard() {
       storyType: "single",
       educationalTheme: "none",
       includeAudio: false,
-      voiceType: "21m00Tcm4TlvDq8ikWAM", // Default to Rachel - free ElevenLabs voice
+      voiceType: "professional", // Default voice
       skinTone: undefined,
       hairColor: undefined,
       eyeColor: undefined,
@@ -74,14 +75,16 @@ export default function StoryWizard() {
   }, [watchedValues.childName, watchedValues.interests, watchedValues.tone]);
 
   useEffect(() => {
-    if (shouldUpdatePreview && currentStep >= 2) {
-      const timer = setTimeout(() => {
-        generateLivePreview();
-      }, 1000); // Debounce updates
-      
-      return () => clearTimeout(timer);
+    // Only generate preview once when reaching the preview step
+    if (currentStep === 4 && !hasGeneratedPreview && !isGeneratingPreview && shouldUpdatePreview) {
+      generateLivePreview();
+      setHasGeneratedPreview(true);
     }
-  }, [shouldUpdatePreview, watchedValues]);
+    // Reset the flag when leaving preview step
+    if (currentStep !== 4 && hasGeneratedPreview) {
+      setHasGeneratedPreview(false);
+    }
+  }, [currentStep, hasGeneratedPreview, shouldUpdatePreview]);
 
   const generateLivePreview = async () => {
     if (!watchedValues.childName || !watchedValues.interests) return;
@@ -100,7 +103,9 @@ export default function StoryWizard() {
         educationalTheme: watchedValues.educationalTheme
       });
 
-      setLivePreview(response as LivePreviewData);
+      if (response && typeof response === 'object') {
+        setLivePreview(response as any);
+      }
     } catch (error) {
       console.error("Error generating preview:", error);
     } finally {
@@ -127,28 +132,65 @@ export default function StoryWizard() {
   const onSubmit = async (data: StoryFormData) => {
     const sessionId = new URLSearchParams(window.location.search).get("session_id");
     
+    // If no session ID, try to create a test/free story
     if (!sessionId) {
-      toast({
-        title: "Session Required",
-        description: "Please complete checkout first to create your story.",
-        variant: "destructive",
-      });
-      return;
+      // Check if user has credits or is authenticated
+      const meResponse = await fetch('/api/me', { credentials: 'include' });
+      const userData = await meResponse.json();
+      
+      if (!userData.subscribed && userData.credits === 0) {
+        toast({
+          title: "Purchase Required",
+          description: "Please purchase a story to continue. Redirecting to checkout...",
+          variant: "destructive",
+        });
+        setTimeout(() => setLocation('/checkout'), 2000);
+        return;
+      }
     }
     
     setIsSubmitting(true);
     try {
-      const response = await apiRequest("POST", "/api/submit-story-form", {
-        ...data,
-        sessionId,
-      });
+      // Include all form data from the wizard
+      const fullFormData = {
+        childName: data.childName,
+        age: data.age,
+        interests: data.interests,
+        occasion: data.occasion || "bedtime",
+        tone: data.tone,
+        storyLength: data.storyLength,
+        storyType: data.storyType,
+        educationalTheme: data.educationalTheme || "none",
+        includeAudio: data.includeAudio || false,
+        voiceType: data.voiceType || "professional",
+        skinTone: data.skinTone,
+        hairColor: data.hairColor,
+        hairStyle: data.hairStyle,
+        eyeColor: data.eyeColor,
+        gender: data.gender,
+        familyMembers: data.familyMembers,
+        culturalElements: data.culturalElements,
+        sessionId: sessionId || null,
+      };
+      
+      console.log('Submitting story form with data:', fullFormData);
+      
+      const response = await apiRequest("POST", "/api/submit-story-form", fullFormData);
 
       toast({
         title: "Story Creation Started!",
         description: "Your personalized story is being created. You'll see the progress shortly.",
       });
 
-      setLocation(`/story-output/${(response as any).orderId}`);
+      // Navigate to story output page
+      const orderId = (response as any).orderId;
+      if (orderId) {
+        console.log('Navigating to story output page:', orderId);
+        setLocation(`/story-output/${orderId}`);
+      } else {
+        console.error('No orderId received from story submission');
+        throw new Error('Failed to create story order');
+      }
     } catch (error: any) {
       toast({
         title: "Story Creation Failed",
@@ -435,7 +477,7 @@ export default function StoryWizard() {
                 voiceType: watchedValues.voiceType
               }}
               onChange={(voiceData: { includeAudio: boolean; voiceType: string }) => {
-                form.setValue('voiceType', voiceData.voiceType);
+                form.setValue('voiceType', voiceData.voiceType as any);
                 form.setValue('includeAudio', voiceData.includeAudio);
               }}
             />
@@ -504,7 +546,7 @@ export default function StoryWizard() {
 
             <div className="text-center">
               <Button
-                onClick={form.handleSubmit(onSubmit)}
+                onClick={form.handleSubmit(onSubmit as any)}
                 disabled={isSubmitting || !form.formState.isValid}
                 size="lg"
                 className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-8 py-3"

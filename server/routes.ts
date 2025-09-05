@@ -1725,29 +1725,50 @@ Write with the quality of classic children's authors - every word should delight
       
       console.log('Story form submission - sessionId:', sessionId);
       
-      // Validate session ID first
+      // Get authenticated user
+      const user = await getUserFromBearer(req);
+      
+      // Check if user has access through credits or subscription
       if (!sessionId) {
-        return res.status(400).json({ 
-          error: "Session ID is required",
-          message: "Please complete checkout first"
-        });
+        // Check if user has credits or subscription
+        const hasAccess = user && (user.credits > 0 || user.subscribed);
+        
+        if (!hasAccess) {
+          return res.status(400).json({ 
+            error: "Purchase required",
+            message: "Please purchase a story or subscribe to continue"
+          });
+        }
+        
+        console.log('User has access through credits/subscription, proceeding without sessionId');
       }
       
       // Validate form data
       const validatedData = storyFormSchema.parse(formData);
       
-      // Get authenticated user if available
-      const user = await getUserFromBearer(req);
-      
-      // Get order by session ID
-      let order = await storage.getStoryOrderBySessionId(sessionId);
+      // Get order by session ID if provided
+      let order = sessionId ? await storage.getStoryOrderBySessionId(sessionId) : null;
       
       if (!order) {
-        console.log(`Creating new story order for session: ${sessionId}`);
-        // Create a new story order if it doesn't exist (for valid sessions from Stripe)
+        console.log(`Creating new story order - sessionId: ${sessionId || 'none'}`);
+        
+        // If no sessionId but user has access, deduct credits
+        if (!sessionId && user) {
+          if (user.credits > 0) {
+            await consumeOneCredit(user.id);
+            console.log(`Deducted 1 credit from user ${user.id}`);
+          } else if (!user.subscribed) {
+            return res.status(400).json({ 
+              error: "Insufficient credits",
+              message: "You need to purchase credits or subscribe to create a story"
+            });
+          }
+        }
+        
+        // Create a new story order
         order = await storage.createStoryOrder({
           userId: user?.id, // Associate with authenticated user if available
-          stripeSessionId: sessionId,
+          stripeSessionId: sessionId || null,
           childName: validatedData.childName,
           age: validatedData.age,
           interests: validatedData.interests,
