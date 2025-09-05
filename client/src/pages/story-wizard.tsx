@@ -56,7 +56,7 @@ export default function StoryWizard() {
       storyType: "single",
       educationalTheme: "none",
       includeAudio: false,
-      voiceType: "21m00Tcm4TlvDq8ikWAM", // Default to Rachel - free ElevenLabs voice
+      voiceType: "professional", // Default voice type
       skinTone: undefined,
       hairColor: undefined,
       eyeColor: undefined,
@@ -130,6 +130,18 @@ export default function StoryWizard() {
   };
 
   const onSubmit = async (data: StoryFormData) => {
+    // Ensure all required fields have values
+    const completeData = {
+      ...data,
+      childName: data.childName || "Your Child",
+      age: data.age || 6,
+      interests: data.interests || "adventures and magic",
+      tone: data.tone || "gentle",
+      storyLength: data.storyLength || "medium",
+      storyType: data.storyType || "single",
+      occasion: data.occasion || "bedtime"
+    };
+    
     const sessionId = new URLSearchParams(window.location.search).get("session_id");
     
     // If no session ID, try to create a test/free story
@@ -151,25 +163,25 @@ export default function StoryWizard() {
     
     setIsSubmitting(true);
     try {
-      // Include all form data from the wizard
+      // Include all form data from the wizard with defaults
       const fullFormData = {
-        childName: data.childName,
-        age: data.age,
-        interests: data.interests,
-        occasion: data.occasion || "bedtime",
-        tone: data.tone,
-        storyLength: data.storyLength,
-        storyType: data.storyType,
-        educationalTheme: data.educationalTheme || "none",
-        includeAudio: data.includeAudio || false,
-        voiceType: data.voiceType || "professional",
-        skinTone: data.skinTone,
-        hairColor: data.hairColor,
-        hairStyle: data.hairStyle,
-        eyeColor: data.eyeColor,
-        gender: data.gender,
-        familyMembers: data.familyMembers,
-        culturalElements: data.culturalElements,
+        childName: completeData.childName,
+        age: completeData.age,
+        interests: completeData.interests,
+        occasion: completeData.occasion,
+        tone: completeData.tone,
+        storyLength: completeData.storyLength,
+        storyType: completeData.storyType,
+        educationalTheme: completeData.educationalTheme || "none",
+        includeAudio: completeData.includeAudio || false,
+        voiceType: completeData.voiceType || "professional",
+        skinTone: completeData.skinTone,
+        hairColor: completeData.hairColor,
+        hairStyle: completeData.hairStyle,
+        eyeColor: completeData.eyeColor,
+        gender: completeData.gender,
+        familyMembers: completeData.familyMembers,
+        culturalElements: completeData.culturalElements,
         sessionId: sessionId || null,
       };
       
@@ -539,18 +551,20 @@ export default function StoryWizard() {
               <Card className="bg-gray-800 border-gray-600 border-dashed">
                 <CardContent className="text-center py-8">
                   <Wand2 className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                  <p className="text-gray-400">Complete the previous steps to see your story preview</p>
+                  <p className="text-gray-400">Story preview will appear here once you fill in the basic information</p>
+                  <p className="text-gray-300 text-sm mt-2">You can still create your story without a preview</p>
                 </CardContent>
               </Card>
             )}
 
             <div className="text-center">
               <Button
-                onClick={() => {
-                  console.log('Button clicked, form errors:', form.formState.errors);
-                  console.log('Form values:', form.getValues());
-                  console.log('Form valid:', form.formState.isValid);
-                  form.handleSubmit(onSubmit as any)();
+                type="button"
+                onClick={async () => {
+                  // Manually trigger form submission without validation blocking
+                  const formData = form.getValues();
+                  console.log('Submitting form with data:', formData);
+                  await onSubmit(formData as any);
                 }}
                 disabled={isSubmitting}
                 size="lg"
@@ -565,7 +579,7 @@ export default function StoryWizard() {
                 ) : (
                   <div className="flex items-center gap-2">
                     <SparklesIcon className="h-5 w-5" />
-                    Create My Story {!form.formState.isValid && '(Debug: Form Invalid)'}
+                    Create My Story
                   </div>
                 )}
               </Button>
