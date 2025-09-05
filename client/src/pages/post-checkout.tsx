@@ -75,8 +75,17 @@ export default function PostCheckout() {
     
     setIsCreatingAccount(true);
     try {
-      // Send magic link for authentication
-      const result = await signIn(emailToUse);
+      // Send magic link with session context preservation
+      const response = await fetch('/api/auth/magic-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          email: emailToUse, 
+          sessionId // Preserve session context
+        })
+      });
+      
+      const result = await response.json();
       if (result.error) {
         toast({
           title: "Account creation failed",
@@ -102,14 +111,28 @@ export default function PostCheckout() {
   };
   
   const handleSkipAccount = () => {
-    // Allow guest access - check if story is completed
-    if (orderInfo?.status === 'completed' && orderInfo?.id) {
+    // Allow guest access - use session_id for context
+    if (!orderInfo || !sessionId) {
+      toast({
+        title: "Session expired",
+        description: "Please return to checkout to complete your purchase.",
+        variant: "destructive",
+      });
+      setLocation('/checkout');
+      return;
+    }
+    
+    // Direct users to the post-checkout success page with session context
+    if (orderInfo.status === 'completed') {
       setLocation(`/story/${orderInfo.id}`);
-    } else if (orderInfo?.requiresStoryDetails) {
-      setLocation(`/story-form?order_id=${orderInfo.id}`);
+    } else if (orderInfo.status === 'paid' || orderInfo.status === 'working') {
+      // Story is being generated, redirect to story page that shows progress
+      setLocation(`/story/${orderInfo.id}`);
+    } else if (orderInfo.requiresStoryDetails) {
+      setLocation(`/story-form?session_id=${sessionId}`);
     } else {
-      // Story is being generated, go to story page which will show progress
-      setLocation(`/story/${orderInfo?.id}`);
+      // Fallback - redirect to story page
+      setLocation(`/story/${orderInfo.id}`);
     }
   };
   

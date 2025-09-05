@@ -5412,17 +5412,17 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
   
-  // Magic link authentication
+  // Magic link authentication with session context
   app.post('/api/auth/magic-link', async (req, res) => {
     try {
-      const { email } = req.body;
+      const { email, sessionId } = req.body;
       
       if (!email) {
         return res.status(400).json({ error: 'Email required' });
       }
       
-      // Send magic link
-      const success = await sendMagicLink(email);
+      // Send magic link with session context preservation
+      const success = await sendMagicLink(email, sessionId);
       
       if (success) {
         // Update user record
@@ -5442,10 +5442,10 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
   
-  // Supabase auth callback (separate route to avoid conflicts)
+  // Supabase auth callback with session context preservation
   app.get('/auth/supabase/callback', async (req, res) => {
     try {
-      const { access_token } = req.query;
+      const { access_token, session_id } = req.query;
       
       if (!access_token) {
         return res.redirect('/?error=auth_failed');
@@ -5462,14 +5462,19 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
           isGuest: false
         });
         
-        res.redirect('/account?auth=success');
+        // Redirect back to post-checkout with session context preserved
+        const redirectUrl = session_id 
+          ? `/post-checkout?session_id=${session_id}&auth=success`
+          : '/account?auth=success';
+          
+        return res.redirect(redirectUrl);
       } else {
-        res.redirect('/?error=auth_failed');
+        return res.redirect('/?error=auth_failed');
       }
       
     } catch (error) {
-      console.error('Auth callback error:', error);
-      res.redirect('/?error=auth_failed');
+      console.error('Supabase callback error:', error);
+      return res.redirect('/?error=auth_failed');
     }
   });
   

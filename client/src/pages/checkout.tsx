@@ -10,7 +10,6 @@ import { telemetryEvents } from "@/lib/telemetry";
 type PackageType = "single" | "pack" | "unlimited";
 
 export default function Checkout() {
-  const [hasExtraImages, setHasExtraImages] = useState(false);
   const [hasVoiceCloning, setHasVoiceCloning] = useState(false);
   const [packageType, setPackageType] = useState<PackageType>("single");
   const [isLoading, setIsLoading] = useState(false);
@@ -22,7 +21,6 @@ export default function Checkout() {
     else if (packageType === "pack") total = 12;
     else if (packageType === "unlimited") total = 19.99;
     
-    if (hasExtraImages && packageType !== "unlimited") total += 1.99;
     if (hasVoiceCloning) total += 4.99;
     return total;
   };
@@ -30,14 +28,13 @@ export default function Checkout() {
   const handleCheckout = async () => {
     setIsLoading(true);
     try {
-      console.log("Starting checkout with:", { hasExtraImages, hasVoiceCloning, packageType });
+      console.log("Starting checkout with:", { hasVoiceCloning, packageType });
       
       // Get collection from URL if present
       const urlParams = new URLSearchParams(window.location.search);
       const collection = urlParams.get("collection");
       
       const response = await apiRequest("POST", "/api/create-checkout", {
-        hasExtraImages,
         hasVoiceCloning,
         packageType,
         collection,
@@ -190,32 +187,6 @@ export default function Checkout() {
             <div className="space-y-4 mb-8">
               <h3 className="text-lg font-semibold mb-4">Premium Add-ons</h3>
 
-              {/* Extra Images Add-on */}
-              {packageType !== "unlimited" && (
-                <div className="bg-white/5 rounded-xl p-6 border border-white/20">
-                  <label className="flex items-center justify-between cursor-pointer">
-                    <div className="flex items-center">
-                      <Checkbox
-                        checked={hasExtraImages}
-                        onCheckedChange={(checked) => setHasExtraImages(checked as boolean)}
-                        className="mr-4"
-                        data-testid="checkbox-extra-images"
-                      />
-                      <div>
-                        <h4 className="font-semibold" data-testid="upsell-extra-images-title">
-                          🎨 3 Extra Story Images Pack
-                        </h4>
-                        <p className="text-white/70 text-sm" data-testid="upsell-extra-images-description">
-                          Three additional beautiful illustrations throughout your story
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-lg font-semibold" data-testid="upsell-extra-images-price">
-                      +$1.99
-                    </div>
-                  </label>
-                </div>
-              )}
 
               {/* Voice Cloning Add-on */}
               <div className="bg-white/5 rounded-xl p-6 border border-white/20">
@@ -251,7 +222,7 @@ export default function Checkout() {
                     <div>
                       <h4 className="font-semibold text-green-400">Everything Included!</h4>
                       <p className="text-white/70 text-sm">
-                        Unlimited stories, extra images, ongoing adventures, voice narration & premium support
+                        Unlimited stories, ongoing adventures, voice narration & premium support
                       </p>
                     </div>
                   </div>

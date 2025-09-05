@@ -78,19 +78,24 @@ export async function validateAccessToken(token: string): Promise<{
 }
 
 /**
- * Send magic link via Supabase Auth
+ * Send magic link via Supabase Auth with session context preservation
  */
-export async function sendMagicLink(email: string): Promise<boolean> {
+export async function sendMagicLink(email: string, sessionId?: string): Promise<boolean> {
   if (!supabase) {
     console.log('Magic link simulation for:', email);
     return true; // Simulate success in development
   }
   
   try {
+    // Preserve session_id through the auth flow
+    const redirectUrl = sessionId 
+      ? `${process.env.REPLIT_DEV_DOMAIN || 'http://localhost:5000'}/auth/supabase/callback?session_id=${sessionId}`
+      : `${process.env.REPLIT_DEV_DOMAIN || 'http://localhost:5000'}/auth/supabase/callback`;
+    
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: {
-        emailRedirectTo: `${process.env.REPLIT_DEV_DOMAIN || 'http://localhost:5000'}/auth/callback`
+        emailRedirectTo: redirectUrl
       }
     });
     
