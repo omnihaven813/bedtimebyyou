@@ -46,11 +46,11 @@ export default function PostCheckout() {
               setLocation(`/story/${orderInfo.id}`);
             } else {
               // Fallback to create if status is unclear
-              setLocation('/create');
+              setLocation('/story-form');
             }
           } else {
             // If can't get order info, go to create as fallback
-            setLocation('/create');
+            setLocation('/story-form');
           }
         }
       } catch {}
@@ -87,7 +87,7 @@ export default function PostCheckout() {
     // If already authenticated and order is ready, redirect appropriately
     if (isAuthenticated && orderInfo) {
       if (orderInfo.status === 'completed') {
-        setLocation('/create');
+        setLocation('/story-form');
       } else if (orderInfo.requiresStoryDetails) {
         setLocation(`/story-form?order_id=${orderInfo.id}`);
       } else if (orderInfo.status === 'paid' || orderInfo.status === 'working') {
@@ -346,7 +346,7 @@ export default function PostCheckout() {
               
               {/* Visible fallback CTA */}
               <div className="mt-6">
-                <a href="/create" className="inline-block px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white">
+                <a href="/story-form" className="inline-block px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white">
                   ➜ Start Your Story
                 </a>
               </div>

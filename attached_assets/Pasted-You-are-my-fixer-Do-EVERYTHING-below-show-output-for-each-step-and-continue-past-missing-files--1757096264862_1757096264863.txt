@@ -1,0 +1,81 @@
+You are my fixer. Do EVERYTHING below, show output for each step, and continue past missing files.
+
+GOAL
+Use /story-form as the canonical “create story” page. Make sure:
+- Supabase magic-link callback sends user to /story-form (after optional /api/autologin).
+- Post-checkout autologin redirects to /story-form.
+- /create works as an alias to /story-form.
+- Email box on post-checkout is hidden when session_id exists.
+- Build the app.
+
+A) ROUTER: ADD /create → /story-form ALIAS
+Find my router file (first that exists):
+- client/src/App.tsx
+- bedtimebyyou/client/src/App.tsx
+Print which one you will edit.
+
+1) Confirm there is a route for path="/story-form" (print that line).
+2) Add an additional route BEFORE NotFound that renders the SAME component but with path="/create".
+   Example:
+   <Route path="/create" component={StoryFormComponent} />
+(Use the same component the /story-form route uses.)
+
+B) SUPABASE CALLBACK → /story-form
+Find or create the Supabase callback page at the first path that exists (create if missing):
+- client/src/pages/auth/supabase-callback.tsx
+- bedtimebyyou/client/src/pages/auth/supabase-callback.tsx
+
+Replace its redirect target so it always navigates to "/story-form" (not "/create" or "/library"), and if ?session_id=… is present, call /api/autologin first.
+The effect should look like:
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sid = params.get("session_id") || "";
+    (async () => {
+      if (sid) {
+        try {
+          const r = await fetch(`/api/autologin?session_id=${encodeURIComponent(sid)}`, { credentials: "include" });
+          await r.json().catch(()=>{});
+        } catch {}
+      }
+      setLocation("/story-form");
+    })();
+  }, [setLocation]);
+
+Print ~40 lines around this effect.
+
+C) POST-CHECKOUT PAGE → /story-form
+Find the post-checkout page (first that exists):
+- client/src/pages/post-checkout.tsx
+- client/src/pages/PostCheckout.tsx
+- bedtimebyyou/client/src/pages/post-checkout.tsx
+- bedtimebyyou/client/src/pages/PostCheckout.tsx
+
+1) In the autologin effect that calls /api/autologin, change any redirect like setLocation('/library') or setLocation('/create') to:
+   setLocation('/story-form')
+2) Hide the email/magic-link UI when a session_id is present by wrapping that block with:
+   { !new URLSearchParams(window.location.search).get("session_id") && ( /* existing email UI */ ) }
+3) Add a visible fallback CTA near the top or bottom:
+   <div className="mt-6">
+     <a href="/story-form" className="inline-block px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white">
+       ➜ Start Your Story
+     </a>
+   </div>
+Print the lines showing the autologin fetch and the setLocation('/story-form').
+
+D) BUILD
+Run:
+- npm run build
+
+E) REPORT
+- Router file edited + the original /story-form route line and the new /create alias line.
+- Callback file path and the redirect effect pointing to /story-form.
+- Post-checkout file path and the redirect line pointing to /story-form.
+- Confirm build succeeded.
+
+F) REMINDERS (PRINT VERBATIM)
+Supabase → Auth → URL Configuration:
+- Site URL: https://bedtimebyyou.com
+- Redirect URLs: https://bedtimebyyou.com/auth/callback/supabase
+Stripe success URL:
+- https://bedtimebyyou.com/post-checkout?session_id={CHECKOUT_SESSION_ID}

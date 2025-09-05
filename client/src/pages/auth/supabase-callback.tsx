@@ -19,7 +19,7 @@ export default function SupabaseCallback() {
         } catch {}
       }
       // Go directly to the story builder (change path if your create route differs)
-      setLocation("/create");
+      setLocation("/story-form");
     }
 
     run();
