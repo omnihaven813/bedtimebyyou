@@ -241,7 +241,16 @@ app.use((req, res, next) => {
     app.use(express.static(clientDist, { maxAge: "30d", etag: true }));
     
     // SPA fallback — after ALL API routes
-    app.get("*", (req: Request, res: Response, next: NextFunction) => {
+    
+// --- health endpoints (must be before SPA/static fallback) ---
+app.get('/healthz', (_req, res) => {
+  res.type('text/plain').send('ok');
+});
+app.get('/api/health', (_req, res) => {
+  res.json({ status: 'ok' });
+});
+// --- end health endpoints ---
+app.get("*", (req: Request, res: Response, next: NextFunction) => {
       if (req.path.startsWith("/api")) return next();
       return res.sendFile(path.join(clientDist, "index.html"));
     });
