@@ -17,6 +17,7 @@ import {
   generateSampleCapMessage,
   type LCEInput
 } from '../lib/legendary_character_engine';
+import { generateStory } from './lib/storyGenerator';
 
 /**
  * Generate story content and images for a story order
@@ -40,62 +41,56 @@ export async function generateStoryAsync(
       includeAudio: storyOrder.includeAudio
     });
     
-    // Create LCE character from story order
-    const lceInput: LCEInput = {
-      child_name: storyOrder.childName,
-      age: storyOrder.age,
-      gender: storyOrder.gender || "skip",
-      pronouns: storyOrder.pronouns || { subject: "they", object: "them", possessive: "their" },
-      skin_tone: storyOrder.skinTone || "medium skin",
-      hair: {
-        color: storyOrder.hairColor || "brown",
-        style: storyOrder.hairStyle || "wavy",
-        length: storyOrder.hairLength || "shoulder-length"
-      },
-      eye_color: storyOrder.eyeColor || "brown",
-      outfit: {
-        top: {
-          type: storyOrder.outfitTop || "t-shirt",
-          color: storyOrder.outfitTopColor || "blue",
-          pattern: storyOrder.outfitTopPattern || "solid"
-        },
-        bottom: {
-          type: storyOrder.outfitBottom || "pants",
-          color: storyOrder.outfitBottomColor || "dark blue"
-        },
-        shoes: {
-          type: storyOrder.shoesType || "sneakers",
-          color: storyOrder.shoesColor || "white"
-        }
-      },
-      interests: Array.isArray(storyOrder.interests) ? storyOrder.interests : [storyOrder.interests],
-      setting: storyOrder.setting || "magical bedroom adventure",
-      lesson_focus: storyOrder.lessonFocus || "habit1",
-      story_mode: storyOrder.storyMode || "single",
-      story_length_pages: storyOrder.pages || 4,
-      ending_mode: storyOrder.endingMode || "resolution",
-      addon_images: storyOrder.addonImages || "none",
-      addon_voice: storyOrder.includeAudio || false
+    // Convert gender field for new generator
+    const childGender = storyOrder.gender === "girl" ? "girl" : 
+                       storyOrder.gender === "boy" ? "boy" : "boy"; // Default to boy for non-binary/prefer-not-to-say
+    
+    // Parse interests from string or array
+    const interests = Array.isArray(storyOrder.interests) 
+      ? storyOrder.interests 
+      : storyOrder.interests ? storyOrder.interests.split(',').map((s: string) => s.trim()) : [];
+    
+    // Map tone and generate story using new simplified generator
+    const lessonMap: Record<string, string> = {
+      gentle: "kindness and peaceful problem-solving",
+      adventurous: "courage and exploration", 
+      funny: "joy and laughter through friendship",
+      educational: "learning and discovery"
     };
     
-    // Create LCE character with visual lock
-    const lceCharacter = createLCECharacter(lceInput);
-    console.log(`[LCE] Character locked with ID: ${lceCharacter.character_id}`);
-    
-    // Convert LCE input to StoryPlan for quality wrapper
-    const storyPlan: StoryPlan = convertLCEToStoryPlan(lceInput, lceCharacter);
-    
-    // Use quality wrapper for story generation with story type specific guardrails
-    console.log(`[Story + Art Orchestrator] Using quality wrapper for ${storyPlan.storyType || 'single'} story generation`);
-    const { title, story, wordCount, diagnostics } = await writeStoryWithQuality(storyPlan, {
-      callLLM,
-      // Let story type determine appropriate quality guardrails
+    console.log(`[New Story Generator] Generating story for ${storyOrder.childName} (${childGender})`);
+    const { modelUsed, story } = await generateStory({
+      childName: storyOrder.childName,
+      childGender,
+      interests,
+      setting: storyOrder.setting || "a cozy magical bedroom where dreams come alive",
+      themeOrLesson: lessonMap[storyOrder.tone || 'gentle'] || "kindness and courage",
+      antagonistOrChallenge: storyOrder.occasion 
+        ? `celebrating ${storyOrder.occasion} while solving a gentle challenge`
+        : "a playful adventure that teaches valuable life lessons"
     });
     
-    console.log(`[Story + Art Orchestrator] Quality story generated: ${wordCount} words`);
-    console.log(`[Story + Art Orchestrator] Story diagnostics:`, diagnostics);
+    const wordCount = story.split(/\s+/).length;
+    console.log(`[New Story Generator] Generated ${wordCount} words using ${modelUsed}`);
+    
+    // Create minimal character for backwards compatibility with illustration system
+    const lceCharacter = {
+      character_id: `${storyOrder.childName}-${Date.now()}`,
+      visual_descriptor: `A ${childGender === 'girl' ? 'friendly young girl' : 'friendly young boy'} named ${storyOrder.childName}, age ${storyOrder.age}`,
+      appearance: {
+        age: storyOrder.age,
+        gender: childGender,
+        skin_tone: storyOrder.skinTone || "medium skin",
+        hair: storyOrder.hairColor || "brown hair",
+        eyes: storyOrder.eyeColor || "brown eyes"
+      }
+    };
+    
+    // Generate a simple title from the story content
+    const title = `${storyOrder.childName}'s ${interests[0] || 'Magical'} Adventure`;
     
     // Create story JSON structure compatible with existing system
+    const storyPages = Math.max(2, Math.min(storyOrder.pages || 4, 20)); // Default to 4 pages, max 20
     const storyJson = {
       title,
       story_full: {
@@ -103,17 +98,17 @@ export async function generateStoryAsync(
         sections: [{ text: story }]
       },
       lce_character: lceCharacter,
-      illustrations: generateIllustrationPlaceholders(lceInput.story_length_pages || 4),
+      illustrations: generateIllustrationPlaceholders(storyPages),
       word_count: wordCount,
       state: "paywall_ready"
     };
     
     // Track cost for story generation  
     costTracker.logTextGeneration({
-      model: process.env.MODEL_TEXT_PROSE || "gpt-4o",
+      model: modelUsed,
       inputTokens: 150, // Estimate
       outputTokens: story.length / 4, // Rough estimate
-      purpose: `Story generation (${lceInput.story_mode} mode)`
+      purpose: `Story generation (${storyOrder.storyType || 'single'} mode)`
     });
     
     // Generate illustration briefs using the new ILLUST_GUIDE system
@@ -129,11 +124,11 @@ export async function generateStoryAsync(
     // Generate premium narration if voice add-on purchased (before image generation)
     let audioUrl = null;
     let ssmlContent = null;
-    if (storyOrder.addonVoice && storyOrder.voiceType) {
+    if (storyOrder.includeAudio && storyOrder.voiceType) {
       console.log(`[Story Generation] Generating premium SSML narration with voice: ${storyOrder.voiceType}`);
       
       try {
-        const setPieceHint = storyPlan.beats?.set_piece || "";
+        const setPieceHint = "exciting adventure moment";
         const audioInfo = await maybeGenerateNarration(story, setPieceHint, storyOrder.voiceType);
         
         // Save narration info if successfully generated

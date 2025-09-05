@@ -32,8 +32,7 @@ export async function processStoryGeneration(job: Job<StoryJobData>): Promise<St
     
     // Update status to indicate processing (working)
     await storage.updateStoryOrder(orderId, { 
-      status: 'working',
-      queueJobId: job.id 
+      status: 'working'
     });
     console.log(`[Story Worker] Updated order ${orderId} status to 'working'`);
     
@@ -47,9 +46,8 @@ export async function processStoryGeneration(job: Job<StoryJobData>): Promise<St
     const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
     
     if (mode === 'rewrite' && rewriteInstructions) {
-      // Handle story rewrite
-      const { rewriteStoryAsync } = await import('../../generateStory');
-      await rewriteStoryAsync(orderId, { ...storyOrder, rewriteInstructions }, storage);
+      // Handle story rewrite (reuse main generator with instructions)
+      await generateStoryAsync(orderId, { ...storyOrder, rewriteInstructions }, storage, openai);
     } else {
       // Handle new story generation
       await generateStoryAsync(orderId, storyOrder, storage, openai);
@@ -58,52 +56,22 @@ export async function processStoryGeneration(job: Job<StoryJobData>): Promise<St
     // Get updated order
     const updatedOrder = await storage.getStoryOrder(orderId);
     
-    // Queue image generation if needed
-    if (updatedOrder.hasIllustration && updatedOrder.storyJson) {
-      console.log(`[Story Worker] Queueing image generation for order ${orderId}`);
-      await job.updateProgress({
-        stage: 'queueing_images',
-        message: 'Preparing illustration generation...'
-      });
-      
-      const imageQueue = getImageQueue();
-      if (imageQueue) {
-        await imageQueue.add('generate-images', {
-          orderId,
-          storyOrder: updatedOrder,
-          storyJson: JSON.parse(updatedOrder.storyJson)
-        });
-      } else {
-        console.warn(`[Story Worker] Image queue not available for order ${orderId}`);
-      }
+    // Queue image generation if needed (check if illustrations are included)
+    if (updatedOrder && updatedOrder.illustrationUrl && updatedOrder.storyContent) {
+      console.log(`[Story Worker] Story generated with illustrations for order ${orderId}`);
+      // Illustrations are already generated in the main story generation process
     }
     
     // Queue audio generation if needed
-    if (updatedOrder.includeAudio && updatedOrder.voiceType) {
-      console.log(`[Story Worker] Queueing audio generation for order ${orderId}`);
-      await job.updateProgress({
-        stage: 'queueing_audio',
-        message: 'Preparing audio narration...'
-      });
-      
-      const audioQueue = getAudioQueue();
-      if (audioQueue) {
-        await audioQueue.add('generate-audio', {
-          orderId,
-          storyContent: updatedOrder.storyContent,
-          voiceType: updatedOrder.voiceType,
-          childName: updatedOrder.childName
-        });
-      } else {
-        console.warn(`[Story Worker] Audio queue not available for order ${orderId}`);
-      }
+    if (updatedOrder && updatedOrder.audioUrl) {
+      console.log(`[Story Worker] Story generated with audio for order ${orderId}`);
+      // Audio is already generated in the main story generation process
     }
     
-    // If no illustrations or audio needed, mark as ready
-    if (!updatedOrder.hasIllustration && !updatedOrder.includeAudio) {
-      await storage.updateStoryOrder(orderId, { status: 'ready' });
+    // Check if story generation is complete
+    if (updatedOrder && (updatedOrder.status === 'completed' || updatedOrder.status === 'ready')) {
       const elapsedMs = Date.now() - startTime;
-      console.log(`[Story Worker] Completed story without additional assets for order ${orderId} in ${elapsedMs}ms`);
+      console.log(`[Story Worker] Order ${orderId} completed successfully in ${elapsedMs}ms`);
     }
     
     const elapsedMs = Date.now() - startTime;
@@ -111,8 +79,8 @@ export async function processStoryGeneration(job: Job<StoryJobData>): Promise<St
     
     return {
       orderId,
-      status: 'ready',
-      storyContent: updatedOrder.storyContent
+      status: 'completed',
+      storyContent: updatedOrder?.storyContent || ''
     };
     
   } catch (error) {
@@ -122,8 +90,7 @@ export async function processStoryGeneration(job: Job<StoryJobData>): Promise<St
     // Update order status to failed with detailed error logging
     try {
       await storage.updateStoryOrder(orderId, {
-        status: 'failed',
-        error: error instanceof Error ? error.message : 'Unknown error'
+        status: 'failed'
       });
       console.log(`[Story Worker] Updated order ${orderId} status to 'failed'`);
     } catch (updateError) {
