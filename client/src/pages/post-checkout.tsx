@@ -45,12 +45,12 @@ export default function PostCheckout() {
             } else if (orderInfo.status === 'completed') {
               setLocation(`/story/${orderInfo.id}`);
             } else {
-              // Fallback to library if status is unclear
-              setLocation('/library');
+              // Fallback to create if status is unclear
+              setLocation('/create');
             }
           } else {
-            // If can't get order info, go to library as fallback
-            setLocation('/library');
+            // If can't get order info, go to create as fallback
+            setLocation('/create');
           }
         }
       } catch {}
@@ -87,7 +87,7 @@ export default function PostCheckout() {
     // If already authenticated and order is ready, redirect appropriately
     if (isAuthenticated && orderInfo) {
       if (orderInfo.status === 'completed') {
-        setLocation('/library');
+        setLocation('/create');
       } else if (orderInfo.requiresStoryDetails) {
         setLocation(`/story-form?order_id=${orderInfo.id}`);
       } else if (orderInfo.status === 'paid' || orderInfo.status === 'working') {
@@ -267,77 +267,89 @@ export default function PostCheckout() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-              {/* Benefits of creating account */}
-              <div className="bg-purple-50 rounded-lg p-4">
-                <h3 className="font-semibold mb-2 flex items-center gap-2">
-                  <BookOpen className="w-4 h-4" />
-                  Why create an account?
-                </h3>
-                <ul className="list-disc list-inside space-y-1 text-sm text-gray-600">
-                  <li>Access all your purchased stories anytime</li>
-                  <li>Never lose your story links</li>
-                  <li>Track your story history</li>
-                  <li>Get exclusive discounts and offers</li>
-                </ul>
-              </div>
+              {/* Hide email form when session_id is present */}
+              {!new URLSearchParams(window.location.search).get("session_id") && (
+                <>
+                  {/* Benefits of creating account */}
+                  <div className="bg-purple-50 rounded-lg p-4">
+                    <h3 className="font-semibold mb-2 flex items-center gap-2">
+                      <BookOpen className="w-4 h-4" />
+                      Why create an account?
+                    </h3>
+                    <ul className="list-disc list-inside space-y-1 text-sm text-gray-600">
+                      <li>Access all your purchased stories anytime</li>
+                      <li>Never lose your story links</li>
+                      <li>Track your story history</li>
+                      <li>Get exclusive discounts and offers</li>
+                    </ul>
+                  </div>
+                  
+                  {/* Account creation form */}
+                  <div className="space-y-4">
+                    <div>
+                      <Label htmlFor="email">Email Address</Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        placeholder="your@email.com"
+                        value={email || orderInfo?.email || ""}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="mt-1"
+                        data-testid="input-email"
+                      />
+                      <p className="text-xs text-gray-500 mt-1">
+                        We'll send you a magic link to sign in
+                      </p>
+                    </div>
+                    
+                    <Button 
+                      onClick={handleCreateAccount}
+                      disabled={isCreatingAccount}
+                      className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
+                      data-testid="button-create-account"
+                    >
+                      {isCreatingAccount ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Creating Account...
+                        </>
+                      ) : (
+                        <>
+                          <User className="w-4 h-4 mr-2" />
+                          Create Account & Continue
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  
+                  <div className="relative">
+                    <div className="absolute inset-0 flex items-center">
+                      <div className="w-full border-t border-gray-200" />
+                    </div>
+                    <div className="relative flex justify-center text-xs uppercase">
+                      <span className="bg-white px-2 text-gray-500">Or</span>
+                    </div>
+                  </div>
+                  
+                  {/* Skip account creation */}
+                  <Button 
+                    variant="outline" 
+                    onClick={handleSkipAccount}
+                    className="w-full"
+                    data-testid="button-skip-account"
+                  >
+                    Continue Without Account
+                    <ArrowRight className="w-4 h-4 ml-2" />
+                  </Button>
+                </>
+              )}
               
-              {/* Account creation form */}
-              <div className="space-y-4">
-                <div>
-                  <Label htmlFor="email">Email Address</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    placeholder="your@email.com"
-                    value={email || orderInfo?.email || ""}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="mt-1"
-                    data-testid="input-email"
-                  />
-                  <p className="text-xs text-gray-500 mt-1">
-                    We'll send you a magic link to sign in
-                  </p>
-                </div>
-                
-                <Button 
-                  onClick={handleCreateAccount}
-                  disabled={isCreatingAccount}
-                  className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700"
-                  data-testid="button-create-account"
-                >
-                  {isCreatingAccount ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Creating Account...
-                    </>
-                  ) : (
-                    <>
-                      <User className="w-4 h-4 mr-2" />
-                      Create Account & Continue
-                    </>
-                  )}
-                </Button>
+              {/* Visible fallback CTA */}
+              <div className="mt-6">
+                <a href="/create" className="inline-block px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white">
+                  ➜ Start Your Story
+                </a>
               </div>
-              
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-gray-200" />
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-white px-2 text-gray-500">Or</span>
-                </div>
-              </div>
-              
-              {/* Skip account creation */}
-              <Button 
-                variant="outline" 
-                onClick={handleSkipAccount}
-                className="w-full"
-                data-testid="button-skip-account"
-              >
-                Continue Without Account
-                <ArrowRight className="w-4 h-4 ml-2" />
-              </Button>
               
               <p className="text-xs text-center text-gray-500">
                 You can always create an account later from your story page
