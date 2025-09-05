@@ -439,7 +439,7 @@ export const storyFormSchema = z.object({
   
   // Advanced story options
   storyType: z.enum(["single", "series", "educational", "interactive"]).default("single"),
-  educationalTheme: z.enum(["math", "science", "social-emotional", "language", "kindness", "friendship", "courage", "patience", "gratitude", "none"]).default("none"),
+  educationalTheme: z.enum(["math", "science", "social-emotional", "language", "kindness", "friendship", "courage", "patience", "gratitude", "nature", "creativity", "none"]).default("none"),
   includeAudio: z.boolean().default(false),
   voiceType: z.enum(["parent", "professional", "character"]).default("professional"),
   

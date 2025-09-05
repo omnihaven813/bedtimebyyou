@@ -10,8 +10,8 @@ import path from 'path';
 const MODEL_TEXT_PROSE = process.env.MODEL_TEXT_PROSE || 'gpt-4o';
 const MODEL_TEXT_DEFAULT = process.env.MODEL_TEXT_DEFAULT || 'gpt-4o-mini';
 
-// Override for samples - use reliable non-reasoning model
-const MODEL_SAMPLE_OVERRIDE = 'gpt-4o-mini';
+// Override for samples - use GPT-5 for incredible quality (fallback to gpt-4o)
+const MODEL_SAMPLE_OVERRIDE = process.env.MODEL_TEXT_PROSE || 'gpt-4o';
 
 export type StoryPlan = 'subscriber' | 'finale' | 'paid_oneoff' | 'sample' | 'preview' | 'default';
 
