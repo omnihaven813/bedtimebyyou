@@ -39,18 +39,18 @@ export default function PostCheckout() {
           if (orderInfo) {
             // Route based on order status - same logic as authenticated flow
             if (orderInfo.requiresStoryDetails) {
-              setLocation(`/story-form?order_id=${orderInfo.id}`);
+              setLocation(`/story-wizard`);
             } else if (orderInfo.status === 'paid' || orderInfo.status === 'working') {
               setLocation(`/story/${orderInfo.id}`);
             } else if (orderInfo.status === 'completed') {
               setLocation(`/story/${orderInfo.id}`);
             } else {
-              // Fallback to create if status is unclear
-              setLocation(`/story-form?session_id=${sessionId}`);
+              // Fallback to story wizard
+              setLocation(`/story-wizard`);
             }
           } else {
-            // If can't get order info, go to create as fallback
-            setLocation(`/story-form?session_id=${sessionId}`);
+            // If can't get order info, go to story wizard as fallback
+            setLocation(`/story-wizard`);
           }
         }
       } catch {}
@@ -87,9 +87,9 @@ export default function PostCheckout() {
     // If already authenticated and order is ready, redirect appropriately
     if (isAuthenticated && orderInfo) {
       if (orderInfo.status === 'completed') {
-        setLocation(`/story-form?session_id=${sessionId}`);
+        setLocation(`/story-wizard`);
       } else if (orderInfo.requiresStoryDetails) {
-        setLocation(`/story-form?order_id=${orderInfo.id}`);
+        setLocation(`/story-wizard`);
       } else if (orderInfo.status === 'paid' || orderInfo.status === 'working') {
         // Story is being generated, go to story page which will show progress
         setLocation(`/story/${orderInfo.id}`);
@@ -164,7 +164,7 @@ export default function PostCheckout() {
       // Story is being generated, redirect to story page that shows progress
       setLocation(`/story/${orderInfo.id}`);
     } else if (orderInfo.requiresStoryDetails) {
-      setLocation(`/story-form?session_id=${sessionId}`);
+      setLocation(`/story-wizard`);
     } else {
       // Fallback - redirect to story page
       setLocation(`/story/${orderInfo.id}`);
@@ -346,7 +346,7 @@ export default function PostCheckout() {
               
               {/* Visible fallback CTA */}
               <div className="mt-6">
-                <a href="/story-form" className="inline-block px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white">
+                <a href="/story-wizard" className="inline-block px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white">
                   ➜ Start Your Story
                 </a>
               </div>
