@@ -31,6 +31,7 @@ export default function StoryForm() {
     defaultValues: {
       childName: "",
       age: 6,
+      gender: "prefer-not-to-say",
       interests: "",
       occasion: "",
       tone: "gentle",
@@ -44,7 +45,7 @@ export default function StoryForm() {
       eyeColor: undefined,
       characterImage: undefined,
       characterAnalysis: undefined,
-      familyMembers: [],
+      familyMembers: "",
       culturalElements: "",
     },
   });
@@ -265,6 +266,33 @@ export default function StoryForm() {
                 </div>
 
                 <div className="grid gap-6 md:grid-cols-2 mt-6">
+                  <FormField
+                    control={form.control}
+                    name="gender"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel data-testid="label-gender">Child's Gender</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || "prefer-not-to-say"}>
+                          <FormControl>
+                            <SelectTrigger className="bg-white/10 border-white/20 text-white" data-testid="select-gender">
+                              <SelectValue placeholder="Select gender" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="girl">Girl</SelectItem>
+                            <SelectItem value="boy">Boy</SelectItem>
+                            <SelectItem value="non-binary">Non-binary / Another</SelectItem>
+                            <SelectItem value="prefer-not-to-say">Prefer not to say</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormDescription className="text-white/60">
+                          Helps us use appropriate pronouns in the story
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
                   <FormField
                     control={form.control}
                     name="interests"
@@ -489,8 +517,7 @@ export default function StoryForm() {
                             placeholder="e.g., little sister Emma, dog Buddy, grandma Sarah"
                             className="bg-white/10 border-white/20 text-white placeholder-white/50 min-h-[80px]"
                             data-testid="input-family-members"
-                            value={field.value?.join(', ') || ''}
-                            onChange={(e) => field.onChange(e.target.value ? e.target.value.split(', ').map(s => s.trim()) : [])}
+                            {...field}
                           />
                         </FormControl>
                         <FormDescription className="text-white/60">

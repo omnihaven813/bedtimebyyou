@@ -444,14 +444,14 @@ export const storyFormSchema = z.object({
   voiceType: z.enum(["parent", "professional", "character"]).default("professional"),
   
   // Family & Character customization
-  childGender: z.enum(["girl", "boy", "non-binary", "prefer-not-to-say"]).optional().default("prefer-not-to-say"),
+  gender: z.enum(["girl", "boy", "non-binary", "prefer-not-to-say"]).optional().default("prefer-not-to-say"),
   skinTone: z.enum(["light", "medium-light", "medium", "medium-dark", "dark"]).optional(),
   hairColor: z.enum(["blonde", "brown", "black", "red", "auburn", "gray", "white", "curly brown", "wavy blonde", "straight black"]).optional(),
   hairStyle: z.enum(["short", "medium", "long", "ponytail", "braids", "curly", "straight", "wavy"]).optional(),
   eyeColor: z.enum(["brown", "blue", "green", "hazel", "gray", "amber"]).optional(),
   characterImage: z.string().optional(),
   characterAnalysis: z.string().optional(), // Detailed analysis from photo upload
-  familyMembers: z.array(z.string()).default([]), // siblings, pets, relatives
+  familyMembers: z.string().optional(), // siblings, pets, relatives
   culturalElements: z.string().optional(), // traditions, holidays, customs
 });
 
