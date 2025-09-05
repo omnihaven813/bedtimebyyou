@@ -209,7 +209,7 @@ export default function PricingSection() {
                   onClick={async () => {
                     try {
                       const body = {
-                        extraImages: singleExtraImages,
+                        extraImages: false,
                         voiceClone: singleVoiceClone
                       };
                       const response = await fetch('/api/checkout/single-story', {
@@ -313,7 +313,7 @@ export default function PricingSection() {
                 onClick={async () => {
                   try {
                     const body = {
-                      extraImages: packExtraImages,
+                      extraImages: false,
                       voiceClone: packVoiceClone
                     };
                     const response = await fetch('/api/checkout/three-pack', {

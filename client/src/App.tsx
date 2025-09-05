@@ -28,6 +28,7 @@ import PostCheckout from "@/pages/post-checkout";
 import Referrals from "@/pages/referrals";
 import AdminPanel from "@/pages/admin-panel";
 import TermsOfService from "@/pages/terms-of-service";
+import SupabaseCallback from "@/pages/auth/supabase-callback";
 import PrivacyPolicy from "@/pages/privacy-policy";
 import Success from "@/pages/success";
 import CancelPage from "@/pages/cancel";
@@ -95,6 +96,7 @@ function Router() {
           <Route path="/terms" component={TermsOfService} />
           <Route path="/privacy" component={PrivacyPolicy} />
           <Route path="/success" component={Success} />
+          <Route path="/auth/callback/supabase" component={SupabaseCallback} />
           <Route component={NotFound} />
         </Switch>
       </div>

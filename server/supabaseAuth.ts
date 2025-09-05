@@ -88,9 +88,10 @@ export async function sendMagicLink(email: string, sessionId?: string): Promise<
   
   try {
     // Preserve session_id through the auth flow
-    const redirectUrl = sessionId 
-      ? `${process.env.REPLIT_DEV_DOMAIN || 'http://localhost:5000'}/auth/supabase/callback?session_id=${sessionId}`
-      : `${process.env.REPLIT_DEV_DOMAIN || 'http://localhost:5000'}/auth/supabase/callback`;
+    const baseUrl = process.env.APP_URL || process.env.REPLIT_DEV_DOMAIN || "http://localhost:5000";
+const redirectUrl = sessionId
+  ? `${baseUrl}/auth/callback/supabase?session_id=${sessionId}`
+  : `${baseUrl}/auth/callback/supabase`;
     
     const { error } = await supabase.auth.signInWithOtp({
       email,

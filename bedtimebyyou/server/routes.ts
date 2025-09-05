@@ -5807,16 +5807,13 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // **ONE-TIME PURCHASE ENDPOINTS**
   
   // Helper to build add-on line items from request body
-  function addonLineItems(body: any) {
-    const items = [];
-    if (body?.extraImages) {
-      items.push({ price: process.env.STRIPE_PRICE_ID_ADDON_IMAGES, quantity: 1 });
-    }
-    if (body?.voiceClone) {
-      items.push({ price: process.env.STRIPE_PRICE_ID_ADDON_VOICE, quantity: 1 });
-    }
-    return items;
-  }
+  function addonLineItems(body:any){
+  const items:any[] = [];
+  // Extra Images add-on disabled site-wide
+  // if (body?.extraImages) { items.push({ price: process.env.STRIPE_PRICE_ID_ADDON_IMAGES, quantity: 1 }); }
+  if (body?.voiceClone) { items.push({ price: process.env.STRIPE_PRICE_ID_ADDON_VOICE, quantity: 1 }); }
+  return items;
+}
   
   // ---------- Single Story One-Time Checkout ----------
   app.post("/api/checkout/single-story", async (req, res) => {
