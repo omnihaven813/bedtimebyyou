@@ -561,10 +561,36 @@ export default function StoryWizard() {
               <Button
                 type="button"
                 onClick={async () => {
-                  // Manually trigger form submission without validation blocking
-                  const formData = form.getValues();
-                  console.log('Submitting form with data:', formData);
-                  await onSubmit(formData as any);
+                  setIsSubmitting(true);
+                  try {
+                    // Get all form values with defaults
+                    const formData = {
+                      childName: form.getValues('childName') || 'Alex',
+                      age: form.getValues('age') || 6,
+                      interests: form.getValues('interests') || 'adventures and magic',
+                      occasion: form.getValues('occasion') || 'bedtime',
+                      tone: form.getValues('tone') || 'gentle',
+                      storyLength: form.getValues('storyLength') || 'medium',
+                      storyType: form.getValues('storyType') || 'single',
+                      educationalTheme: form.getValues('educationalTheme') || 'none',
+                      includeAudio: form.getValues('includeAudio') || false,
+                      voiceType: form.getValues('voiceType') || 'professional',
+                      skinTone: form.getValues('skinTone'),
+                      hairColor: form.getValues('hairColor'),
+                      hairStyle: form.getValues('hairStyle'),
+                      eyeColor: form.getValues('eyeColor'),
+                      gender: form.getValues('gender'),
+                      familyMembers: form.getValues('familyMembers'),
+                      culturalElements: form.getValues('culturalElements'),
+                      characterImage: form.getValues('characterImage'),
+                      characterAnalysis: form.getValues('characterAnalysis')
+                    };
+                    console.log('Creating story with data:', formData);
+                    await onSubmit(formData as any);
+                  } catch (error) {
+                    console.error('Error submitting:', error);
+                    setIsSubmitting(false);
+                  }
                 }}
                 disabled={isSubmitting}
                 size="lg"
