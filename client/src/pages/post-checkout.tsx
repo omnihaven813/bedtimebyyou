@@ -20,7 +20,21 @@ interface OrderInfo {
 }
 
 export default function PostCheckout() {
+  // AUTOCALL_AUTOLOGIN
   const [, setLocation] = useLocation();
+  useEffect(() => {
+    const sid = new URLSearchParams(window.location.search).get('session_id') || '';
+    if (!sid) return;
+    (async () => {
+      try {
+        const r = await fetch(`/api/autologin?session_id=${encodeURIComponent(sid)}`, { credentials: 'include' });
+        const j = await r.json();
+        if (j && j.ok) {
+          setLocation('/library');
+        }
+      } catch {}
+    })();
+  }, [setLocation]);
   const { toast } = useToast();
   const { user, isAuthenticated, signIn } = useAuth();
   const [email, setEmail] = useState("");

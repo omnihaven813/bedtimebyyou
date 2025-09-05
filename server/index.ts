@@ -284,20 +284,35 @@ app.use(express.static(clientDist, { maxAge: "30d", etag: true }));
     
     // SPA fallback — after ALL API routes
     
-// --- health endpoints (must be before SPA/static fallback) ---
+// --- health + autologin endpoints (must be before SPA/static fallback) ---
 app.get('/healthz', (_req, res) => {
   res.type('text/plain').send('ok');
 });
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
-// --- end health endpoints ---
-
-app.get('/api/me', async (req, res) => {
+app.get('/api/me', (req, res) => {
   const u = getUserSession(req);
   if (!u) return res.status(401).json({ ok: false });
   res.json({ ok: true, email: u.email });
 });
+app.get('/api/autologin', async (req, res) => {
+  const sid = String(req.query.session_id || '');
+  if (!sid) return res.status(400).json({ ok:false, error:'missing session_id' });
+  try {
+    const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+    const sess = await stripe.checkout.sessions.retrieve(sid);
+    const email = (sess.customer_details && sess.customer_details.email) || sess.customer_email;
+    if (!email) return res.status(400).json({ ok:false, error:'no email on session' });
+    await dbPool.query('insert into users(email) values($1) on conflict (email) do nothing', [email]);
+    await dbPool.query('insert into orders(id, email) values($1, $2) on conflict (id) do nothing', [sid, email]);
+    setUserSession(res, email);
+    return res.json({ ok:true, email });
+  } catch (e: any) {
+    return res.status(500).json({ ok:false, error:String(e.message || e) });
+  }
+});
+// --- end health + autologin endpoints ---
 app.get("*", (req: Request, res: Response, next: NextFunction) => {
       if (req.path.startsWith("/api")) return next();
       return res.sendFile(path.join(clientDist, "index.html"));

@@ -5809,8 +5809,7 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
   // Helper to build add-on line items from request body
   function addonLineItems(body:any){
   const items:any[] = [];
-  // Extra Images add-on disabled
-  // if (body?.extraImages) { items.push({ price: process.env.STRIPE_PRICE_ID_ADDON_IMAGES, quantity: 1 }); }
+  // Extra Images disabled
   if (body?.voiceClone) { items.push({ price: process.env.STRIPE_PRICE_ID_ADDON_VOICE, quantity: 1 }); }
   return items;
 }
