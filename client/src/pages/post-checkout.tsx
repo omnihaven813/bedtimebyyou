@@ -46,11 +46,11 @@ export default function PostCheckout() {
               setLocation(`/story/${orderInfo.id}`);
             } else {
               // Fallback to create if status is unclear
-              setLocation('/story-form');
+              setLocation(`/story-form?session_id=${sessionId}`);
             }
           } else {
             // If can't get order info, go to create as fallback
-            setLocation('/story-form');
+            setLocation(`/story-form?session_id=${sessionId}`);
           }
         }
       } catch {}
@@ -87,7 +87,7 @@ export default function PostCheckout() {
     // If already authenticated and order is ready, redirect appropriately
     if (isAuthenticated && orderInfo) {
       if (orderInfo.status === 'completed') {
-        setLocation('/story-form');
+        setLocation(`/story-form?session_id=${sessionId}`);
       } else if (orderInfo.requiresStoryDetails) {
         setLocation(`/story-form?order_id=${orderInfo.id}`);
       } else if (orderInfo.status === 'paid' || orderInfo.status === 'working') {
@@ -294,7 +294,7 @@ export default function PostCheckout() {
                         placeholder="your@email.com"
                         value={email || orderInfo?.email || ""}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="mt-1"
+                        className="mt-1 text-gray-900 dark:text-white"
                         data-testid="input-email"
                       />
                       <p className="text-xs text-gray-500 mt-1">

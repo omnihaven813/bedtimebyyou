@@ -18,8 +18,8 @@ export default function SupabaseCallback() {
           await r.json().catch(() => {});
         } catch {}
       }
-      // Go directly to the story builder (change path if your create route differs)
-      setLocation("/story-form");
+      // Go directly to the story builder with session_id if available
+      setLocation(sid ? `/story-form?session_id=${sid}` : "/story-form");
     }
 
     run();

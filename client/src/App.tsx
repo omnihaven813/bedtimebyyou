@@ -99,7 +99,10 @@ function Router() {
           <Route path="/auth/callback/supabase" component={SupabaseCallback} />
           <Route path="/create">
             {() => {
-              window.location.href = '/story-form';
+              // Preserve session_id when redirecting
+              const params = new URLSearchParams(window.location.search);
+              const sessionId = params.get('session_id');
+              window.location.href = sessionId ? `/story-form?session_id=${sessionId}` : '/story-form';
               return null;
             }}
           </Route>
