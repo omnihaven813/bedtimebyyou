@@ -157,11 +157,7 @@ app.use((req, res, next) => {
   // Initialize email service
   initEmail();
   
-  // Health & readiness endpoints for autoscaling
-  app.get("/api/health", (_req, res) => res.json({ ok: true, ts: Date.now() }));
-  app.get("/healthz", (_req, res) => res.status(200).send("ok"));
-  
-  // Add health routes
+  // Add health routes (includes /api/health and /healthz endpoints)
   app.use(healthRouter);
   app.use(stripeWebhookRouter);
   

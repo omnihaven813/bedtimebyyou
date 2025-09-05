@@ -14,6 +14,13 @@ router.get("/api/health", async (_req, res) => {
   });
 });
 
-router.get("/healthz", (_req, res) => res.status(200).send("ok"));
+router.get("/healthz", (_req, res) => {
+  res.status(200).json({
+    status: "ok",
+    timestamp: new Date().toISOString(),
+    service: "bedtimebyyou",
+    environment: process.env.NODE_ENV || "development"
+  });
+});
 
 export default router;
