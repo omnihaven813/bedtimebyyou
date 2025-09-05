@@ -27,10 +27,31 @@ export default function PostCheckout() {
     if (!sid) return;
     (async () => {
       try {
-        const r = await fetch(`/api/autologin?session_id=${encodeURIComponent(sid)}`, { credentials: 'include' });
-        const j = await r.json();
-        if (j && j.ok) {
-          setLocation('/library');
+        // First, auto-login to set the session cookie
+        const loginRes = await fetch(`/api/autologin?session_id=${encodeURIComponent(sid)}`, { credentials: 'include' });
+        const loginData = await loginRes.json();
+        
+        if (loginData && loginData.ok) {
+          // Then fetch order info to determine where to redirect
+          const orderRes = await fetch(`/api/checkout/verify?session_id=${sid}`);
+          const orderInfo = await orderRes.json();
+          
+          if (orderInfo) {
+            // Route based on order status - same logic as authenticated flow
+            if (orderInfo.requiresStoryDetails) {
+              setLocation(`/story-form?order_id=${orderInfo.id}`);
+            } else if (orderInfo.status === 'paid' || orderInfo.status === 'working') {
+              setLocation(`/story/${orderInfo.id}`);
+            } else if (orderInfo.status === 'completed') {
+              setLocation(`/story/${orderInfo.id}`);
+            } else {
+              // Fallback to library if status is unclear
+              setLocation('/library');
+            }
+          } else {
+            // If can't get order info, go to library as fallback
+            setLocation('/library');
+          }
         }
       } catch {}
     })();
