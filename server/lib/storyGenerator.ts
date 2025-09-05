@@ -82,10 +82,10 @@ export async function generateStory(opts: {
   for (const model of MODEL_PREFERENCE) {
     try {
       console.log("[story] Using model:", model);
-      const resp = await client.chat.completions.create({
+      // Use max_completion_tokens for GPT-5, max_tokens for older models
+      const requestOptions: any = {
         model,
         temperature,
-        max_tokens,
         messages: [
           { role: "system", content: STORY_SYSTEM_PROMPT },
           {
@@ -93,7 +93,16 @@ export async function generateStory(opts: {
             content: userPrompt
           }
         ]
-      });
+      };
+      
+      // GPT-5 requires max_completion_tokens, older models use max_tokens
+      if (model.includes('gpt-5')) {
+        requestOptions.max_completion_tokens = max_tokens;
+      } else {
+        requestOptions.max_tokens = max_tokens;
+      }
+      
+      const resp = await client.chat.completions.create(requestOptions);
 
       let text = resp.choices?.[0]?.message?.content ?? "";
       // Strip accidental code fences if any

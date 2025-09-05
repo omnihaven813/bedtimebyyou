@@ -49,12 +49,15 @@ export default function PostCheckout() {
       return;
     }
     
-    // If already authenticated and order is ready, go to library
-    if (isAuthenticated && orderInfo?.status === 'paid') {
-      if (orderInfo.requiresStoryDetails) {
-        setLocation(`/story-form?order_id=${orderInfo.id}`);
-      } else {
+    // If already authenticated and order is ready, redirect appropriately
+    if (isAuthenticated && orderInfo) {
+      if (orderInfo.status === 'completed') {
         setLocation('/library');
+      } else if (orderInfo.requiresStoryDetails) {
+        setLocation(`/story-form?order_id=${orderInfo.id}`);
+      } else if (orderInfo.status === 'paid' || orderInfo.status === 'working') {
+        // Story is being generated, go to story page which will show progress
+        setLocation(`/story/${orderInfo.id}`);
       }
     }
   }, [sessionId, isAuthenticated, orderInfo, setLocation]);
@@ -99,10 +102,13 @@ export default function PostCheckout() {
   };
   
   const handleSkipAccount = () => {
-    // Allow guest access to story form
-    if (orderInfo?.requiresStoryDetails) {
+    // Allow guest access - check if story is completed
+    if (orderInfo?.status === 'completed' && orderInfo?.id) {
+      setLocation(`/story/${orderInfo.id}`);
+    } else if (orderInfo?.requiresStoryDetails) {
       setLocation(`/story-form?order_id=${orderInfo.id}`);
     } else {
+      // Story is being generated, go to story page which will show progress
       setLocation(`/story/${orderInfo?.id}`);
     }
   };

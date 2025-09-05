@@ -47,12 +47,12 @@ export default function PaymentConfirmation() {
       // Track payment confirmation
       telemetryEvents.checkoutCompleted(orderId, 0);
       
-      // Countdown and redirect
+      // Countdown and redirect to post-checkout for proper flow
       const countdownInterval = setInterval(() => {
         setRedirectCountdown(prev => {
           if (prev <= 1) {
             clearInterval(countdownInterval);
-            nav(`/story-form?session_id=${orderId}`, { replace: true });
+            nav(`/post-checkout?session_id=${orderId}`, { replace: true });
             return 0;
           }
           return prev - 1;
