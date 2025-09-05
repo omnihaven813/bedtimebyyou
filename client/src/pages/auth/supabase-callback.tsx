@@ -1,9 +1,6 @@
 import { useEffect } from "react";
 import { useLocation } from "wouter";
 
-// This page is the target of Supabase magic-link emails (Auth -> URL Configuration -> Redirect URL)
-// It finalizes the session (if needed), preserves session_id, then sends the user to Create Story.
-
 export default function SupabaseCallback() {
   const [, setLocation] = useLocation();
 
@@ -11,19 +8,21 @@ export default function SupabaseCallback() {
     const params = new URLSearchParams(window.location.search);
     const sid = params.get("session_id") || "";
 
-    // If we have a Stripe session_id, let the server set the cookie via /api/autologin first.
-    async function go() {
-      try {
-        if (sid) {
-          const r = await fetch(`/api/autologin?session_id=${encodeURIComponent(sid)}`, { credentials: "include" });
-          await r.json().catch(()=>{});
-        }
-      } catch {}
-      // Send to CREATE page (change if your route differs)
+    async function run() {
+      // If we came from Stripe via session_id, convert that session into a login cookie
+      if (sid) {
+        try {
+          const r = await fetch(`/api/autologin?session_id=${encodeURIComponent(sid)}`, {
+            credentials: "include",
+          });
+          await r.json().catch(() => {});
+        } catch {}
+      }
+      // Go directly to the story builder (change path if your create route differs)
       setLocation("/create");
     }
 
-    go();
+    run();
   }, [setLocation]);
 
   return (

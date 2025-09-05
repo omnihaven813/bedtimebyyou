@@ -1,0 +1,137 @@
+You are my fixer. Do EVERYTHING below and show output.
+
+GOAL
+Clicking the Supabase email magic link should land the user in the Create Story page (not the signup form). If the URL contains ?session_id=..., call /api/autologin first to set the login cookie, then send them to /create. Also hide the email form on post-checkout whenever session_id exists.
+
+A) CREATE/OVERWRITE THE CALLBACK PAGE
+Create the file at the first existing path below (if none exist, create the first path):
+- client/src/pages/auth/supabase-callback.tsx
+- bedtimebyyou/client/src/pages/auth/supabase-callback.tsx
+
+Put this EXACT code inside it:
+
+[START FILE: supabase-callback.tsx]
+import { useEffect } from "react";
+import { useLocation } from "wouter";
+
+export default function SupabaseCallback() {
+  const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sid = params.get("session_id") || "";
+
+    async function run() {
+      // If we came from Stripe via session_id, convert that session into a login cookie
+      if (sid) {
+        try {
+          const r = await fetch(`/api/autologin?session_id=${encodeURIComponent(sid)}`, {
+            credentials: "include",
+          });
+          await r.json().catch(() => {});
+        } catch {}
+      }
+      // Go directly to the story builder (change path if your create route differs)
+      setLocation("/create");
+    }
+
+    run();
+  }, [setLocation]);
+
+  return (
+    <div className="min-h-screen flex items-center justify-center">
+      <div className="text-white text-lg">Almost there… opening your story builder.</div>
+    </div>
+  );
+}
+[END FILE: supabase-callback.tsx]
+
+B) WIRE THE ROUTE
+Find my app router file (first that exists):
+- client/src/App.tsx
+- bedtimebyyou/client/src/App.tsx
+
+1) Ensure this import exists (add it if missing):
+   import SupabaseCallback from "@/pages/auth/supabase-callback";
+2) Ensure this route exists BEFORE the NotFound route:
+   <Route path="/auth/callback/supabase" component={SupabaseCallback} />
+
+C) HIDE EMAIL FORM ON POST-CHECKOUT & REDIRECT TO CREATE
+Find the post-checkout page (first that exists):
+- client/src/pages/post-checkout.tsx
+- client/src/pages/PostCheckout.tsx
+- bedtimebyyou/client/src/pages/post-checkout.tsx
+- bedtimebyyou/client/src/pages/PostCheckout.tsx
+
+Apply these changes:
+1) If there is a “Sign in with Magic Link” / email box UI, wrap it so it only shows when NO session_id:
+   { !new URLSearchParams(window.location.search).get("session_id") && (/* existing email UI block */) }
+2) If there is an auto-login effect that calls /api/autologin, change its redirect from '/library' (or anything else) to '/create':
+   setLocation('/create');
+3) Add a visible fallback CTA button anywhere on the page:
+   <div className="mt-6">
+     <a href="/create" className="inline-block px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white">
+       ➜ Start Your Story
+     </a>
+   </div>
+
+D) VERIFY /api/autologin EXISTS
+Search for /api/autologin in my server entry files. If it does NOT exist, create it in the server entry (the file that calls app.listen and sets express routes). Use the first that exists:
+- server/index.ts
+- server/index.js
+- bedtimebyyou/server/index.ts
+- bedtimebyyou/server/index.js
+- src/server/index.ts
+- src/server/index.js
+
+If missing, insert BEFORE any static middleware or SPA catch-all:
+app.get('/api/autologin', async (req, res) => {
+  const sid = String(req.query.session_id || '');
+  if (!sid) return res.status(400).json({ ok:false, error:'missing session_id' });
+  try {
+    const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+    const sess = await stripe.checkout.sessions.retrieve(sid);
+    const email = (sess.customer_details && sess.customer_details.email) || sess.customer_email;
+    if (!email) return res.status(400).json({ ok:false, error:'no email on session' });
+
+    // Minimal: set cookie and upsert user + order
+    const jwt = require('jsonwebtoken');
+    const COOKIE = 'bbysess';
+    const token = jwt.sign({ sub: email, email }, process.env.SESSION_SECRET, { expiresIn: '30d' });
+    res.cookie(COOKIE, token, { httpOnly: true, secure: true, sameSite: 'lax', path: '/' });
+
+    try {
+      const { Pool } = require('pg');
+      const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+      await pool.query('create table if not exists users (email text primary key, created_at timestamptz default now())');
+      await pool.query('create table if not exists orders (id text primary key, email text not null, created_at timestamptz default now())');
+      await pool.query('insert into users(email) values($1) on conflict (email) do nothing', [email]);
+      await pool.query('insert into orders(id, email) values($1, $2) on conflict (id) do nothing', [sid, email]);
+    } catch {}
+
+    return res.json({ ok:true, email });
+  } catch (e) {
+    return res.status(500).json({ ok:false, error:String(e.message || e) });
+  }
+});
+
+Also ensure health endpoints exist (if not, add them BEFORE static/SPA):
+app.get('/healthz', (_req, res) => res.type('text/plain').send('ok'));
+app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+
+E) BUILD
+Run:
+- npm run build
+
+F) PRINT WHAT CHANGED
+- The callback file path you created/updated.
+- The router file you patched (show the route line).
+- The post-checkout file you patched (show the autologin redirect line and the conditional that hides the email UI).
+- The server file where /api/autologin lives (show that route signature line).
+
+G) REMINDERS (PRINT VERBATIM)
+Supabase → Auth → URL Configuration:
+- Site URL: https://bedtimebyyou.com
+- Redirect URLs: https://bedtimebyyou.com/auth/callback/supabase
+Stripe Checkout success URL:
+- https://bedtimebyyou.com/post-checkout?session_id={CHECKOUT_SESSION_ID}
