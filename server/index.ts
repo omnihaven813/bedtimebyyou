@@ -1,5 +1,7 @@
 import path from "node:path";
 import express, { type Request, Response, NextFunction } from "express";
+import { Pool } from "pg";
+import jwt from "jsonwebtoken";
 import session from "express-session";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
@@ -16,7 +18,7 @@ import { stripe } from "../lib/stripe";
 import type Stripe from 'stripe';
 import { startWorkers } from "./worker";
 import { stripeWebhook } from "./stripeWebhook";
-import { db, pool } from "./db";
+import { db } from "./db";
 import healthRouter from "./routes/health";
 import stripeWebhookRouter from "./routes/stripeWebhook";
 import { assertEnv } from "./lib/requiredEnv";
@@ -43,6 +45,27 @@ if (!process.env.STRIPE_WEBHOOK_SECRET) {
 }
 
 const app = express();
+const dbPool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+
+async function ensureTables() {
+  try {
+    await dbPool.query('create table if not exists users (email text primary key, created_at timestamptz default now())');
+    await dbPool.query('create table if not exists orders (id text primary key, email text not null, created_at timestamptz default now())');
+  } catch (e: any) { console.warn("ensureTables error", e.message); }
+}
+ensureTables();
+
+const COOKIE_NAME = "bbysess";
+function setUserSession(res: express.Response, email: string) {
+  const token = jwt.sign({ sub: email, email }, process.env.SESSION_SECRET!, { expiresIn: "30d" });
+  res.cookie(COOKIE_NAME, token, { httpOnly: true, secure: true, sameSite: "lax", path: "/" });
+}
+function getUserSession(req: express.Request): { sub: string; email: string } | null {
+  const t = (req.cookies && req.cookies[COOKIE_NAME]) || null;
+  if (!t) return null;
+  try { return jwt.verify(t, process.env.SESSION_SECRET!) as { sub: string; email: string }; } catch { return null; }
+}
+
 
 // Set up structured logging
 const logger = pino({ level: process.env.LOG_LEVEL || "info" });
@@ -95,7 +118,7 @@ app.use(session({
   resave: false,
   saveUninitialized: false,
   store: new PgSession({
-    pool,
+    pool: dbPool,
     tableName: "user_sessions",
     createTableIfMissing: true
   }),
@@ -238,7 +261,26 @@ app.use((req, res, next) => {
     const clientDist = path.join(process.cwd(), "dist", "public");
     console.log(`📁 Static assets path: ${clientDist}`);
     console.log(`✅ SPA fallback: ACTIVE`);
-    app.use(express.static(clientDist, { maxAge: "30d", etag: true }));
+    // --- AUTOLOGIN_POSTCHECKOUT: set session from Stripe session_id ---
+app.get('/post-checkout', async (req, res, next) => {
+  const sid = req.query.session_id;
+  if (!sid) return next();
+  try {
+    const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+    const sess = await stripe.checkout.sessions.retrieve(String(sid));
+    const email = (sess.customer_details && sess.customer_details.email) || sess.customer_email;
+    if (email) {
+      await dbPool.query('insert into users(email) values($1) on conflict (email) do nothing', [email]);
+      await dbPool.query('insert into orders(id, email) values($1, $2) on conflict (id) do nothing', [String(sid), email]);
+      setUserSession(res, email);
+    }
+  } catch (e: any) {
+    console.warn("post-checkout autologin error:", e.message);
+  }
+  return next();
+});
+// --- END AUTOLOGIN_POSTCHECKOUT ---
+app.use(express.static(clientDist, { maxAge: "30d", etag: true }));
     
     // SPA fallback — after ALL API routes
     
@@ -250,6 +292,12 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 // --- end health endpoints ---
+
+app.get('/api/me', async (req, res) => {
+  const u = getUserSession(req);
+  if (!u) return res.status(401).json({ ok: false });
+  res.json({ ok: true, email: u.email });
+});
 app.get("*", (req: Request, res: Response, next: NextFunction) => {
       if (req.path.startsWith("/api")) return next();
       return res.sendFile(path.join(clientDist, "index.html"));
