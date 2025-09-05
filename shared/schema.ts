@@ -441,7 +441,7 @@ export const storyFormSchema = z.object({
   storyType: z.enum(["single", "series", "educational", "interactive"]).default("single"),
   educationalTheme: z.enum(["math", "science", "social-emotional", "language", "kindness", "friendship", "courage", "patience", "gratitude", "nature", "creativity", "none"]).default("none"),
   includeAudio: z.boolean().default(false),
-  voiceType: z.enum(["parent", "professional", "character"]).default("professional"),
+  voiceType: z.string().default("professional"), // Support both legacy and ElevenLabs voice IDs
   
   // Family & Character customization
   gender: z.enum(["girl", "boy", "non-binary", "prefer-not-to-say"]).optional().default("prefer-not-to-say"),

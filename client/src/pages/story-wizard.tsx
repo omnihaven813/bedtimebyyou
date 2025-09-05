@@ -56,7 +56,7 @@ export default function StoryWizard() {
       storyType: "single",
       educationalTheme: "none",
       includeAudio: false,
-      voiceType: "professional", // Default voice
+      voiceType: "21m00Tcm4TlvDq8ikWAM", // Default to Rachel - free ElevenLabs voice
       skinTone: undefined,
       hairColor: undefined,
       eyeColor: undefined,
@@ -546,8 +546,13 @@ export default function StoryWizard() {
 
             <div className="text-center">
               <Button
-                onClick={form.handleSubmit(onSubmit as any)}
-                disabled={isSubmitting || !form.formState.isValid}
+                onClick={() => {
+                  console.log('Button clicked, form errors:', form.formState.errors);
+                  console.log('Form values:', form.getValues());
+                  console.log('Form valid:', form.formState.isValid);
+                  form.handleSubmit(onSubmit as any)();
+                }}
+                disabled={isSubmitting}
                 size="lg"
                 className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white px-8 py-3"
                 data-testid="button-create-story"
@@ -560,7 +565,7 @@ export default function StoryWizard() {
                 ) : (
                   <div className="flex items-center gap-2">
                     <SparklesIcon className="h-5 w-5" />
-                    Create My Story
+                    Create My Story {!form.formState.isValid && '(Debug: Form Invalid)'}
                   </div>
                 )}
               </Button>
