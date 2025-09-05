@@ -3,6 +3,7 @@ import fs from "fs/promises";
 import { mkdirSync } from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
+import { elevenLabsService } from "./elevenLabsService";
 
 if (!process.env.OPENAI_API_KEY) {
   throw new Error("OPENAI_API_KEY environment variable is required");
@@ -137,17 +138,36 @@ export class AudioNarrationService {
   }
 
   // Generate audio for a single text section
-  async generateAudioSegment(text: string, voiceOptions: VoiceOptions): Promise<Buffer> {
+  async generateAudioSegment(text: string, voiceOptions: VoiceOptions | string): Promise<Buffer> {
     try {
-      const response = await openai.audio.speech.create({
-        model: voiceOptions.model,
-        voice: voiceOptions.voice,
-        input: text,
-        speed: voiceOptions.speed,
-        response_format: "mp3"
-      });
-
-      return Buffer.from(await response.arrayBuffer());
+      // Check if voiceOptions is a string (ElevenLabs voice ID)
+      if (typeof voiceOptions === 'string') {
+        const elevenLabsVoice = elevenLabsService.getVoiceById(voiceOptions);
+        if (elevenLabsVoice) {
+          console.log(`Using ElevenLabs voice: ${elevenLabsVoice.name}`);
+          return await elevenLabsService.generateAudio(text, elevenLabsVoice.id, {
+            stability: 0.75,
+            similarityBoost: 0.75,
+            style: 0.5,
+            useSpeakerBoost: true
+          });
+        }
+      }
+      
+      // If not a string or not found in ElevenLabs, use OpenAI
+      if (typeof voiceOptions === 'object') {
+        console.log(`Using OpenAI voice: ${voiceOptions.voice}`);
+        const response = await openai.audio.speech.create({
+          model: voiceOptions.model,
+          voice: voiceOptions.voice,
+          input: text,
+          speed: voiceOptions.speed,
+          response_format: "mp3"
+        });
+        return Buffer.from(await response.arrayBuffer());
+      }
+      
+      throw new Error('Invalid voice options provided');
     } catch (error) {
       console.error("Error generating audio segment:", error);
       throw new Error(`Failed to generate audio: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -254,24 +274,35 @@ export class AudioNarrationService {
 
   // Get available voice options for frontend
   getAvailableVoices() {
-    return [
-      { id: "professional", name: "Professional Narrator", description: "Clear, warm storytelling voice" },
-      { id: "parent", name: "Parent Voice", description: "Gentle, nurturing bedtime voice" },
-      { id: "character", name: "Character Voices", description: "Expressive voices with character variations" }
-    ];
+    // Return ElevenLabs voices
+    return elevenLabsService.getAllVoices().map(voice => ({
+      id: voice.id,
+      name: voice.name,
+      description: voice.description,
+      premium: voice.premium
+    }));
   }
 
   // Preview voice sample
   async generateVoicePreview(voiceId: string, childName: string = "Alex"): Promise<string> {
-    const previewText = `Once upon a time, there was a brave child named ${childName} who loved adventures. "${childName} was excited for a magical journey," said the narrator.`;
-    
     try {
       const storyId = randomUUID();
-      const voiceMapping = this.getVoiceMapping(voiceId as any);
+      let audioBuffer: Buffer;
       
-      const audioBuffer = await this.generateAudioSegment(previewText, voiceMapping.narrator);
+      // Check if this is an ElevenLabs voice
+      const elevenLabsVoice = elevenLabsService.getVoiceById(voiceId);
       
-      const previewFileName = `preview-${voiceId}-${storyId}.mp3`;
+      if (elevenLabsVoice) {
+        console.log(`Generating ElevenLabs preview for: ${elevenLabsVoice.name}`);
+        audioBuffer = await elevenLabsService.generatePreview(voiceId, childName);
+      } else {
+        // Fallback to OpenAI for legacy voices
+        const previewText = `Once upon a time, there was a brave child named ${childName} who loved adventures. "${childName} was excited for a magical journey," said the narrator.`;
+        const voiceMapping = this.getVoiceMapping(voiceId as any);
+        audioBuffer = await this.generateAudioSegment(previewText, voiceMapping.narrator);
+      }
+      
+      const previewFileName = `preview-${voiceId.replace(/[^a-zA-Z0-9]/g, '-')}-${storyId}.mp3`;
       const previewFilePath = path.join(this.uploadsDir, previewFileName);
       
       await fs.writeFile(previewFilePath, audioBuffer);

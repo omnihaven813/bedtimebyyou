@@ -20,46 +20,90 @@ interface VoiceSelectionProps {
   className?: string;
 }
 
+// ElevenLabs Premium Voice Options
 const VOICE_OPTIONS = [
+  // FREE VOICES - Included with basic narration
   {
-    id: "professional",
-    name: "Professional Narrator",
-    description: "Clear, warm storytelling voice",
-    gender: "neutral",
+    id: "21m00Tcm4TlvDq8ikWAM",
+    name: "Rachel - Narrator",
+    description: "Warm, clear American storytelling voice",
+    gender: "female",
     accent: "american",
-    premium: false
+    premium: false,
+    badge: "Free"
   },
   {
-    id: "gentle-female",
-    name: "Gentle Mother",
-    description: "Soft, nurturing female voice",
+    id: "EXAVITQu4vr4xnSDxMaL",
+    name: "Bella - Gentle Voice",
+    description: "Soft, soothing voice perfect for bedtime",
     gender: "female",
     accent: "american", 
-    premium: false
+    premium: false,
+    badge: "Free"
   },
   {
-    id: "adventure-male",
-    name: "Adventure Guide",
-    description: "Exciting, energetic male voice",
+    id: "ErXwobaYiN019PkySvjV",
+    name: "Antoni - Male Narrator",
+    description: "Deep, calming male storyteller",
     gender: "male",
     accent: "american",
-    premium: false
+    premium: false,
+    badge: "Free"
   },
   {
-    id: "british-female",
-    name: "British Storyteller",
-    description: "Elegant British female narrator",
-    gender: "female", 
-    accent: "british",
-    premium: true
-  },
-  {
-    id: "child-friendly",
-    name: "Playful Friend",
-    description: "Young, cheerful storytelling voice",
-    gender: "neutral",
+    id: "VR6AewLTigWG4xSOukaG",
+    name: "Arnold - Adventure Voice",
+    description: "Energetic, exciting storytelling",
+    gender: "male",
     accent: "american",
-    premium: true
+    premium: false,
+    badge: "Free"
+  },
+  // PREMIUM VOICES - Additional cost for enhanced quality
+  {
+    id: "pNInz6obpgDQGcFmaJgB",
+    name: "Adam - Professional ⭐",
+    description: "Deep, professional American narrator",
+    gender: "male", 
+    accent: "american",
+    premium: true,
+    badge: "Premium"
+  },
+  {
+    id: "ThT5KcBeYPX3keUQqHPh",
+    name: "Dorothy - British Elegance ⭐",
+    description: "Sophisticated British storytelling",
+    gender: "female",
+    accent: "british",
+    premium: true,
+    badge: "Premium"
+  },
+  {
+    id: "MF3mGyEYCl7XYWbV9V6O",
+    name: "Emily - Child Friendly ⭐",
+    description: "Young, cheerful voice kids love",
+    gender: "female",
+    accent: "american",
+    premium: true,
+    badge: "Premium"
+  },
+  {
+    id: "TxGEqnHWrfWFTfGW9XjX",
+    name: "Josh - Dramatic Narrator ⭐",
+    description: "Dynamic, expressive storytelling",
+    gender: "male",
+    accent: "american",
+    premium: true,
+    badge: "Premium"
+  },
+  {
+    id: "g5CIjZEefAph4nQFvHAz",
+    name: "Alice - Fairy Tale Voice ⭐",
+    description: "Magical, whimsical narration",
+    gender: "female",
+    accent: "american",
+    premium: true,
+    badge: "Premium"
   }
 ];
 
@@ -109,14 +153,8 @@ export default function VoiceSelection({
   };
   
   const getSampleTextForVoice = (voiceId: string): string => {
-    const samples: Record<string, string> = {
-      'professional': "Once upon a time, in a magical forest filled with wonder...",
-      'gentle-female': "Hello little one, let me tell you a beautiful bedtime story...",
-      'adventure-male': "Get ready for an exciting adventure that will take you to amazing places!",
-      'british-female': "Gather round, dear children, for a delightful tale from far away lands...",
-      'child-friendly': "Hey there! Are you ready for the coolest story ever? Let's go!"
-    };
-    return samples[voiceId] || "This is how your story will sound with this narrator.";
+    // Generic sample text for all ElevenLabs voices
+    return "Once upon a time, there was a wonderful child who loved magical adventures. Let me tell you their amazing story...";
   };
 
   return (
@@ -126,18 +164,18 @@ export default function VoiceSelection({
         <CardHeader>
           <CardTitle className="text-white flex items-center gap-2">
             <Volume2 className="h-6 w-6 text-purple-400" />
-            <span className="text-xl">Audio Narration</span>
-            <Badge className="ml-2 bg-purple-600 text-white">Premium Feature</Badge>
+            <span className="text-xl">Audio Narration by ElevenLabs</span>
+            <Badge className="ml-2 bg-gradient-to-r from-green-600 to-blue-600 text-white">High Quality AI</Badge>
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-between p-4 bg-white/5 rounded-lg">
             <div className="space-y-2">
               <Label htmlFor="include-audio" className="text-white font-semibold text-lg cursor-pointer">
-                🎙️ Add Voice Narration to Your Story
+                🎙️ Add Premium Voice Narration to Your Story
               </Label>
               <p className="text-gray-300 text-sm">
-                Professional AI voices bring your story to life with engaging narration
+                Premium ElevenLabs AI voices bring your story to life with ultra-realistic narration
               </p>
             </div>
             <div className="flex flex-col items-center gap-2">
@@ -180,8 +218,10 @@ export default function VoiceSelection({
                     <SelectItem key={voice.id} value={voice.id} className="text-white">
                       <div className="flex items-center gap-2">
                         <span>{voice.name}</span>
-                        {voice.premium && (
-                          <Star className="h-3 w-3 text-yellow-400" />
+                        {voice.premium ? (
+                          <Badge className="bg-gradient-to-r from-purple-600 to-pink-600 text-white text-xs">Premium</Badge>
+                        ) : (
+                          <Badge className="bg-green-600 text-white text-xs">Free</Badge>
                         )}
                       </div>
                     </SelectItem>
@@ -200,9 +240,13 @@ export default function VoiceSelection({
                         <h4 className="text-white font-medium">
                           {selectedVoiceData.name}
                         </h4>
-                        {selectedVoiceData.premium && (
-                          <Badge className="bg-yellow-600 text-white text-xs">
-                            Premium
+                        {selectedVoiceData.premium ? (
+                          <Badge className="bg-gradient-to-r from-purple-600 to-pink-600 text-white text-xs">
+                            Premium Voice
+                          </Badge>
+                        ) : (
+                          <Badge className="bg-green-600 text-white text-xs">
+                            Free Voice
                           </Badge>
                         )}
                       </div>
@@ -248,10 +292,10 @@ export default function VoiceSelection({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label className="text-white text-sm font-medium">
-                  All Available Voices
+                  All Available ElevenLabs Voices
                 </Label>
                 <span className="text-xs text-gray-400">
-                  Click preview to hear a sample
+                  4 Free • 5 Premium Voices
                 </span>
               </div>
               <div className="grid grid-cols-1 gap-2 max-h-64 overflow-y-auto">

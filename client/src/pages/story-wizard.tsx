@@ -55,7 +55,7 @@ export default function StoryWizard() {
       storyType: "single",
       educationalTheme: "none",
       includeAudio: false,
-      voiceType: "professional",
+      voiceType: "21m00Tcm4TlvDq8ikWAM", // Default to Rachel - free ElevenLabs voice
       skinTone: undefined,
       hairColor: undefined,
       eyeColor: undefined,

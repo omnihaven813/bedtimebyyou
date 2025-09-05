@@ -7038,43 +7038,56 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
-  // Voice preview endpoint for testing narrator voices
+  // Voice preview endpoint for testing narrator voices with ElevenLabs
   app.post("/api/voice-preview", async (req, res) => {
     const { text, voiceId } = req.body;
     
-    // Map voice IDs to OpenAI TTS voices (corrected mapping)
-    const voiceMap: Record<string, string> = {
-      'professional': 'alloy',
-      'gentle-female': 'nova',
-      'adventure-male': 'onyx',
-      'british-female': 'fable',  // Changed to fable for British accent
-      'child-friendly': 'echo'
-    };
-    
-    const openaiVoice = voiceMap[voiceId] || 'alloy';
-    
     try {
-      if (!process.env.OPENAI_API_KEY) {
-        // Return a placeholder response if OpenAI is not configured
-        return res.status(200).json({ 
-          message: "Voice preview requires OpenAI API key",
-          simulation: true 
+      // Import ElevenLabs service
+      const { elevenLabsService } = await import("./elevenLabsService");
+      
+      // Check if this is an ElevenLabs voice
+      const elevenLabsVoice = elevenLabsService.getVoiceById(voiceId);
+      
+      if (elevenLabsVoice) {
+        // Use ElevenLabs for preview
+        console.log(`Generating ElevenLabs preview for voice: ${elevenLabsVoice.name}`);
+        const audioBuffer = await elevenLabsService.generatePreview(voiceId);
+        res.set('Content-Type', 'audio/mpeg');
+        res.send(audioBuffer);
+      } else {
+        // Fallback to OpenAI for legacy voices
+        const voiceMap: Record<string, string> = {
+          'professional': 'alloy',
+          'gentle-female': 'nova',
+          'adventure-male': 'onyx',
+          'british-female': 'fable',
+          'child-friendly': 'echo'
+        };
+        
+        const openaiVoice = voiceMap[voiceId] || 'alloy';
+        
+        if (!process.env.OPENAI_API_KEY) {
+          return res.status(200).json({ 
+            message: "Voice preview requires API key",
+            simulation: true 
+          });
+        }
+        
+        const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+        const mp3 = await openai.audio.speech.create({
+          model: "tts-1",
+          voice: openaiVoice as any,
+          input: text || "This is a sample of the narrator voice.",
+          speed: 0.95
         });
+        
+        const buffer = Buffer.from(await mp3.arrayBuffer());
+        res.set('Content-Type', 'audio/mpeg');
+        res.send(buffer);
       }
-      
-      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-      const mp3 = await openai.audio.speech.create({
-        model: "tts-1",
-        voice: openaiVoice as any,
-        input: text || "This is a sample of the narrator voice.",
-        speed: 0.95
-      });
-      
-      const buffer = Buffer.from(await mp3.arrayBuffer());
-      res.set('Content-Type', 'audio/mpeg');
-      res.send(buffer);
     } catch (error) {
-      console.log('Voice preview error:', error);
+      console.error('Voice preview error:', error);
       res.status(200).json({ simulation: true });
     }
   });
