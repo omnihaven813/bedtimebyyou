@@ -17,32 +17,21 @@ import { Progress } from "@/components/ui/progress";
 import CharacterCustomizationComponent from "@/components/character-customization";
 import VoiceSelection from "@/components/voice-selection";
 import SEOHead from "@/components/seo-head";
-import { SparklesIcon, BookOpen, Heart, Mic, Users, GraduationCap, Zap, Eye, Wand2 } from "lucide-react";
+import { SparklesIcon, BookOpen, Heart, Mic, Users } from "lucide-react";
 
 const WIZARD_STEPS = [
   { id: 'basics', title: 'Story Basics', icon: BookOpen },
   { id: 'character', title: 'Character Design', icon: Users },
   { id: 'preferences', title: 'Story Preferences', icon: Heart },
-  { id: 'voice', title: 'Voice & Audio', icon: Mic },
-  { id: 'preview', title: 'Live Preview', icon: Eye }
+  { id: 'voice', title: 'Voice & Audio', icon: Mic }
 ];
 
-interface LivePreviewData {
-  storyTitle: string;
-  storyPreview: string;
-  characterDescription: string;
-  settingDescription: string;
-  mood: string;
-}
 
 export default function StoryWizard() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [currentStep, setCurrentStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [livePreview, setLivePreview] = useState<LivePreviewData | null>(null);
-  const [isGeneratingPreview, setIsGeneratingPreview] = useState(false);
-  const [hasGeneratedPreview, setHasGeneratedPreview] = useState(false);
 
   const form = useForm<StoryFormData>({
     resolver: zodResolver(storyFormSchema),
@@ -63,55 +52,13 @@ export default function StoryWizard() {
       characterImage: undefined,
       familyMembers: [],
       culturalElements: "",
+      childGender: undefined,
     },
     mode: "onChange"
   });
 
   const watchedValues = form.watch();
 
-  // Generate live preview when key fields change
-  const shouldUpdatePreview = useMemo(() => {
-    return watchedValues.childName && watchedValues.interests && watchedValues.tone;
-  }, [watchedValues.childName, watchedValues.interests, watchedValues.tone]);
-
-  useEffect(() => {
-    // Only generate preview once when reaching the preview step
-    if (currentStep === 4 && !hasGeneratedPreview && !isGeneratingPreview && shouldUpdatePreview) {
-      generateLivePreview();
-      setHasGeneratedPreview(true);
-    }
-    // Reset the flag when leaving preview step
-    if (currentStep !== 4 && hasGeneratedPreview) {
-      setHasGeneratedPreview(false);
-    }
-  }, [currentStep, hasGeneratedPreview, shouldUpdatePreview]);
-
-  const generateLivePreview = async () => {
-    if (!watchedValues.childName || !watchedValues.interests) return;
-
-    setIsGeneratingPreview(true);
-    try {
-      const response = await apiRequest("POST", "/api/generate-story-preview", {
-        childName: watchedValues.childName,
-        age: watchedValues.age,
-        interests: watchedValues.interests,
-        tone: watchedValues.tone,
-        skinTone: watchedValues.skinTone,
-        hairColor: watchedValues.hairColor,
-        eyeColor: watchedValues.eyeColor,
-        culturalElements: watchedValues.culturalElements,
-        educationalTheme: watchedValues.educationalTheme
-      });
-
-      if (response && typeof response === 'object') {
-        setLivePreview(response as any);
-      }
-    } catch (error) {
-      console.error("Error generating preview:", error);
-    } finally {
-      setIsGeneratingPreview(false);
-    }
-  };
 
   const nextStep = () => {
     if (currentStep < WIZARD_STEPS.length - 1) {
@@ -165,9 +112,12 @@ export default function StoryWizard() {
         hairColor: completeData.hairColor,
         hairStyle: completeData.hairStyle,
         eyeColor: completeData.eyeColor,
-        gender: completeData.gender,
-        familyMembers: completeData.familyMembers,
+        gender: completeData.gender || completeData.childGender,
+        childGender: completeData.childGender || completeData.gender,
+        familyMembers: Array.isArray(completeData.familyMembers) ? completeData.familyMembers : [],
         culturalElements: completeData.culturalElements,
+        characterImage: completeData.characterImage,
+        characterAnalysis: completeData.characterAnalysis,
         // Don't send sessionId in body, send in URL if present
       };
       
@@ -487,71 +437,9 @@ export default function StoryWizard() {
                 form.setValue('includeAudio', voiceData.includeAudio);
               }}
             />
-          </div>
-        );
 
-      case 'preview':
-        return (
-          <div className="space-y-6" data-testid="wizard-preview-step">
-            <div className="text-center">
-              <Eye className="h-12 w-12 text-purple-500 mx-auto mb-4" />
-              <h2 className="text-2xl font-bold text-white mb-2">Live Preview</h2>
-              <p className="text-gray-300">See how your personalized story will look</p>
-            </div>
-
-            {isGeneratingPreview ? (
-              <div className="text-center py-8">
-                <div className="animate-spin w-8 h-8 border-4 border-purple-500 border-t-transparent rounded-full mx-auto mb-4"></div>
-                <p className="text-gray-300">Generating your story preview...</p>
-              </div>
-            ) : livePreview ? (
-              <Card className="bg-gray-800 border-gray-600" data-testid="story-preview-card">
-                <CardHeader>
-                  <CardTitle className="text-white text-xl">{livePreview.storyTitle}</CardTitle>
-                  <div className="flex flex-wrap gap-2">
-                    <Badge variant="secondary" className="bg-purple-600 text-white">
-                      {watchedValues.tone} tone
-                    </Badge>
-                    <Badge variant="secondary" className="bg-blue-600 text-white">
-                      {watchedValues.storyLength} length
-                    </Badge>
-                    {watchedValues.includeAudio && (
-                      <Badge variant="secondary" className="bg-green-600 text-white">
-                        With Audio
-                      </Badge>
-                    )}
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div>
-                    <h4 className="text-white font-semibold mb-2">Story Preview:</h4>
-                    <p className="text-gray-300 leading-relaxed">{livePreview.storyPreview}</p>
-                  </div>
-                  
-                  <Separator className="bg-gray-600" />
-                  
-                  <div>
-                    <h4 className="text-white font-semibold mb-2">Character Description:</h4>
-                    <p className="text-gray-300">{livePreview.characterDescription}</p>
-                  </div>
-                  
-                  <div>
-                    <h4 className="text-white font-semibold mb-2">Setting & Mood:</h4>
-                    <p className="text-gray-300">{livePreview.settingDescription}</p>
-                  </div>
-                </CardContent>
-              </Card>
-            ) : (
-              <Card className="bg-gray-800 border-gray-600 border-dashed">
-                <CardContent className="text-center py-8">
-                  <Wand2 className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                  <p className="text-gray-400">Story preview will appear here once you fill in the basic information</p>
-                  <p className="text-gray-300 text-sm mt-2">You can still create your story without a preview</p>
-                </CardContent>
-              </Card>
-            )}
-
-            <div className="text-center">
+            {/* Create Story Button */}
+            <div className="mt-8 text-center">
               <Button
                 type="button"
                 onClick={async () => {
@@ -574,7 +462,8 @@ export default function StoryWizard() {
                       hairStyle: form.getValues('hairStyle'),
                       eyeColor: form.getValues('eyeColor'),
                       gender: form.getValues('gender'),
-                      familyMembers: form.getValues('familyMembers'),
+                      childGender: form.getValues('childGender') || form.getValues('gender'),
+                      familyMembers: form.getValues('familyMembers') || [],
                       culturalElements: form.getValues('culturalElements'),
                       characterImage: form.getValues('characterImage'),
                       characterAnalysis: form.getValues('characterAnalysis')
@@ -606,6 +495,7 @@ export default function StoryWizard() {
             </div>
           </div>
         );
+
 
       default:
         return null;
