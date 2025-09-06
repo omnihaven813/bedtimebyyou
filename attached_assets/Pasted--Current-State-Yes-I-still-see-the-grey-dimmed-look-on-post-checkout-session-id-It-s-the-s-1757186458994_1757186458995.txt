@@ -1,0 +1,91 @@
+✅ Current State
+
+Yes, I still see the grey/dimmed look on /post-checkout?session_id=....
+
+It’s the success card’s text (title, subtitle, bullets, labels) that looks washed-out; the buttons look normal and the email input is usable. So this is likely an ancestor style (opacity/text-opacity/overlay) affecting descendants, not a disabled fieldset.
+
+✅ Scope (confirming “no DB/code risk”)
+
+Only styling/UI state.
+
+Do not touch DB, queue, story generation, or payment logic.
+
+Fix visual dim/opacity and any stuck overlay/loading state.
+
+✅ Approach Preference
+
+Follow the 3-step plan (temp override → find culprit → remove override), but feel free to short-circuit if you spot the exact offender quickly.
+
+✅ Priority Areas to check first
+
+Root layout/shell (client/src/App.tsx, client/src/layouts/*) for:
+
+opacity-*, text-opacity-*, pointer-events-none
+
+data-loading, [aria-busy], .loading, .dimmed
+
+a lingering Dialog.Overlay / global overlay (fixed inset-0 …)
+
+global .prose rules lowering opacity/contrast
+
+Any page-level wrapper around post-checkout that toggles a loading state.
+
+Global CSS tokens or dark-mode wrappers applying text-white/50, etc.
+
+✅ Steps to implement
+
+Step 1 – Temporary “force on” (to verify source)
+
+In client/src/pages/post-checkout.tsx, add to the outermost card/container:
+
+<div id="post-checkout-card" className="force-contrast ...existing classes">
+  ...
+</div>
+
+
+Append to global CSS (client/src/index.css or equivalent):
+
+/* TEMP: ensure post-checkout card isn't dimmed by ancestors */
+#post-checkout-card, #post-checkout-card * {
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+
+Reload the page. If this fixes the look, an ancestor is dimming things—continue to Step 2.
+
+Step 2 – Find & remove the real culprit
+
+Search the repo for:
+
+opacity- (esp. opacity-40/50/60), text-opacity-, bg-white/50
+
+pointer-events-none
+
+[aria-busy], [data-loading], .loading, .dimmed
+
+Dialog.Overlay, data-state="open"
+
+.prose rules affecting opacity/contrast
+
+Remove or correctly scope any ancestor dimmer so it only applies during actual loading, not on the success page.
+
+If a parent sets low-contrast text (e.g., text-white/50), add explicit text-gray-900 dark:text-white on the card or fix the parent class.
+
+Ensure no leftover full-page overlay is mounted and <body> isn’t stuck with overflow-hidden.
+
+Step 3 – Clean up
+
+Once the culprit is gone, remove the temporary CSS and the force-contrast class.
+
+Keep button-level disabled states only.
+
+✅ Post-fix testing checklist
+
+Email field interactive and focusable.
+
+Buttons clickable; only disabled while submitting.
+
+Headings/bullets full contrast (no wash-out).
+
+No fixed inset-0 … overlay in the DOM; <body> not stuck in modal state.

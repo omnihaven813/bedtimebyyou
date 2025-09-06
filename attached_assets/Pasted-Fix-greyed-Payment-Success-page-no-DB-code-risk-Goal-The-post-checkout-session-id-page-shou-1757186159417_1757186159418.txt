@@ -1,0 +1,83 @@
+Fix greyed Payment Success page (no DB/code risk)
+
+Goal: The /post-checkout?session_id=... page should display at full opacity and be fully interactive. Do not change any DB or story logic.
+
+Step 1 — Add a temporary “force on” override (to confirm source)
+
+In client/src/pages/post-checkout.tsx, on the outermost card/container, add an id and class:
+
+<div id="post-checkout-card" className="force-contrast ...existing classes">
+  ...
+</div>
+
+
+In client/src/index.css (or global CSS), append:
+
+/* TEMP: ensure post-checkout card isn't dimmed by ancestors */
+#post-checkout-card, #post-checkout-card * {
+  opacity: 1 !important;
+  filter: none !important;
+  color: inherit;
+}
+
+
+Reload the page.
+
+If the page now looks normal → an ancestor is dimming it. Keep this temporary rule while you remove the real culprit in Step 2.
+
+If it’s still grey → proceed anyway; we’ll still find the culprit.
+
+Step 2 — Find and remove the real culprit (ancestor dimmer)
+
+Search the repo for any of these (case-insensitive):
+
+opacity- (especially opacity-40/50/60, text-opacity-, bg-white/50)
+
+pointer-events-none
+
+[aria-busy], [data-loading], .loading, .dimmed
+
+Dialog.Overlay, data-state="open"
+
+global .prose rules that set opacity or low contrast
+
+Files to check first:
+
+client/src/App.tsx or client/src/layouts/* (root shell)
+
+any LoadingOverlay component
+
+any global modal (Radix Dialog.Root) that could be left open
+
+global CSS tokens
+
+Fixes (apply whichever you find):
+
+If a wrapper sets opacity-* or pointer-events-none during loading, ensure it’s false by default and only true during actual submit.
+
+If a global Dialog/Overlay exists, ensure it’s closed on route change; unmount it or set open={false}. Remove any leftover <div class="fixed inset-0 bg-black/30 ..."> from the page shell.
+
+If a parent sets text-white/50 or similar, bump the card to explicit text-gray-900 dark:text-white.
+
+If .prose lowers opacity inside the card, remove .prose from that container or scope a reset:
+
+#post-checkout-card.prose * { opacity: 1 !important; }
+
+
+Housekeeping after fix:
+
+Remove the temporary CSS block and the force-contrast class once the culprit is gone.
+
+Keep button-level disabled states; do not disable the whole card.
+
+Step 3 — Sanity checks
+
+Headings and bullets show full contrast.
+
+Email input is clickable and editable.
+
+Buttons are interactive (only disabled while submitting).
+
+No full-page overlay is present (inspect for a fixed inset-0 ... element).
+
+No overflow-hidden class remains on <body> from a prior modal.

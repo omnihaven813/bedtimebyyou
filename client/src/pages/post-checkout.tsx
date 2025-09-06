@@ -256,7 +256,7 @@ export default function PostCheckout() {
       />
       <div className="container mx-auto px-4 py-16">
         <div className="max-w-md mx-auto">
-          <Card className="bg-white/95 backdrop-blur-sm">
+          <Card id="post-checkout-card" className="force-contrast bg-white/95 backdrop-blur-sm">
             <CardHeader className="text-center">
               <div className="mx-auto w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mb-4">
                 <CheckCircle className="w-8 h-8 text-green-600" />
