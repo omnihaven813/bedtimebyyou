@@ -1861,11 +1861,28 @@ Write with the quality of classic children's authors - every word should delight
 
       res.json({ success: true, orderId: order.id, jobId });
     } catch (error: any) {
-      console.error('Error submitting story form:', error);
+      const correlationId = `err_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+      console.error(`[Story Creation Error] ${correlationId}:`, {
+        error: error.message,
+        stack: error.stack,
+        sessionId,
+        userId: user?.id,
+        formData: validatedData ? JSON.stringify(validatedData, null, 2) : 'invalid'
+      });
+      
       if (error.name === 'ZodError') {
-        return res.status(400).json({ message: error.errors.map((e: any) => e.message).join(', ') });
+        return res.status(400).json({ 
+          error: "Please check your story details",
+          message: "Some information is missing or invalid. Please review your entries and try again.",
+          correlationId
+        });
       }
-      res.status(400).json({ message: error.message || "Invalid form data" });
+      
+      res.status(500).json({ 
+        error: "Story creation failed",
+        message: "We're having trouble creating your story right now. Please try again in a moment.",
+        correlationId
+      });
     }
   });
 
@@ -1940,16 +1957,25 @@ Write with the quality of classic children's authors - every word should delight
       });
       
     } catch (error: any) {
-      console.error('[API Story Start] Error:', error);
+      const correlationId = `start_err_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
+      console.error(`[Story Start Error] ${correlationId}:`, {
+        error: error.message,
+        stack: error.stack,
+        userId: user?.id,
+        bodyData: req.body ? JSON.stringify(req.body, null, 2) : 'empty'
+      });
+      
       if (error.name === 'ZodError') {
         return res.status(400).json({ 
-          error: "Validation error", 
-          details: error.errors 
+          error: "Please check your story details", 
+          message: "Some information is missing or invalid. Please review your entries and try again.",
+          correlationId
         });
       }
       res.status(500).json({ 
-        error: "Failed to start story creation", 
-        message: error.message 
+        error: "Story creation failed",
+        message: "We're having trouble creating your story right now. Please try again in a moment.",
+        correlationId
       });
     }
   });
