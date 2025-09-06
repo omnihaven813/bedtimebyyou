@@ -54,10 +54,11 @@ export class ObjectStorageService {
       )
     );
     if (paths.length === 0) {
-      throw new Error(
-        "PUBLIC_OBJECT_SEARCH_PATHS not set. Create a bucket in 'Object Storage' " +
-          "tool and set PUBLIC_OBJECT_SEARCH_PATHS env var (comma-separated paths)."
+      console.warn(
+        "⚠️ PUBLIC_OBJECT_SEARCH_PATHS not set. Object storage public search will be unavailable. " +
+          "Create a bucket in 'Object Storage' tool and set PUBLIC_OBJECT_SEARCH_PATHS env var (comma-separated paths)."
       );
+      return [];
     }
     return paths;
   }
@@ -66,10 +67,11 @@ export class ObjectStorageService {
   getPrivateObjectDir(): string {
     const dir = process.env.PRIVATE_OBJECT_DIR || "";
     if (!dir) {
-      throw new Error(
-        "PRIVATE_OBJECT_DIR not set. Create a bucket in 'Object Storage' " +
-          "tool and set PRIVATE_OBJECT_DIR env var."
+      console.warn(
+        "⚠️ PRIVATE_OBJECT_DIR not set. Object storage private operations will be unavailable. " +
+          "Create a bucket in 'Object Storage' tool and set PRIVATE_OBJECT_DIR env var."
       );
+      return "";
     }
     return dir;
   }
@@ -84,6 +86,11 @@ export class ObjectStorageService {
     } = {}
   ): Promise<{ publicUrl: string; privateKey: string }> {
     const privateDir = this.getPrivateObjectDir();
+    if (!privateDir) {
+      throw new Error(
+        "Object storage not configured. Private storage operations require PRIVATE_OBJECT_DIR environment variable."
+      );
+    }
     const fullPath = `${privateDir}/${objectKey}`;
     const { bucketName, objectName } = parseObjectPath(fullPath);
     
@@ -114,6 +121,11 @@ export class ObjectStorageService {
     }
   ): Promise<string> {
     const privateDir = this.getPrivateObjectDir();
+    if (!privateDir) {
+      throw new Error(
+        "Object storage not configured. Signed URL generation requires PRIVATE_OBJECT_DIR environment variable."
+      );
+    }
     const fullPath = `${privateDir}/${objectKey}`;
     const { bucketName, objectName } = parseObjectPath(fullPath);
     
@@ -127,7 +139,13 @@ export class ObjectStorageService {
 
   // Search for a public object from the search paths.
   async searchPublicObject(filePath: string): Promise<File | null> {
-    for (const searchPath of this.getPublicObjectSearchPaths()) {
+    const searchPaths = this.getPublicObjectSearchPaths();
+    if (searchPaths.length === 0) {
+      console.warn("⚠️ Public object search requested but no search paths configured");
+      return null;
+    }
+
+    for (const searchPath of searchPaths) {
       const fullPath = `${searchPath}/${filePath}`;
 
       // Full path format: /<bucket_name>/<object_name>
@@ -189,8 +207,7 @@ export class ObjectStorageService {
     const privateObjectDir = this.getPrivateObjectDir();
     if (!privateObjectDir) {
       throw new Error(
-        "PRIVATE_OBJECT_DIR not set. Create a bucket in 'Object Storage' " +
-          "tool and set PRIVATE_OBJECT_DIR env var."
+        "Object storage not configured. Upload URL generation requires PRIVATE_OBJECT_DIR environment variable."
       );
     }
 
@@ -247,6 +264,10 @@ export class ObjectStorageService {
     const rawObjectPath = url.pathname;
   
     let objectEntityDir = this.getPrivateObjectDir();
+    if (!objectEntityDir) {
+      console.warn("⚠️ Object entity path normalization requested but PRIVATE_OBJECT_DIR not configured");
+      return rawObjectPath;
+    }
     if (!objectEntityDir.endsWith("/")) {
       objectEntityDir = `${objectEntityDir}/`;
     }
