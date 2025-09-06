@@ -1721,9 +1721,11 @@ Write with the quality of classic children's authors - every word should delight
   // Submit story details and generate story
   app.post("/api/submit-story-form", async (req, res) => {
     try {
-      const { sessionId, ...formData } = req.body;
+      // Get sessionId from query params (sent in URL) or from body (fallback)
+      const sessionId = req.query.sessionId as string || req.body.sessionId;
+      const formData = req.body;
       
-      console.log('Story form submission - sessionId:', sessionId);
+      console.log('Story form submission - sessionId from query/body:', sessionId);
       
       // Get authenticated user
       const user = await getUserFromBearer(req);
