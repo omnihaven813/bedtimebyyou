@@ -36,6 +36,7 @@ import {
   sendMagicLinkEmail 
 } from './emailService';
 import { storyFormSchema, freeTrialSchema, voiceCloneSchema, insertUserSchema, series, seriesBible } from "@shared/schema";
+import type { StoryJobData } from './queue/processors/storyProcessor';
 import { z } from "zod";
 import fs from "fs/promises";
 import path from "path";
@@ -1787,7 +1788,7 @@ Write with the quality of classic children's authors - every word should delight
           storyLength: validatedData.storyLength || "medium",
           storyType: validatedData.storyType || "single",
           educationalTheme: validatedData.educationalTheme,
-          includeAudio: validatedData.includeAudio || false,
+          // Note: includeAudio removed from DB - computed server-side from Stripe metadata
           voiceType: validatedData.voiceType || "professional",
           skinTone: validatedData.skinTone,
           hairColor: validatedData.hairColor,
@@ -1828,11 +1829,13 @@ Write with the quality of classic children's authors - every word should delight
         mode: 'generate'
       });
       
-      // Update order with job ID
+      // Update order status (queueJobId removed from schema)
       await storage.updateStoryOrder(order.id, { 
-        queueJobId: jobId,
         status: 'queued' 
       });
+      
+      // Log job ID for debugging (not persisted until schema update)
+      console.log(`[Story Queue] Job ${jobId} enqueued for order ${order.id}`);
 
       res.json({ success: true, orderId: order.id, jobId });
     } catch (error: any) {
@@ -1868,7 +1871,7 @@ Write with the quality of classic children's authors - every word should delight
         storyLength: validatedData.storyLength || "medium",
         storyType: validatedData.storyType || "single",
         educationalTheme: validatedData.educationalTheme,
-        includeAudio: validatedData.includeAudio || false,
+        // Note: includeAudio removed from DB - computed server-side from Stripe metadata
         voiceType: validatedData.voiceType || "professional",
         skinTone: validatedData.skinTone,
         hairColor: validatedData.hairColor,
@@ -1900,11 +1903,13 @@ Write with the quality of classic children's authors - every word should delight
       const jobId = await QueueService.enqueueStoryGeneration(jobData);
       console.log('[API Story Start] Enqueued job:', jobId, 'for story:', storyOrder.id);
       
-      // Update story order with job ID
+      // Update story order status (queueJobId removed from schema)
       await storage.updateStoryOrder(storyOrder.id, { 
-        queueJobId: jobId,
         status: 'queued'
       });
+      
+      // Log job ID for debugging (not persisted until schema update)
+      console.log(`[Story Start] Job ${jobId} enqueued for story ${storyOrder.id}`);
       
       res.json({ 
         jobId, 
