@@ -22,39 +22,70 @@ import { db } from "./db";
 import stripeWebhookRouter from "./routes/stripeWebhook";
 import { assertEnv } from "./lib/requiredEnv";
 
+console.log("🚀 Starting Bedtime by You server...");
+console.log(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
+console.log(`🔧 Node version: ${process.version}`);
+
 // Validate required environment variables
+console.log("✅ Validating required environment variables...");
 assertEnv();
+console.log("✅ Environment validation complete");
 
 // Dev routes control
 const DEV_ENABLED = process.env.NODE_ENV !== "production" && process.env.ENABLE_DEV_ROUTES !== "false";
+console.log(`🔒 Dev routes: ${DEV_ENABLED ? 'ENABLED' : 'DISABLED'}`);
 
-// Startup sanity check for Stripe configuration
+// Startup sanity check for configurations
+console.log("🔍 Checking optional integrations...");
+
+// Stripe configuration
 if (!process.env.STRIPE_SECRET_KEY?.startsWith("sk_")) {
-  console.warn("WARN: STRIPE_SECRET_KEY missing or not a secret (sk_...)");
+  console.warn("⚠️ STRIPE_SECRET_KEY missing or not a secret (sk_...)");
+} else {
+  console.log("✅ Stripe configuration detected");
 }
 
 // Supabase integration check
 if (!process.env.SUPABASE_URL) {
-  console.log("Supabase not configured - running without auth provider integration");
+  console.log("⚠️ Supabase not configured - running without auth provider integration");
+} else {
+  console.log("✅ Supabase configuration detected");
 }
 
 // Webhook secret check
 if (!process.env.STRIPE_WEBHOOK_SECRET) {
-  console.warn("Warning: STRIPE_WEBHOOK_SECRET not set - webhook signature verification disabled");
+  console.warn("⚠️ STRIPE_WEBHOOK_SECRET not set - webhook signature verification disabled");
+} else {
+  console.log("✅ Stripe webhook secret configured");
 }
 
+// Object storage check
+if (!process.env.PRIVATE_OBJECT_DIR && !process.env.PUBLIC_OBJECT_SEARCH_PATHS) {
+  console.warn("⚠️ Object storage not configured - file upload features will be limited");
+} else {
+  console.log("✅ Object storage configuration detected");
+}
+
+console.log("🌐 Creating Express app...");
 const app = express();
+
+console.log("🗄️ Initializing database pool...");
 const dbPool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
 
 // Mount health endpoints FIRST - before any middleware that could cause delays
+console.log("❤️ Mounting health check endpoints (before middleware)...");
 import healthRouter from "./routes/health";
 app.use(healthRouter);
 
 async function ensureTables() {
   try {
+    console.log("📊 Ensuring database tables exist...");
     await dbPool.query('create table if not exists users (email text primary key, created_at timestamptz default now())');
     await dbPool.query('create table if not exists orders (id text primary key, email text not null, created_at timestamptz default now())');
-  } catch (e: any) { console.warn("ensureTables error", e.message); }
+    console.log("✅ Database tables verified");
+  } catch (e: any) { 
+    console.warn("⚠️ Database table creation error:", e.message); 
+  }
 }
 ensureTables();
 
@@ -71,23 +102,28 @@ function getUserSession(req: express.Request): { sub: string; email: string } | 
 
 
 // Set up structured logging
+console.log("📝 Setting up structured logging...");
 const logger = pino({ level: process.env.LOG_LEVEL || "info" });
 app.use(pinoHttp({ logger }));
 
 // Trust proxy for secure cookies behind reverse proxy
+console.log("🔗 Configuring proxy trust...");
 app.set("trust proxy", 1);
 
 // CORS configuration
+console.log("🌐 Setting up CORS...");
 app.use(cors({ 
   origin: [/bedtimebyyou\.com$/, /localhost:\d+$/], 
   credentials: true 
 }));
 
 // Security and performance middleware
+console.log("🛡️ Setting up security middleware...");
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(compression());
 
 // Rate limiting for API routes
+console.log("⏱️ Setting up rate limiting...");
 const apiLimiter = rateLimit({ 
   windowMs: 60_000, 
   max: 120,
@@ -164,6 +200,8 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  console.log("🎯 Initializing server mode...");
+  
   // Check if we should run in worker mode
   if (process.env.WORKER === '1' || process.env.WORKER === 'true') {
     console.log('🔧 Starting in WORKER mode...');
