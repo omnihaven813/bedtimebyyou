@@ -130,6 +130,8 @@ export default function StoryWizard() {
   };
 
   const onSubmit = async (data: StoryFormData) => {
+    console.log('onSubmit started with data:', data);
+    
     // Ensure all required fields have values
     const completeData = {
       ...data,
@@ -143,13 +145,7 @@ export default function StoryWizard() {
     };
     
     const sessionId = new URLSearchParams(window.location.search).get("session_id");
-    
-    // If no session ID, try to create a test/free story
-    if (!sessionId) {
-      // Skip credit check in development mode for testing
-      console.log('No session ID, but allowing story creation in development mode');
-      // Removed the credit check that was preventing story creation
-    }
+    console.log('Session ID from URL:', sessionId);
     
     setIsSubmitting(true);
     try {
@@ -172,12 +168,19 @@ export default function StoryWizard() {
         gender: completeData.gender,
         familyMembers: completeData.familyMembers,
         culturalElements: completeData.culturalElements,
-        sessionId: sessionId || null,
+        // Don't send sessionId in body, send in URL if present
       };
       
       console.log('Submitting story form with data:', fullFormData);
       
-      const response = await apiRequest("POST", "/api/submit-story-form", fullFormData);
+      // Build the URL with session ID if present
+      const endpoint = sessionId 
+        ? `/api/submit-story-form?sessionId=${sessionId}`
+        : '/api/submit-story-form';
+      
+      console.log('Making request to:', endpoint);
+      const response = await apiRequest("POST", endpoint, fullFormData);
+      console.log('Response received:', response);
 
       toast({
         title: "Story Creation Started!",
@@ -194,6 +197,7 @@ export default function StoryWizard() {
         throw new Error('Failed to create story order');
       }
     } catch (error: any) {
+      console.error('Story submission error:', error);
       toast({
         title: "Story Creation Failed",
         description: error.message || "Failed to start story creation",
