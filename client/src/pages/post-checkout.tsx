@@ -202,15 +202,15 @@ export default function PostCheckout() {
                 <div className="mx-auto w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mb-4">
                   <Mail className="w-8 h-8 text-purple-600" />
                 </div>
-                <CardTitle className="text-2xl">Check Your Email!</CardTitle>
-                <CardDescription>
+                <CardTitle className="text-2xl text-gray-900 dark:text-white">Check Your Email!</CardTitle>
+                <CardDescription className="text-gray-600 dark:text-gray-300">
                   We've sent a magic link to <strong>{email || orderInfo?.email}</strong>
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="bg-purple-50 rounded-lg p-4">
-                  <h3 className="font-semibold mb-2">What happens next?</h3>
-                  <ol className="list-decimal list-inside space-y-1 text-sm text-gray-600">
+                  <h3 className="font-semibold mb-2 text-gray-900 dark:text-white">What happens next?</h3>
+                  <ol className="list-decimal list-inside space-y-1 text-sm text-gray-700 dark:text-gray-200">
                     <li>Click the link in your email</li>
                     <li>You'll be signed in automatically</li>
                     <li>Access all your purchased stories</li>
@@ -256,24 +256,24 @@ export default function PostCheckout() {
       />
       <div className="container mx-auto px-4 py-16">
         <div className="max-w-md mx-auto">
-          <Card id="post-checkout-card" className="force-contrast bg-white/95 backdrop-blur-sm">
+          <Card className="bg-white/95 backdrop-blur-sm">
             <CardHeader className="text-center">
               <div className="mx-auto w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mb-4">
                 <CheckCircle className="w-8 h-8 text-green-600" />
               </div>
-              <CardTitle className="text-2xl">Payment Successful!</CardTitle>
-              <CardDescription>
+              <CardTitle className="text-2xl text-gray-900 dark:text-white">Payment Successful!</CardTitle>
+              <CardDescription className="text-gray-600 dark:text-gray-300">
                 Create an account to access all your stories
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               {/* Benefits of creating account */}
               <div className="bg-purple-50 rounded-lg p-4">
-                <h3 className="font-semibold mb-2 flex items-center gap-2">
+                <h3 className="font-semibold mb-2 flex items-center gap-2 text-gray-900 dark:text-white">
                   <BookOpen className="w-4 h-4" />
                   Why create an account?
                 </h3>
-                <ul className="list-disc list-inside space-y-1 text-sm text-gray-600">
+                <ul className="list-disc list-inside space-y-1 text-sm text-gray-700 dark:text-gray-200">
                   <li>Access all your purchased stories anytime</li>
                   <li>Never lose your story links</li>
                   <li>Track your story history</li>
@@ -284,7 +284,7 @@ export default function PostCheckout() {
               {/* Account creation form */}
               <div className="space-y-4">
                 <div>
-                  <Label htmlFor="email">Email Address</Label>
+                  <Label htmlFor="email" className="text-gray-900 dark:text-white">Email Address</Label>
                   <Input
                     id="email"
                     type="email"

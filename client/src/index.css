@@ -110,22 +110,6 @@
     50% { opacity: 1; }
   }
 
-  /* TEMP: kill any inherited dim on the success card */
-  #post-checkout-card, #post-checkout-card * {
-    opacity: 1 !important;
-    filter: none !important;
-  }
-
-  #post-checkout-card {
-    /* ensure solid background in case parent is translucent */
-    background-color: rgba(255,255,255,1) !important;
-    color: rgb(17,24,39); /* tailwind gray-900 equivalent */
-  }
-  
-  @media (prefers-color-scheme: dark) {
-    #post-checkout-card { color: rgb(255,255,255); }
-  }
-
   /* Mobile-specific utilities */
   .line-clamp-1 {
     overflow: hidden;
