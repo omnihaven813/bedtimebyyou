@@ -1730,14 +1730,21 @@ Write with the quality of classic children's authors - every word should delight
       
       // Check if user has access through credits or subscription
       if (!sessionId) {
-        // Check if user has credits or subscription
-        const hasAccess = user && (user.credits > 0 || user.subscribed);
+        // Allow test/demo mode in development
+        const isDevelopment = process.env.NODE_ENV === 'development';
         
-        if (!hasAccess) {
-          return res.status(400).json({ 
-            error: "Purchase required",
-            message: "Please purchase a story or subscribe to continue"
-          });
+        if (isDevelopment) {
+          console.log('Development mode: Allowing story creation without payment');
+        } else {
+          // Check if user has credits or subscription
+          const hasAccess = user && (user.credits > 0 || user.subscribed);
+          
+          if (!hasAccess) {
+            return res.status(400).json({ 
+              error: "Purchase required",
+              message: "Please purchase a story or subscribe to continue"
+            });
+          }
         }
         
         console.log('User has access through credits/subscription, proceeding without sessionId');
