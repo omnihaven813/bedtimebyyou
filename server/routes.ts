@@ -1759,6 +1759,28 @@ Write with the quality of classic children's authors - every word should delight
       // Get order by session ID if provided
       let order = sessionId ? await storage.getStoryOrderBySessionId(sessionId) : null;
       
+      // Compute shouldNarrate from Stripe line items/metadata instead of client flag
+      let shouldNarrate = false;
+      if (order && sessionId && sessionId.startsWith('cs_')) {
+        try {
+          const session = await stripe.checkout.sessions.retrieve(sessionId, {
+            expand: ['line_items']
+          });
+          
+          // Check if voice cloning addon was purchased
+          shouldNarrate = session.metadata?.hasVoiceCloning === 'true' || 
+                         session.line_items?.data?.some(item => 
+                           item.price?.id === process.env.STRIPE_PRICE_ID_ADDON_VOICE
+                         ) || false;
+          
+          console.log(`[Audio Check] Session ${sessionId}: shouldNarrate=${shouldNarrate} based on Stripe data`);
+        } catch (error) {
+          console.log(`[Audio Check] Could not retrieve Stripe session ${sessionId}:`, error);
+          // Fallback to false for security
+          shouldNarrate = false;
+        }
+      }
+      
       if (!order) {
         console.log(`Creating new story order - sessionId: ${sessionId || 'none'}`);
         
