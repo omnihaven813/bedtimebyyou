@@ -679,18 +679,36 @@ function generateIllustrationPlaceholders(pageCount: number) {
  * Build LCE-enhanced image prompt with perfect character consistency
  */
 export function buildLCEImagePrompt(illustration: any, lceCharacter: any, seed: number): string {
+  // Handle both new LCE format and simple character format
   const lock = lceCharacter.visual_lock;
-  const childName = lceCharacter.character_id.substring(0, 8); // Use character ID as name fallback
+  const appearance = lceCharacter.appearance;
+  const childName = lceCharacter.character_id ? lceCharacter.character_id.substring(0, 8) : 'child';
   
-  // Build character fingerprint
-  const fingerprint = `${childName}, ${lock.skin_tone}, ${lock.eyes}, ${lock.hair.style} ${lock.hair.color} hair`;
+  // Build character fingerprint based on available data
+  let fingerprint: string;
+  let outfitDesc: string;
   
-  // Build outfit description
-  const outfitDesc = `${lock.outfit.top.color} ${lock.outfit.top.type} with ${lock.outfit.top.pattern} pattern, ${lock.outfit.bottom.color} ${lock.outfit.bottom.type}, ${lock.outfit.shoes.color} ${lock.outfit.shoes.type}`;
+  if (lock) {
+    // Use detailed lock if available
+    fingerprint = `${childName}, ${lock.skin_tone}, ${lock.eyes}, ${lock.hair.style} ${lock.hair.color} hair`;
+    outfitDesc = `${lock.outfit.top.color} ${lock.outfit.top.type} with ${lock.outfit.top.pattern} pattern, ${lock.outfit.bottom.color} ${lock.outfit.bottom.type}, ${lock.outfit.shoes.color} ${lock.outfit.shoes.type}`;
+  } else if (appearance) {
+    // Use simple appearance data
+    fingerprint = `${childName}, ${appearance.skin_tone || 'medium skin'}, ${appearance.eyes || 'brown eyes'}, ${appearance.hair || 'brown hair'}`;
+    // Simple outfit based on gender and age
+    const gender = appearance.gender || 'child';
+    outfitDesc = gender === 'girl' 
+      ? 'colorful t-shirt with fun pattern, comfortable shorts, sneakers'
+      : 'bright t-shirt with adventure design, comfy shorts, sneakers';
+  } else {
+    // Fallback to basic description
+    fingerprint = lceCharacter.visual_descriptor || `${childName}, friendly young child`;
+    outfitDesc = 'colorful comfortable clothes suitable for adventures';
+  }
   
   // Get scene and environment
   const scene = illustration.scene || illustration.character_pose || "child in a magical moment";
-  const environment = illustration.environment || lock.environment.scene;
+  const environment = illustration.environment || (lock && lock.environment ? lock.environment.scene : "magical storybook setting");
   
   return `Single cinematic frame. One child only. Same face and proportions.
 
@@ -699,8 +717,8 @@ LOCKED CHARACTER: ${fingerprint}, wearing ${outfitDesc}
 SCENE: ${scene}
 
 ENVIRONMENT: ${environment}
-- Time: ${lock.environment.time_of_day}
-- Palette: ${lock.environment.palette_notes}
+- Time: ${lock && lock.environment ? lock.environment.time_of_day : 'golden hour'}
+- Palette: ${lock && lock.environment ? lock.environment.palette_notes : 'warm, vibrant colors with soft lighting'}
 - Shot: medium shot, ${illustration.framing || "compose safe for 16:9 and 4:5 crops"}
 
 STYLE: Pixar-inspired, warm cinematic lighting, soft depth-of-field, expressive eyes, magical sparkles
