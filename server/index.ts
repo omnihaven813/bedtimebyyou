@@ -19,7 +19,6 @@ import type Stripe from 'stripe';
 import { startWorkers } from "./worker";
 import { stripeWebhook } from "./stripeWebhook";
 import { db } from "./db";
-import healthRouter from "./routes/health";
 import stripeWebhookRouter from "./routes/stripeWebhook";
 import { assertEnv } from "./lib/requiredEnv";
 
@@ -46,6 +45,10 @@ if (!process.env.STRIPE_WEBHOOK_SECRET) {
 
 const app = express();
 const dbPool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+
+// Mount health endpoints FIRST - before any middleware that could cause delays
+import healthRouter from "./routes/health";
+app.use(healthRouter);
 
 async function ensureTables() {
   try {
@@ -180,8 +183,7 @@ app.use((req, res, next) => {
   // Initialize email service
   initEmail();
   
-  // Add health routes (includes /api/health and /healthz endpoints)
-  app.use(healthRouter);
+  // Health routes already mounted at the top before middleware
   app.use(stripeWebhookRouter);
   
   // Import and mount order routes
@@ -284,13 +286,7 @@ app.use(express.static(clientDist, { maxAge: "30d", etag: true }));
     
     // SPA fallback — after ALL API routes
     
-// --- health + autologin endpoints (must be before SPA/static fallback) ---
-app.get('/healthz', (_req, res) => {
-  res.type('text/plain').send('ok');
-});
-app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok' });
-});
+// --- autologin endpoints (must be before SPA/static fallback) ---
 app.get('/api/me', (req, res) => {
   const u = getUserSession(req);
   if (!u) return res.status(401).json({ ok: false });
@@ -312,7 +308,7 @@ app.get('/api/autologin', async (req, res) => {
     return res.status(500).json({ ok:false, error:String(e.message || e) });
   }
 });
-// --- end health + autologin endpoints ---
+// --- end autologin endpoints ---
 app.get("*", (req: Request, res: Response, next: NextFunction) => {
       if (req.path.startsWith("/api")) return next();
       return res.sendFile(path.join(clientDist, "index.html"));
