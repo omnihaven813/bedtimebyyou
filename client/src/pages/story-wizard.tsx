@@ -103,16 +103,29 @@ export default function StoryWizard() {
       new URLSearchParams(location.search).get("session_id") ||
       localStorage.getItem("last_session_id") || "";
 
-    const { data: { session } } = await supabase!.auth.getSession();
+    const { data: { session }, error: sessionError } = await supabase!.auth.getSession();
+    console.log("Session check:", { 
+      hasSession: !!session, 
+      sessionError,
+      userId: session?.user?.id,
+      email: session?.user?.email
+    });
 
     // try a refresh, helps on mobile if token rotated
     let token = session?.access_token;
     if (!token) {
-      const { data: r } = await supabase!.auth.refreshSession();
+      console.log("No token, attempting refresh...");
+      const { data: r, error: refreshError } = await supabase!.auth.refreshSession();
+      console.log("Refresh result:", { 
+        hasNewSession: !!r?.session,
+        refreshError,
+        newUserId: r?.session?.user?.id
+      });
       token = r?.session?.access_token ?? "";
     }
 
     if (!token) {
+      console.error("Authentication failed - no token available");
       toast({
         title: "Sign In Required",
         description: "Tap your purchase email magic link, then try again.",
@@ -120,6 +133,8 @@ export default function StoryWizard() {
       });
       return;
     }
+    
+    console.log("Authentication successful, proceeding with token");
 
     // Validate age before building payload
     let ageNum = Number.parseInt(String(completeData.age), 10);
