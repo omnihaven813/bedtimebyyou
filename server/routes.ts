@@ -2003,10 +2003,12 @@ Write with the quality of classic children's authors - every word should delight
           constraint: e?.constraint,
           table: e?.table
         });
+        // TEMPORARY: include safe fields so we can see it client-side
         return res.status(500).json({
           ok: false,
           code: "DB_WRITE_FAILED",
-          correlationId
+          correlationId,
+          dbError: { code: e?.code, detail: e?.detail, constraint: e?.constraint, table: e?.table }
         });
       }
       
