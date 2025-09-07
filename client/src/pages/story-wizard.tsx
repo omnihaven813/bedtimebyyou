@@ -152,10 +152,58 @@ export default function StoryWizard() {
         throw new Error('Failed to create story order');
       }
     } catch (error: any) {
-      console.error('Story submission error:', error);
+      console.error("Story submission error:", error);
+
+      // Try to extract a JSON payload from the error (e.g., "401: {json_response}")
+      let code: string | undefined;
+      let message: string | undefined;
+      let correlationId: string | undefined;
+
+      // 1) If the error already has a response payload (some libs do this)
+      if (error?.responseJSON) {
+        code = error.responseJSON.code;
+        message = error.responseJSON.message;
+        correlationId = error.responseJSON.correlationId;
+      } else {
+        // 2) Try to parse a JSON object embedded in the error message string
+        try {
+          const msg = String(error?.message ?? "");
+          const match = msg.match(/\{[\s\S]*\}$/); // grabs last {...} JSON blob
+          if (match) {
+            const parsed = JSON.parse(match[0]);
+            code = parsed?.code;
+            message = parsed?.message;
+            correlationId = parsed?.correlationId;
+          }
+        } catch {
+          /* ignore parse failures */
+        }
+      }
+
+      // Map codes to friendlier titles + hints
+      const titleMap: Record<string, string> = {
+        AUTH_MISSING: "Sign In Required",
+        ORDER_NOT_ATTACHED: "Purchase Not Linked",
+        CREATE_FAILED: "Story Creation Failed",
+      };
+
+      const hintMap: Record<string, string> = {
+        AUTH_MISSING: "Tap the email magic link to sign in, then try again.",
+        ORDER_NOT_ATTACHED:
+          "Tap your purchase email link again or visit /attach with your purchase link, then try again.",
+          
+        CREATE_FAILED: correlationId ? `Reference: ${correlationId}` : "",
+      };
+
+      const title = (code && titleMap[code]) || "Story Creation Failed";
+      const description =
+        message ||
+        (code && hintMap[code]) ||
+        "Failed to start story creation";
+
       toast({
-        title: "Story Creation Failed",
-        description: error.message || "Failed to start story creation",
+        title,
+        description,
         variant: "destructive",
       });
     } finally {
