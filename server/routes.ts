@@ -1922,11 +1922,36 @@ Write with the quality of classic children's authors - every word should delight
 
   // New story creation API to fix race conditions
   app.post("/api/story/start", async (req, res) => {
+    // Add correlation ID at the top
+    const correlationId = `storystart_${randomUUID?.() ?? Date.now()}`;
+    console.log("[story/start] begin", { correlationId });
+    
     try {
       console.log('[API Story Start] Request received:', JSON.stringify(req.body, null, 2));
       
-      // Validate story input
-      const validatedData = storyFormSchema.parse(req.body);
+      // Replace direct parse with safeParse
+      const parsed = storyFormSchema.safeParse(req.body);
+      if (!parsed.success) {
+        console.warn("[story/start] validation failed", { correlationId, errors: parsed.error.flatten() });
+        return res.status(400).json({
+          ok: false,
+          code: "VALIDATION_ERROR",
+          correlationId,
+          errors: parsed.error.flatten()
+        });
+      }
+      const validatedData = parsed.data;
+      
+      // Optional: normalize age to a sane number
+      if (typeof validatedData.age === "string") validatedData.age = Number.parseInt(validatedData.age as any, 10);
+      if (!Number.isFinite(validatedData.age)) {
+        return res.status(400).json({
+          ok: false,
+          code: "INVALID_AGE",
+          correlationId,
+          message: "Age must be a number."
+        });
+      }
       
       // Get authenticated user if available
       const user = await getUserFromBearer(req);
@@ -1971,9 +1996,20 @@ Write with the quality of classic children's authors - every word should delight
         rewriteInstructions: undefined
       };
       
-      // Enqueue job for processing
+      // Enqueue job for processing with error handling
       const { QueueService } = await import('./queue/queueService');
-      const jobId = await QueueService.enqueueStoryGeneration(jobData);
+      let jobId: string | undefined;
+      try {
+        jobId = await QueueService.enqueueStoryGeneration(jobData);
+      } catch (e) {
+        console.error("[story/start] enqueue failed", { correlationId, err: String(e) });
+        return res.status(502).json({
+          ok: false,
+          code: "QUEUE_ENQUEUE_FAILED",
+          correlationId,
+          message: "Could not start generation, please try again."
+        });
+      }
       console.log('[API Story Start] Enqueued job:', jobId, 'for story:', storyOrder.id);
       
       // Update story order status (queueJobId removed from schema)
@@ -1984,32 +2020,23 @@ Write with the quality of classic children's authors - every word should delight
       // Log job ID for debugging (not persisted until schema update)
       console.log(`[Story Start] Job ${jobId} enqueued for story ${storyOrder.id}`);
       
-      res.json({ 
-        jobId, 
+      // Success response
+      return res.status(200).json({ 
+        ok: true,
+        correlationId,
+        jobId,
         storyId: storyOrder.id,
         status: 'queued'
       });
       
-    } catch (error: any) {
-      const correlationId = `start_err_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
-      console.error(`[Story Start Error] ${correlationId}:`, {
-        error: error.message,
-        stack: error.stack,
-        userId: user?.id,
-        bodyData: req.body ? JSON.stringify(req.body, null, 2) : 'empty'
-      });
-      
-      if (error.name === 'ZodError') {
-        return res.status(400).json({ 
-          error: "Please check your story details", 
-          message: "Some information is missing or invalid. Please review your entries and try again.",
-          correlationId
-        });
-      }
-      res.status(500).json({ 
-        error: "Story creation failed",
-        message: "We're having trouble creating your story right now. Please try again in a moment.",
-        correlationId
+    } catch (err) {
+      const cid = correlationId || `storystart_${randomUUID?.() ?? Date.now()}`;
+      console.error("[story/start] unhandled", { correlationId: cid, err });
+      return res.status(500).json({
+        ok: false,
+        code: "INTERNAL_ERROR",
+        correlationId: cid,
+        message: "Internal Server Error"
       });
     }
   });
