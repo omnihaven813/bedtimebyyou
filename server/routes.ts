@@ -22,6 +22,7 @@ import {
 } from './supabaseAuth';
 import { getUserFromBearer, isAuthEnabled } from './auth';
 import { addCredits, consumeOneCredit, getCredits } from './credits';
+import { supabaseAdmin } from './supabaseAdmin';
 import { BASE_URL } from "./config/baseUrl";
 import { 
   createAdventureSeries, 
@@ -7235,6 +7236,32 @@ Create your own magical story at: ${req.protocol}://${req.get('host')}
     }
   });
 
+  // Debug route to test Supabase token validation
+  app.get("/api/debug/whoami", async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.json({ ok: false, error: "No bearer token provided" });
+      }
+
+      const token = authHeader.substring(7); // Remove 'Bearer ' prefix
+      const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
+
+      if (error || !user) {
+        return res.json({ ok: false, error: error?.message || "Invalid token" });
+      }
+
+      res.json({ 
+        ok: true, 
+        user: { 
+          id: user.id, 
+          email: user.email 
+        } 
+      });
+    } catch (error) {
+      res.json({ ok: false, error: "Failed to validate token" });
+    }
+  });
 
   // Secure admin route to check environment variable presence (only if ADMIN_TOKEN is set)
   app.get("/admin/env-status", (req, res) => {
