@@ -9,9 +9,9 @@ import "./index.css";
   window.fetch = async (input, init) => {
     const url = typeof input === "string" ? input : (input as any)?.url ?? String(input);
     if (typeof url === "string" && url.includes("/api/submit-story-form")) {
-      const newUrl = url.replace("/api/submit-story-form", "/api/story/create");
+      const newUrl = url.replace("/api/submit-story-form", "/api/story/start");
       if (!warned) {
-        console.warn("[Hotfix] Rewriting /api/submit-story-form -> /api/story/create");
+        console.warn("[Hotfix] Rewriting /api/submit-story-form -> /api/story/start");
         warned = true;
       }
       return orig(newUrl, init);
