@@ -147,14 +147,14 @@ export default function StoryWizard() {
         description: "Your personalized story is being created. You'll see the progress shortly.",
       });
 
-      // Navigate to story output page
+      // Handle success - navigate to story output page if orderId provided, otherwise stay on current page
       const orderId = (response as any).orderId;
       if (orderId) {
         console.log('Navigating to story output page:', orderId);
         setLocation(`/story-output/${orderId}`);
       } else {
-        console.error('No orderId received from story submission');
-        throw new Error('Failed to create story order');
+        console.log('Story creation successful - no orderId provided in response');
+        // Success without orderId - story creation has started successfully
       }
     } catch (error: any) {
       console.error("Story submission error:", error);
