@@ -5,6 +5,7 @@ import { storyFormSchema, type StoryFormData } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { useLocation } from "wouter";
+import { supabase } from "@/lib/supabase";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -35,11 +36,9 @@ export default function StoryWizard() {
 
   // On mount, read session_id from URL and store in localStorage
   useEffect(() => {
-    const sessionId = new URLSearchParams(window.location.search).get("session_id");
-    if (sessionId) {
-      localStorage.setItem("last_session_id", sessionId);
-    }
-  }, []);
+    const sid = new URLSearchParams(location.search).get("session_id");
+    if (sid) localStorage.setItem("last_session_id", sid);
+  }, [location.search]);
 
   const form = useForm<StoryFormData>({
     resolver: zodResolver(storyFormSchema),
@@ -100,41 +99,47 @@ export default function StoryWizard() {
     };
     
     // Get sessionId from URL or localStorage
-    const sessionId = new URLSearchParams(location.search).get("session_id") ||
+    const sid =
+      new URLSearchParams(location.search).get("session_id") ||
       localStorage.getItem("last_session_id") || "";
-    console.log('Session ID from URL/localStorage:', sessionId);
-    
+
+    const { data: { session } } = await supabase!.auth.getSession();
+
+    // try a refresh, helps on mobile if token rotated
+    let token = session?.access_token;
+    if (!token) {
+      const { data: r } = await supabase!.auth.refreshSession();
+      token = r?.session?.access_token ?? "";
+    }
+
+    if (!token) {
+      toast({
+        title: "Sign In Required",
+        description: "Tap your purchase email magic link, then try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const payload = { ...completeData, sessionId: sid };
+
     setIsSubmitting(true);
     try {
-      // Include all form data from the wizard with defaults and sessionId
-      const fullFormData = {
-        childName: completeData.childName,
-        age: completeData.age,
-        interests: completeData.interests,
-        occasion: completeData.occasion,
-        tone: completeData.tone,
-        storyLength: completeData.storyLength,
-        storyType: completeData.storyType,
-        educationalTheme: completeData.educationalTheme || "none",
-        includeAudio: completeData.includeAudio || false,
-        voiceType: completeData.voiceType || "professional",
-        skinTone: completeData.skinTone,
-        hairColor: completeData.hairColor,
-        hairStyle: completeData.hairStyle,
-        eyeColor: completeData.eyeColor,
-        gender: completeData.gender || completeData.childGender,
-        childGender: completeData.childGender || completeData.gender,
-        familyMembers: Array.isArray(completeData.familyMembers) ? completeData.familyMembers : [],
-        culturalElements: completeData.culturalElements,
-        characterImage: completeData.characterImage,
-        characterAnalysis: completeData.characterAnalysis,
-        sessionId // Include sessionId in request body
-      };
+      const res = await fetch("/api/story/create", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
       
-      console.log('Submitting story form with data:', fullFormData);
+      if (!res.ok) {
+        const errorText = await res.text();
+        throw new Error(`${res.status}: ${errorText}`);
+      }
       
-      console.log('Making request to: /api/submit-story-form');
-      const response = await apiRequest("POST", "/api/submit-story-form", fullFormData);
+      const response = await res.json();
       console.log('Response received:', response);
 
       toast({
