@@ -35,7 +35,7 @@ import {
   sendPaymentConfirmedEmail, 
   sendMagicLinkEmail 
 } from './emailService';
-import { storyFormSchema, freeTrialSchema, voiceCloneSchema, insertUserSchema, series, seriesBible } from "@shared/schema";
+import { storyFormSchema, freeTrialSchema, voiceCloneSchema, insertUserSchema, series, seriesBible, storyOrders } from "@shared/schema";
 import type { StoryJobData } from './queue/processors/storyProcessor';
 import { z } from "zod";
 import fs from "fs/promises";
@@ -54,7 +54,7 @@ import {
 } from './imageProcessor';
 import { db } from './db';
 import { generateStoryAsync } from './generateStory';
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import { createRateLimiter } from './rateLimiter';
 import { imageQueue } from './imageQueue';
 import { STORY_SYSTEM, STORY_CRITIC, ILLUST_GUIDE } from './llm/prompts';
@@ -1722,14 +1722,61 @@ Write with the quality of classic children's authors - every word should delight
   // Submit story details and generate story
   app.post("/api/submit-story-form", async (req, res) => {
     try {
+      const correlationId = `story_${randomUUID()}`;
+      console.log(`[Story Create] Starting ${correlationId}`);
+      
+      // 1) Auth guard
+      const user = await getUserFromBearer(req);
+      if (!user?.id) {
+        return res.status(401).json({
+          ok: false,
+          code: "AUTH_MISSING",
+          message: "Please sign in via your purchase email."
+        });
+      }
+
+      // 2) Find an attached paid/entitled order for this user
+      let order = await db.query.storyOrders.findFirst({
+        where: and(eq(storyOrders.userId, user.id), eq(storyOrders.status, "paid")),
+      });
+
+      // 3) Soft auto-attach fallback (one attempt)
+      if (!order && req.body?.sessionId) {
+        try {
+          // Minimal attach logic - find order by sessionId and attach to user
+          const orderToAttach = await db.query.storyOrders.findFirst({
+            where: eq(storyOrders.stripeSessionId, req.body.sessionId),
+          });
+          
+          if (orderToAttach && orderToAttach.status === "paid") {
+            await db.update(storyOrders)
+              .set({ userId: user.id })
+              .where(eq(storyOrders.id, orderToAttach.id));
+            
+            // Recheck for attached order
+            order = await db.query.storyOrders.findFirst({
+              where: and(eq(storyOrders.userId, user.id), eq(storyOrders.status, "paid")),
+            });
+          }
+        } catch (e) {
+          // swallow, we'll return a clean error below if still missing
+          console.log(`[Story Create] Auto-attach failed for ${correlationId}:`, e);
+        }
+      }
+
+      if (!order) {
+        return res.status(402).json({
+          ok: false,
+          code: "ORDER_NOT_ATTACHED",
+          message: "We couldn't link your purchase to your account yet. Tap the magic link again or visit /attach with your purchase link."
+        });
+      }
+      
       // Get sessionId from query params (sent in URL) or from body (fallback)
       const sessionId = req.query.sessionId as string || req.body.sessionId;
       const formData = req.body;
       
       console.log('Story form submission - sessionId from query/body:', sessionId);
-      
-      // Get authenticated user
-      const user = await getUserFromBearer(req);
       
       // Check if user has access through credits or subscription
       if (!sessionId) {
@@ -1861,27 +1908,13 @@ Write with the quality of classic children's authors - every word should delight
 
       res.json({ success: true, orderId: order.id, jobId });
     } catch (error: any) {
-      const correlationId = `err_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
-      console.error(`[Story Creation Error] ${correlationId}:`, {
-        error: error.message,
-        stack: error.stack,
-        sessionId,
-        userId: user?.id,
-        formData: validatedData ? JSON.stringify(validatedData, null, 2) : 'invalid'
-      });
-      
-      if (error.name === 'ZodError') {
-        return res.status(400).json({ 
-          error: "Please check your story details",
-          message: "Some information is missing or invalid. Please review your entries and try again.",
-          correlationId
-        });
-      }
-      
-      res.status(500).json({ 
-        error: "Story creation failed",
-        message: "We're having trouble creating your story right now. Please try again in a moment.",
-        correlationId
+      const correlationId = `story_${randomUUID()}`;
+      console.error("story-create", { correlationId, err: error });
+      return res.status(500).json({
+        ok: false,
+        code: "CREATE_FAILED",
+        correlationId,
+        message: "Story creation failed. We've logged this."
       });
     }
   });
