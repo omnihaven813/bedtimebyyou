@@ -1987,29 +1987,14 @@ Write with the quality of classic children's authors - every word should delight
         revisionsUsed: 0
       };
       
-      console.log("[story/start] insert payload", { correlationId, keys: Object.keys(insertData || {}) });
-      
       let storyOrder;
       try {
         const created = await db.insert(storyOrders).values(insertData).returning({ id: storyOrders.id });
-        console.log("[story/start] insert ok", { correlationId, orderId: created?.[0]?.id });
-        storyOrder = { ...insertData, id: created?.[0]?.id };
+        const orderId = created?.[0]?.id;
+        console.log("[story/start] insert ok", { correlationId, orderId });
+        storyOrder = { ...insertData, id: orderId };
       } catch (e: any) {
-        console.error("[story/start] DB insert failed", {
-          correlationId,
-          message: e?.message,
-          code: e?.code,
-          detail: e?.detail,
-          constraint: e?.constraint,
-          table: e?.table
-        });
-        // TEMPORARY: include safe fields so we can see it client-side
-        return res.status(500).json({
-          ok: false,
-          code: "DB_WRITE_FAILED",
-          correlationId,
-          dbError: { code: e?.code, detail: e?.detail, constraint: e?.constraint, table: e?.table }
-        });
+        return res.status(500).json({ ok: false, code: "DB_WRITE_FAILED", correlationId, message: "Failed to save order." });
       }
       
       // Prepare job data
@@ -2028,11 +2013,7 @@ Write with the quality of classic children's authors - every word should delight
         jobId = await QueueService.enqueueStoryGeneration(jobData);
       } catch (e) {
         console.error("[story/start] enqueue failed", { correlationId, err: String(e) });
-        return res.status(502).json({
-          ok: false,
-          code: "QUEUE_ENQUEUE_FAILED",
-          correlationId
-        });
+        return res.status(502).json({ ok: false, code: "QUEUE_ENQUEUE_FAILED", correlationId, message: "Could not start generation." });
       }
       console.log("[story/start] success", { correlationId, jobId });
       
@@ -2045,14 +2026,8 @@ Write with the quality of classic children's authors - every word should delight
       return res.status(200).json({ ok: true, correlationId, jobId });
       
     } catch (err) {
-      const cid = correlationId || `storystart_${randomUUID?.() ?? Date.now()}`;
-      console.error("[story/start] unhandled", { correlationId: cid, err });
-      return res.status(500).json({
-        ok: false,
-        code: "INTERNAL_ERROR",
-        correlationId: cid,
-        message: "Internal Server Error"
-      });
+      console.error("[story/start] unhandled", { correlationId, err });
+      return res.status(500).json({ ok: false, code: "INTERNAL_ERROR", correlationId, message: "Internal Server Error" });
     }
   });
 
