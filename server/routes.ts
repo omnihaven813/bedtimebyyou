@@ -1959,9 +1959,7 @@ Write with the quality of classic children's authors - every word should delight
       console.log('[API Story Start] User context:', user ? `authenticated (${user.id})` : 'guest');
       
       // Create pending story order in database
-      let storyOrder;
-      try {
-        storyOrder = await storage.createStoryOrder({
+      const insertData = {
         userId: user?.id,
         stripeSessionId: `story_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`, // Temporary session ID
         childName: data.childName,
@@ -1987,10 +1985,24 @@ Write with the quality of classic children's authors - every word should delight
         status: "pending", // Initial pending status
         maxRevisions: 3,
         revisionsUsed: 0
+      };
+      
+      console.log("[story/start] insert payload", { correlationId, keys: Object.keys(insertData || {}) });
+      
+      let storyOrder;
+      try {
+        const created = await db.insert(storyOrders).values(insertData).returning({ id: storyOrders.id });
+        console.log("[story/start] insert ok", { correlationId, orderId: created?.[0]?.id });
+        storyOrder = { ...insertData, id: created?.[0]?.id };
+      } catch (e: any) {
+        console.error("[story/start] DB insert failed", {
+          correlationId,
+          message: e?.message,
+          code: e?.code,
+          detail: e?.detail,
+          constraint: e?.constraint,
+          table: e?.table
         });
-        console.log("[story/start] insert ok", { correlationId, orderId: storyOrder.id });
-      } catch (e) {
-        console.error("[story/start] db insert failed", { correlationId, err: String(e) });
         return res.status(500).json({
           ok: false,
           code: "DB_WRITE_FAILED",
