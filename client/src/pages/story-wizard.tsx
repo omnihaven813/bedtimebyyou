@@ -121,7 +121,17 @@ export default function StoryWizard() {
       return;
     }
 
-    const payload = { ...completeData, sessionId: sid };
+    // Validate age before building payload
+    let ageNum = Number.parseInt(String(completeData.age), 10);
+    if (!Number.isFinite(ageNum) || ageNum < 0 || ageNum > 18) {
+      toast({
+        title: "Check age",
+        description: "Please enter an age between 0 and 18.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const payload = { ...completeData, age: ageNum, sessionId: sid };
 
     setIsSubmitting(true);
     try {
