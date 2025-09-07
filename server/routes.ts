@@ -1736,12 +1736,12 @@ Write with the quality of classic children's authors - every word should delight
       }
 
       // 2) Find an attached paid/entitled order for this user
-      let order = await db.query.storyOrders.findFirst({
+      let userOrder = await db.query.storyOrders.findFirst({
         where: and(eq(storyOrders.userId, user.id), eq(storyOrders.status, "paid")),
       });
 
       // 3) Soft auto-attach fallback (one attempt)
-      if (!order && req.body?.sessionId) {
+      if (!userOrder && req.body?.sessionId) {
         try {
           // Minimal attach logic - find order by sessionId and attach to user
           const orderToAttach = await db.query.storyOrders.findFirst({
@@ -1754,7 +1754,7 @@ Write with the quality of classic children's authors - every word should delight
               .where(eq(storyOrders.id, orderToAttach.id));
             
             // Recheck for attached order
-            order = await db.query.storyOrders.findFirst({
+            userOrder = await db.query.storyOrders.findFirst({
               where: and(eq(storyOrders.userId, user.id), eq(storyOrders.status, "paid")),
             });
           }
@@ -1764,7 +1764,7 @@ Write with the quality of classic children's authors - every word should delight
         }
       }
 
-      if (!order) {
+      if (!userOrder) {
         return res.status(402).json({
           ok: false,
           code: "ORDER_NOT_ATTACHED",
