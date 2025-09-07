@@ -1,0 +1,84 @@
+STEP A — Add precise diagnostics to /api/story/start (no behavior change)
+
+Before sending:
+
+do NOT change database schema, queues, Stripe logic, or story generation internals.
+
+only edit the files I call out. small diffs only.
+
+comment what you changed (file + lines). if unclear, STOP and ask.
+
+Task: In server/routes.ts, inside the POST /api/story/start handler, add:
+
+a correlationId at the top
+
+safeParse validation → return 400 VALIDATION_ERROR with field errors
+
+guard age → 400 INVALID_AGE
+
+guarded enqueue → 502 QUEUE_ENQUEUE_FAILED
+
+catch block returns 500 INTERNAL_ERROR (keep the id)
+
+Patch to insert (adjust variable names to match file):
+
+// at top of /api/story/start handler
+const correlationId = `storystart_${randomUUID?.() ?? Date.now()}`;
+console.log("[story/start] begin", { correlationId });
+
+// validate payload
+const parsed = storyFormSchema.safeParse(req.body);
+if (!parsed.success) {
+  const flat = parsed.error.flatten();
+  console.warn("[story/start] validation failed", { correlationId, errors: flat });
+  return res.status(400).json({
+    ok: false,
+    code: "VALIDATION_ERROR",
+    correlationId,
+    errors: flat
+  });
+}
+const data = parsed.data;
+
+// normalize/guard age
+if (typeof data.age === "string") data.age = Number.parseInt(data.age as any, 10);
+if (!Number.isFinite(data.age) || data.age < 0 || data.age > 18) {
+  return res.status(400).json({
+    ok: false,
+    code: "INVALID_AGE",
+    correlationId,
+    message: "Age must be a number between 0 and 18."
+  });
+}
+
+// enqueue job (guarded)
+let jobId: string | undefined;
+try {
+  jobId = await QueueService.enqueueStoryGeneration({ /* existing payload derived from data */ });
+  console.log("[story/start] enqueued", { correlationId, jobId });
+} catch (e) {
+  console.error("[story/start] enqueue failed", { correlationId, err: String(e) });
+  return res.status(502).json({
+    ok: false,
+    code: "QUEUE_ENQUEUE_FAILED",
+    correlationId,
+    message: "Could not start generation, please try again."
+  });
+}
+
+// success
+return res.status(200).json({ ok: true, correlationId, jobId });
+
+// final catch in this route
+} catch (err) {
+  console.error("[story/start] unhandled", { correlationId, err });
+  return res.status(500).json({
+    ok: false,
+    code: "INTERNAL_ERROR",
+    correlationId,
+    message: "Internal Server Error"
+  });
+}
+
+
+Ask the agent to report the exact lines added/changed.

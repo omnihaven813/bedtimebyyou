@@ -1940,16 +1940,16 @@ Write with the quality of classic children's authors - every word should delight
           errors: parsed.error.flatten()
         });
       }
-      const validatedData = parsed.data;
+      const data = parsed.data;
       
-      // Optional: normalize age to a sane number
-      if (typeof validatedData.age === "string") validatedData.age = Number.parseInt(validatedData.age as any, 10);
-      if (!Number.isFinite(validatedData.age)) {
+      // normalize/guard age
+      if (typeof data.age === "string") data.age = Number.parseInt(data.age as any, 10);
+      if (!Number.isFinite(data.age) || data.age < 0 || data.age > 18) {
         return res.status(400).json({
           ok: false,
           code: "INVALID_AGE",
           correlationId,
-          message: "Age must be a number."
+          message: "Age must be a number between 0 and 18."
         });
       }
       
@@ -1961,23 +1961,23 @@ Write with the quality of classic children's authors - every word should delight
       const storyOrder = await storage.createStoryOrder({
         userId: user?.id,
         stripeSessionId: `story_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`, // Temporary session ID
-        childName: validatedData.childName,
-        age: validatedData.age,
-        interests: validatedData.interests,
-        occasion: validatedData.occasion,
-        tone: validatedData.tone,
-        storyLength: validatedData.storyLength || "medium",
-        storyType: validatedData.storyType || "single",
-        educationalTheme: validatedData.educationalTheme,
+        childName: data.childName,
+        age: data.age,
+        interests: data.interests,
+        occasion: data.occasion,
+        tone: data.tone,
+        storyLength: data.storyLength || "medium",
+        storyType: data.storyType || "single",
+        educationalTheme: data.educationalTheme,
         // Note: includeAudio removed from DB - computed server-side from Stripe metadata
-        voiceType: validatedData.voiceType || "professional",
-        skinTone: validatedData.skinTone,
-        hairColor: validatedData.hairColor,
-        eyeColor: validatedData.eyeColor,
-        characterImage: validatedData.characterImage,
-        characterAnalysis: validatedData.characterAnalysis,
-        familyMembers: validatedData.familyMembers,
-        culturalElements: validatedData.culturalElements,
+        voiceType: data.voiceType || "professional",
+        skinTone: data.skinTone,
+        hairColor: data.hairColor,
+        eyeColor: data.eyeColor,
+        characterImage: data.characterImage,
+        characterAnalysis: data.characterAnalysis,
+        familyMembers: data.familyMembers,
+        culturalElements: data.culturalElements,
         hasIllustration: true,
         storyCount: 1,
         totalAmount: 0, // Free/test story
@@ -2010,24 +2010,15 @@ Write with the quality of classic children's authors - every word should delight
           message: "Could not start generation, please try again."
         });
       }
-      console.log('[API Story Start] Enqueued job:', jobId, 'for story:', storyOrder.id);
+      console.log("[story/start] enqueued", { correlationId, jobId });
       
       // Update story order status (queueJobId removed from schema)
       await storage.updateStoryOrder(storyOrder.id, { 
         status: 'queued'
       });
       
-      // Log job ID for debugging (not persisted until schema update)
-      console.log(`[Story Start] Job ${jobId} enqueued for story ${storyOrder.id}`);
-      
-      // Success response
-      return res.status(200).json({ 
-        ok: true,
-        correlationId,
-        jobId,
-        storyId: storyOrder.id,
-        status: 'queued'
-      });
+      // success
+      return res.status(200).json({ ok: true, correlationId, jobId });
       
     } catch (err) {
       const cid = correlationId || `storystart_${randomUUID?.() ?? Date.now()}`;
