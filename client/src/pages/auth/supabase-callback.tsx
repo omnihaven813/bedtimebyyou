@@ -17,9 +17,22 @@ export default function SupabaseCallback() {
           });
           await r.json().catch(() => {});
         } catch {}
+
+        // Attach the order to the authenticated user
+        try {
+          await fetch("/api/orders/attach", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sessionId: sid })
+          });
+        } catch {
+          // If attach fails, continue with redirect (don't block login flow)
+        }
       }
-      // Go directly to the story wizard
-      setLocation("/story-wizard");
+      
+      // Go to story wizard (preserve session_id if present)
+      const redirectUrl = sid ? `/story-wizard?session_id=${encodeURIComponent(sid)}` : "/story-wizard";
+      setLocation(redirectUrl);
     }
 
     run();
