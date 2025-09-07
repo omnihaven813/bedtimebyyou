@@ -33,6 +33,14 @@ export default function StoryWizard() {
   const [currentStep, setCurrentStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // On mount, read session_id from URL and store in localStorage
+  useEffect(() => {
+    const sessionId = new URLSearchParams(window.location.search).get("session_id");
+    if (sessionId) {
+      localStorage.setItem("last_session_id", sessionId);
+    }
+  }, []);
+
   const form = useForm<StoryFormData>({
     resolver: zodResolver(storyFormSchema),
     defaultValues: {
@@ -91,12 +99,14 @@ export default function StoryWizard() {
       occasion: data.occasion || "bedtime"
     };
     
-    const sessionId = new URLSearchParams(window.location.search).get("session_id");
-    console.log('Session ID from URL:', sessionId);
+    // Get sessionId from URL or localStorage
+    const sessionId = new URLSearchParams(location.search).get("session_id") ||
+      localStorage.getItem("last_session_id") || "";
+    console.log('Session ID from URL/localStorage:', sessionId);
     
     setIsSubmitting(true);
     try {
-      // Include all form data from the wizard with defaults
+      // Include all form data from the wizard with defaults and sessionId
       const fullFormData = {
         childName: completeData.childName,
         age: completeData.age,
@@ -118,18 +128,13 @@ export default function StoryWizard() {
         culturalElements: completeData.culturalElements,
         characterImage: completeData.characterImage,
         characterAnalysis: completeData.characterAnalysis,
-        // Don't send sessionId in body, send in URL if present
+        sessionId // Include sessionId in request body
       };
       
       console.log('Submitting story form with data:', fullFormData);
       
-      // Build the URL with session ID if present
-      const endpoint = sessionId 
-        ? `/api/submit-story-form?sessionId=${sessionId}`
-        : '/api/submit-story-form';
-      
-      console.log('Making request to:', endpoint);
-      const response = await apiRequest("POST", endpoint, fullFormData);
+      console.log('Making request to: /api/submit-story-form');
+      const response = await apiRequest("POST", "/api/submit-story-form", fullFormData);
       console.log('Response received:', response);
 
       toast({
@@ -445,6 +450,10 @@ export default function StoryWizard() {
                 onClick={async () => {
                   setIsSubmitting(true);
                   try {
+                    // Get sessionId from URL or localStorage  
+                    const sessionId = new URLSearchParams(location.search).get("session_id") ||
+                      localStorage.getItem("last_session_id") || "";
+                    
                     // Get all form values with defaults
                     const formData = {
                       childName: form.getValues('childName') || 'Alex',
@@ -466,7 +475,8 @@ export default function StoryWizard() {
                       familyMembers: form.getValues('familyMembers') || [],
                       culturalElements: form.getValues('culturalElements'),
                       characterImage: form.getValues('characterImage'),
-                      characterAnalysis: form.getValues('characterAnalysis')
+                      characterAnalysis: form.getValues('characterAnalysis'),
+                      sessionId // Include sessionId in request body
                     };
                     console.log('Creating story with data:', formData);
                     await onSubmit(formData as any);
