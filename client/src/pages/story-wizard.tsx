@@ -125,7 +125,7 @@ export default function StoryWizard() {
 
     setIsSubmitting(true);
     try {
-      const res = await fetch("/api/story/create", {
+      const res = await fetch("/api/story/start", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
