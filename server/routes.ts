@@ -1941,6 +1941,7 @@ Write with the quality of classic children's authors - every word should delight
         });
       }
       const data = parsed.data;
+      console.log("[story/start] validation ok", { correlationId });
       
       // normalize/guard age
       if (typeof data.age === "string") data.age = Number.parseInt(data.age as any, 10);
@@ -1958,7 +1959,9 @@ Write with the quality of classic children's authors - every word should delight
       console.log('[API Story Start] User context:', user ? `authenticated (${user.id})` : 'guest');
       
       // Create pending story order in database
-      const storyOrder = await storage.createStoryOrder({
+      let storyOrder;
+      try {
+        storyOrder = await storage.createStoryOrder({
         userId: user?.id,
         stripeSessionId: `story_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`, // Temporary session ID
         childName: data.childName,
@@ -1984,9 +1987,16 @@ Write with the quality of classic children's authors - every word should delight
         status: "pending", // Initial pending status
         maxRevisions: 3,
         revisionsUsed: 0
-      });
-      
-      console.log('[API Story Start] Created story order:', storyOrder.id);
+        });
+        console.log("[story/start] insert ok", { correlationId, orderId: storyOrder.id });
+      } catch (e) {
+        console.error("[story/start] db insert failed", { correlationId, err: String(e) });
+        return res.status(500).json({
+          ok: false,
+          code: "DB_WRITE_FAILED",
+          correlationId
+        });
+      }
       
       // Prepare job data
       const jobData: StoryJobData = {
@@ -1998,6 +2008,7 @@ Write with the quality of classic children's authors - every word should delight
       
       // Enqueue job for processing with error handling
       const { QueueService } = await import('./queue/queueService');
+      console.log("[story/start] enqueue start", { correlationId });
       let jobId: string | undefined;
       try {
         jobId = await QueueService.enqueueStoryGeneration(jobData);
@@ -2006,11 +2017,10 @@ Write with the quality of classic children's authors - every word should delight
         return res.status(502).json({
           ok: false,
           code: "QUEUE_ENQUEUE_FAILED",
-          correlationId,
-          message: "Could not start generation, please try again."
+          correlationId
         });
       }
-      console.log("[story/start] enqueued", { correlationId, jobId });
+      console.log("[story/start] success", { correlationId, jobId });
       
       // Update story order status (queueJobId removed from schema)
       await storage.updateStoryOrder(storyOrder.id, { 
