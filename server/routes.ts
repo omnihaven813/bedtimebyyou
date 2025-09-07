@@ -1959,6 +1959,16 @@ Write with the quality of classic children's authors - every word should delight
       console.log('[API Story Start] User context:', user ? `authenticated (${user.id})` : 'guest');
       
       // Create pending story order in database
+      console.log("[story/start] preparing insert data", { 
+        correlationId, 
+        receivedData: {
+          childName: data.childName,
+          age: data.age,
+          interests: data.interests,
+          hairStyle: data.hairStyle,
+          educationalTheme: data.educationalTheme
+        }
+      });
       const insertData = {
         userId: user?.id,
         stripeSessionId: `story_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`, // Temporary session ID
@@ -1969,11 +1979,12 @@ Write with the quality of classic children's authors - every word should delight
         tone: data.tone,
         storyLength: data.storyLength || "medium",
         storyType: data.storyType || "single",
-        educationalTheme: data.educationalTheme,
+        educationalTheme: data.educationalTheme || null,
         // Note: includeAudio removed from DB - computed server-side from Stripe metadata
         voiceType: data.voiceType || "professional",
         skinTone: data.skinTone,
         hairColor: data.hairColor,
+        hairStyle: data.hairStyle,
         eyeColor: data.eyeColor,
         characterImage: data.characterImage,
         characterAnalysis: data.characterAnalysis,
@@ -1994,7 +2005,29 @@ Write with the quality of classic children's authors - every word should delight
         console.log("[story/start] insert ok", { correlationId, orderId });
         storyOrder = { ...insertData, id: orderId };
       } catch (e: any) {
-        return res.status(500).json({ ok: false, code: "DB_WRITE_FAILED", correlationId, message: "Failed to save order." });
+        // TEMPORARY: Log full error details
+        console.error("[story/start] DB insert failed - FULL ERROR:", {
+          correlationId,
+          message: e?.message,
+          code: e?.code,
+          detail: e?.detail,
+          constraint: e?.constraint,
+          table: e?.table,
+          fullError: e
+        });
+        // TEMPORARY: Return error details to client for debugging
+        return res.status(500).json({ 
+          ok: false, 
+          code: "DB_WRITE_FAILED", 
+          correlationId, 
+          message: "Failed to save order.",
+          dbError: { 
+            message: e?.message,
+            code: e?.code, 
+            detail: e?.detail, 
+            constraint: e?.constraint 
+          }
+        });
       }
       
       // Prepare job data
