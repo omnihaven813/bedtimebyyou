@@ -43,6 +43,7 @@ import OrderProgress from "@/components/OrderProgress";
 import ProgressStepper from "@/components/progress-stepper";
 import Navigation from "@/components/navigation";
 import AdminTools from "@/pages/AdminTools";
+import Attach from "@/pages/attach";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { useLocation } from "wouter";
 
@@ -96,6 +97,7 @@ function Router() {
           <Route path="/terms" component={TermsOfService} />
           <Route path="/privacy" component={PrivacyPolicy} />
           <Route path="/success" component={Success} />
+          <Route path="/attach" component={Attach} />
           <Route path="/auth/callback/supabase" component={SupabaseCallback} />
           <Route path="/create">
             {() => {
