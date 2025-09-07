@@ -36,7 +36,7 @@ import {
   sendPaymentConfirmedEmail, 
   sendMagicLinkEmail 
 } from './emailService';
-import { storyFormSchema, freeTrialSchema, voiceCloneSchema, insertUserSchema, series, seriesBible, storyOrders } from "@shared/schema";
+import { storyFormSchema, freeTrialSchema, voiceCloneSchema, insertUserSchema, series, seriesBible, storyOrders, users } from "@shared/schema";
 import type { StoryJobData } from './queue/processors/storyProcessor';
 import { z } from "zod";
 import fs from "fs/promises";
@@ -1958,6 +1958,34 @@ Write with the quality of classic children's authors - every word should delight
       const user = await getUserFromBearer(req);
       console.log('[API Story Start] User context:', user ? `authenticated (${user.id})` : 'guest');
       
+      // Ensure user exists in local database if authenticated
+      let localUserId = null;
+      if (user?.id) {
+        try {
+          // Check if user exists in local database
+          const existingUser = await db.query.users.findFirst({
+            where: eq(users.id, user.id)
+          });
+          
+          if (!existingUser) {
+            console.log("[story/start] creating missing user record", { correlationId, userId: user.id });
+            // Create user record if it doesn't exist
+            await db.insert(users).values({
+              id: user.id,
+              email: user.email || 'unknown@example.com',
+              supabaseUserId: user.id,
+              isGuest: false
+            }).onConflictDoNothing();
+          }
+          
+          localUserId = user.id;
+          console.log("[story/start] user verified in local db", { correlationId, userId: localUserId });
+        } catch (e) {
+          console.warn("[story/start] user verification failed, proceeding as guest", { correlationId, err: String(e) });
+          localUserId = null;
+        }
+      }
+      
       // Create pending story order in database
       console.log("[story/start] preparing insert data", { 
         correlationId, 
@@ -1970,7 +1998,7 @@ Write with the quality of classic children's authors - every word should delight
         }
       });
       const insertData = {
-        userId: user?.id,
+        userId: localUserId,
         stripeSessionId: `story_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`, // Temporary session ID
         childName: data.childName,
         age: data.age,
